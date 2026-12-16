@@ -22,6 +22,7 @@ export default defineConfig(({ command, isPreview }) => {
       proxy: {
         '/api/health': localProxy,
         '/api/extract': localProxy,
+        '/api/translate-card': localProxy,
         ...(judgePhoto ? { '/api/photo': localProxy } : {}),
       },
     },

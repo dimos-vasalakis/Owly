@@ -175,7 +175,7 @@ function isExtractionResult(value: unknown): value is ExtractionResult {
   if (!isRecord(value)) return false;
   const validFailure = (state: unknown) => FAILURE_VALUES.some((item) => item === state);
   const validSource = (source: unknown) => isRecord(source) && typeof source.text === 'string' &&
-    typeof source.label === 'string' && ['en', 'el', 'other'].some((language) => language === source.language);
+    typeof source.label === 'string' && ['en', 'es', 'el', 'other'].some((language) => language === source.language);
   if (value.kind === 'card') {
     const contact = value.checkedContact;
     const validContact = contact === undefined || (isRecord(contact) &&

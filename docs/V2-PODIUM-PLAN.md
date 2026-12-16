@@ -51,6 +51,8 @@
 
 ## Milestone 2 — Blink-Fast Cross-Language Ink Lock (Features)
 
+> **Status (2026-12-16): done** on `feat/v2-m2-translate`. Contract documented in `docs/CONTRACT.md` → "V2 card translation". Tests: `tests/translate.test.ts`. Notes: the source card is always written in English and the translation is rebuilt from it, so locked facts cannot change by construction; a string that changes a number or currency keeps its English wording (`kept_original`). Amount labels are not translated, because the photo check reads them. Translation routes to the extractor's model by default (explicit flash-model IDs return 404 on the current plan; set `FIREWORKS_TRANSLATE_MODEL` when they work). The `<500ms` warm latency has **not been measured yet**: it needs a live key run. Fixed along the way: Greek trap labels never matched, because JS `\b` is ASCII-only. The visible `EN · ES · ΕΛ` switcher is Milestone 3, using `useCardTranslation`.
+
 **Goal:** Enable instant **Multilingual (`EN · ES · ΕΛ`)** plain-language switching (`<500ms` target on Fireworks Ultra-fast) while keeping every translated fact locked 1:1 to the original printed ink box on the photo.
 
 ### Scope

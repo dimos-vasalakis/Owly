@@ -46,8 +46,9 @@ function countryName(code: string): string {
 
 /* Amount and deadline conflicts ------------------------------------------- */
 
-const OBLIGATION_LABEL = /\b(?:(?:total\s+)?amount\s+(?:due|owed|payable)|total\s+(?:due|owed|payable)|balance\s+(?:due|owed)|amount\s+to\s+pay|pay(?:ment)?\s+(?:due|amount)|ποσό\s+πληρωμής|πληρωτέο\s+ποσό|οφειλόμενο\s+ποσό|συνολική\s+οφειλή)\b/iu;
-const NOT_SAME_OBLIGATION = /\b(?:fee|fees|interest|penalty|late|previous|prior|paid|credit|refund|minimum|monthly|installment|τόκ\p{L}*|προσαύξηση|δόση)\b/iu;
+// JS `\b` is ASCII-only, so Greek and accented words use Unicode lookarounds.
+const OBLIGATION_LABEL = /(?<![\p{L}\p{N}])(?:(?:total\s+)?amount\s+(?:due|owed|payable)|total\s+(?:due|owed|payable)|balance\s+(?:due|owed)|amount\s+to\s+pay|pay(?:ment)?\s+(?:due|amount)|(?:importe|monto|cantidad|saldo)\s+(?:a\s+pagar|adeudad[oa]|pendiente|total)|total\s+(?:a\s+pagar|adeudado)|ποσό\s+πληρωμής|πληρωτέο\s+ποσό|οφειλόμενο\s+ποσό|συνολική\s+οφειλή)(?![\p{L}\p{N}])/iu;
+const NOT_SAME_OBLIGATION = /(?<![\p{L}\p{N}])(?:fee|fees|interest|penalty|late|previous|prior|paid|credit|refund|minimum|monthly|installment|recargo\p{L}*|inter[eé]s(?:es)?|multa\p{L}*|anterior|pagad[oa]|reembolso|m[ií]nimo|mensual|cuota|plazos|τόκ\p{L}*|προσαύξηση|δόση)(?![\p{L}\p{N}])/iu;
 const AMOUNT_IN_LINE = /[$€£]\s?\d[\d.,]*\d|\d[\d.,]*\d\s?(?:€|eur\b|euros?\b|ευρώ)/giu;
 
 function amountConflicts(text: string): Trap[] {
@@ -80,11 +81,11 @@ function amountConflicts(text: string): Trap[] {
 
 /** Deadlines are compared only within the same obligation: paying, appealing, or an unlabeled deadline. */
 const DEADLINE_GROUPS: { group: string; label: RegExp }[] = [
-  { group: 'appeal', label: /\b(?:appeal|review|dispute|ένσταση|προσφυγή)\p{L}*\b/iu },
-  { group: 'pay', label: /\b(?:pay(?:ment)?|paid|due|πληρωμ\p{L}*|εξόφλη\p{L}*)\b/iu },
+  { group: 'appeal', label: /(?<![\p{L}\p{N}])(?:appeal|review|dispute|apela|recurs|recurrir|reclamaci|ένστασ|ενστασ|προσφυγ)\p{L}*(?![\p{L}\p{N}])/iu },
+  { group: 'pay', label: /(?<![\p{L}\p{N}])(?:pay(?:ment)?|paid|due|pago|pagos|pagar|pague|pagad[oa]|abonar|abono|πληρωμ\p{L}*|εξόφλη\p{L}*|εξοφλ\p{L}*)(?![\p{L}\p{N}])/iu },
 ];
-const DEADLINE_LABEL = /\b(?:pay\s+by|due\s+by|due\s+date|deadline|appeal\s+by|no\s+later\s+than|must\s+be\s+(?:paid|received)\s+by|προθεσμία|έως\s+(?:τις|την)|μέχρι\s+(?:τις|την))\b/iu;
-const CONDITIONAL = /\b(?:if|unless|except|provided|otherwise|previous|original|old)\b/i;
+const DEADLINE_LABEL = /(?<![\p{L}\p{N}])(?:pay\s+by|due\s+by|due\s+date|deadline|appeal\s+by|no\s+later\s+than|must\s+be\s+(?:paid|received)\s+by|fecha\s+l[ií]mite|plazo|antes\s+del?|a\s+m[aá]s\s+tardar|hasta\s+el|vencimiento|προθεσμία|έως\s+(?:και\s+)?(?:τις|την)|μέχρι\s+(?:και\s+)?(?:τις|την))(?![\p{L}\p{N}])/iu;
+const CONDITIONAL = /(?<![\p{L}\p{N}])(?:if|unless|except|provided|otherwise|previous|original|old|si|salvo|excepto|anterior|de\s+lo\s+contrario|αν|εάν|εφόσον|εκτός|διαφορετικά|προηγούμεν\p{L}*|αρχικ\p{L}*)(?![\p{L}\p{N}])/iu;
 
 function deadlineConflicts(text: string): Trap[] {
   const found: { span: VerifiedSpan; iso: string; group: string }[] = [];

@@ -47,7 +47,7 @@ const GROUPS = [
 
 const GROUP_ICON = { success: ShieldCheckIcon, warning: AlertTriangleIcon, danger: ShieldAlertIcon } as const;
 
-const LANG_LABEL = { en: 'English', el: 'Greek', other: 'Unknown' } as const;
+const LANG_LABEL = { en: 'English', es: 'Spanish', el: 'Greek', other: 'Unknown' } as const;
 
 /**
  * Intake: pasted text, .txt upload, one frozen JPEG/PNG photo with a
@@ -210,7 +210,7 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
               <CheckIcon size={14} /> Keyboard-only, adjustable display
             </li>
             <li>
-              <CheckIcon size={14} /> English and Greek
+              <CheckIcon size={14} /> English, Spanish and Greek
             </li>
           </ul>
         </section>
@@ -231,7 +231,7 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
                 Your letter
               </label>
               <span className="subtle">
-                {onPhoto ? 'Text or .txt · English or Greek; photo demo · US English' : 'Plain text · English or Greek'}
+                {onPhoto ? 'Text, .txt or photo · English, Spanish or Greek' : 'Plain text · English, Spanish or Greek'}
               </span>
             </div>
             <textarea
@@ -299,7 +299,7 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
               </div>
               <p className="photo-disclosure" id="photo-disclosure">
                 <LockIcon size={14} /> The photo goes to this demo host for OCR. The OCR text can then go to
-                Fireworks AI for live extraction. Upload only the fictional US-English demo letters. The separate
+                Fireworks AI for live extraction. Upload only the fictional demo letters. The separate
                 contact reference is preset to fictional Maple Harbor Health Plan.
               </p>
               <div className="photo-actions">
