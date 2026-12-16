@@ -7,6 +7,7 @@ import type { TrapScan } from './traps.ts';
 import type {
   ActionCard,
   AnchoredSpan,
+  ExtractionResult,
   InkRect,
   SkepticResult,
   Trap,
@@ -134,4 +135,126 @@ export function anchorTrustFields(
   for (const finding of fields.verificationTelemetry?.skeptic.findings ?? []) {
     if (finding.span) anchor(finding.span);
   }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Client-side wire check                                                     */
+/* ------------------------------------------------------------------------- */
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const msOrNull = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
+
+function cleanBounds(v: unknown): InkRect | null | undefined {
+  if (v === undefined) return undefined;
+  if (!isObj(v)) return null;
+  const { x, y, width, height } = v;
+  if (![x, y, width, height].every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
+  const r = { x: x as number, y: y as number, width: width as number, height: height as number };
+  if (r.x < 0 || r.y < 0 || r.width <= 0 || r.height <= 0 || r.x + r.width > 1.000001 || r.y + r.height > 1.000001) return null;
+  return r;
+}
+
+/** A span survives only if it is exactly the printed source text at its offsets. */
+function cleanSpan(v: unknown, text: string): AnchoredSpan | null {
+  if (!isObj(v)) return null;
+  const { start, end, excerpt } = v;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || typeof excerpt !== 'string') return null;
+  const s = start as number;
+  const e = end as number;
+  if (s < 0 || e <= s || e > text.length || text.slice(s, e) !== excerpt) return null;
+  const bounds = cleanBounds(v.bounds);
+  return bounds === undefined ? { excerpt, start: s, end: e } : { excerpt, start: s, end: e, bounds };
+}
+
+const TRAP_KIND_SET = new Set<string>(['contact_mismatch', 'iban_invalid', 'iban_country_mismatch', 'amount_conflict', 'deadline_conflict', 'prompt_injection']);
+const CHECK_STATUS = new Set(['pass', 'warn', 'fail']);
+const SKEPTIC_STATUS = new Set(['completed', 'timeout', 'error', 'invalid', 'skipped']);
+const FINDING_KINDS = new Set(['contradiction', 'hidden_trap', 'manipulation', 'other']);
+
+/**
+ * Keep only well-formed trust fields from an untrusted wire payload. Spans
+ * that do not match the source text exactly are dropped rather than shown at
+ * the wrong place. Malformed telemetry is dropped whole.
+ */
+export function sanitizeTrustFields(value: Record<string, unknown>, sourceText: string | null): TrustFields {
+  const out: TrustFields = {};
+  const text = sourceText ?? '';
+
+  const t = value.verificationTelemetry;
+  if (isObj(t) && ['ocr_ms', 'extract_ms', 'skeptic_ms', 'verify_ms'].every((k) => msOrNull(t[k])) &&
+    typeof t.total_ms === 'number' && Number.isFinite(t.total_ms) &&
+    ['extract_model', 'skeptic_model'].every((k) => t[k] === null || typeof t[k] === 'string') &&
+    msOrNull(t.cost_usd) && Array.isArray(t.checks) && isObj(t.skeptic) &&
+    SKEPTIC_STATUS.has(t.skeptic.status as string) && Array.isArray(t.skeptic.findings)) {
+    const checks = t.checks.filter((c): c is VerificationCheck => isObj(c) && typeof c.id === 'string' &&
+      typeof c.label === 'string' && typeof c.detail === 'string' && CHECK_STATUS.has(c.status as string))
+      .map(({ id, label, status, detail }) => ({ id, label, status, detail }));
+    const findings = (t.skeptic.findings as unknown[]).flatMap((f) => {
+      if (!isObj(f) || typeof f.explanation !== 'string' || !FINDING_KINDS.has(f.kind as string)) return [];
+      const span = f.span === null ? null : cleanSpan(f.span, text);
+      if (f.span !== null && span === null) return [];
+      return [{ kind: f.kind as 'contradiction', explanation: f.explanation, span }];
+    });
+    const skeptic = t.skeptic;
+    out.verificationTelemetry = {
+      ocr_ms: t.ocr_ms as number | null,
+      extract_ms: t.extract_ms as number | null,
+      skeptic_ms: t.skeptic_ms as number | null,
+      verify_ms: t.verify_ms as number | null,
+      total_ms: t.total_ms,
+      extract_model: t.extract_model as string | null,
+      skeptic_model: t.skeptic_model as string | null,
+      cost_usd: t.cost_usd as number | null,
+      skeptic: {
+        status: skeptic.status as SkepticResult['status'],
+        findings,
+        ...(typeof skeptic.detail === 'string' ? { detail: skeptic.detail } : {}),
+      },
+      checks,
+    };
+  }
+
+  if (Array.isArray(value.traps)) {
+    out.traps = value.traps.flatMap((raw): Trap[] => {
+      if (!isObj(raw) || !TRAP_KIND_SET.has(raw.kind as string) || (raw.severity !== 'high' && raw.severity !== 'medium') ||
+        typeof raw.title !== 'string' || typeof raw.detail !== 'string') return [];
+      const span = cleanSpan(raw.span, text);
+      if (!span) return [];
+      const trap: Trap = { kind: raw.kind as Trap['kind'], severity: raw.severity, title: raw.title, detail: raw.detail, span };
+      if (Array.isArray(raw.related)) {
+        trap.related = raw.related.map((r) => cleanSpan(r, text)).filter((r): r is AnchoredSpan => r !== null);
+      }
+      const meta = raw.sourceMeta;
+      if (isObj(meta) && typeof meta.issuer === 'string' && Array.isArray(meta.reference) &&
+        meta.reference.every((r) => typeof r === 'string') && typeof meta.fictional === 'boolean' &&
+        (meta.source_url === null || typeof meta.source_url === 'string') &&
+        (meta.verified_as_of === null || typeof meta.verified_as_of === 'string')) {
+        trap.sourceMeta = {
+          issuer: meta.issuer,
+          reference: meta.reference as string[],
+          source_url: meta.source_url as string | null,
+          verified_as_of: meta.verified_as_of as string | null,
+          fictional: meta.fictional,
+        };
+      }
+      return [trap];
+    });
+  }
+
+  if (Array.isArray(value.injectionSpans)) {
+    out.injectionSpans = value.injectionSpans.flatMap((raw) => {
+      if (!isObj(raw) || typeof raw.pattern !== 'string') return [];
+      const span = cleanSpan(raw, text);
+      return span ? [{ ...span, pattern: raw.pattern }] : [];
+    });
+  }
+  return out;
+}
+
+/** Replace any trust fields on a wire result with their sanitized form. */
+export function withSanitizedTrust(result: ExtractionResult): ExtractionResult {
+  const raw = result as ExtractionResult & Record<string, unknown>;
+  const { verificationTelemetry: _t, traps: _tr, injectionSpans: _i, ...rest } = raw;
+  const clean = sanitizeTrustFields(raw, result.source?.text ?? null);
+  return { ...(rest as ExtractionResult), ...clean };
 }

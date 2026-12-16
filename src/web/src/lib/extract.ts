@@ -14,6 +14,7 @@
 import { FIXTURES, getFixture } from './fixtures.ts';
 import type { ExtractionResult, IntakeInput, RunOrigin, VerificationReport } from './types.ts';
 import { validateCard } from './verify.ts';
+import { withSanitizedTrust } from './trust.ts';
 
 export interface ExtractStep {
   id: 'reading' | 'extracting' | 'verifying' | 'done';
@@ -96,7 +97,8 @@ async function extractViaProxy(text: string): Promise<ExtractionResult | null> {
   // fall back to the honest "live reading is off" refusal.
   if (!res.ok) return null;
   try {
-    return (await res.json()) as ExtractionResult;
+    const body = (await res.json()) as ExtractionResult;
+    return body && typeof body === 'object' && (body.kind === 'card' || body.kind === 'failure') ? withSanitizedTrust(body) : body;
   } catch {
     return {
       kind: 'failure',

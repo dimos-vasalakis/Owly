@@ -11,6 +11,7 @@ import type { ExtractStep } from './extract.ts';
 import { FAILURE_VALUES, type ExtractionResult } from './types.ts';
 import { validateSchema } from './verify.ts';
 import { sanitizePhotoLines, validPhotoDimensions } from './photo-geometry.ts';
+import { withSanitizedTrust } from './trust.ts';
 import type { PhotoLine } from './photo-geometry.ts';
 
 export type { PhotoLine, PhotoRect } from './photo-geometry.ts';
@@ -198,9 +199,9 @@ function parseWireBody(body: unknown): { result: ExtractionResult; photo?: unkno
   if (!isRecord(body)) return null;
   if ('result' in body) {
     if (!isExtractionResult(body.result)) return null;
-    return { result: body.result, photo: body.photo };
+    return { result: withSanitizedTrust(body.result), photo: body.photo };
   }
-  if (isExtractionResult(body)) return { result: body };
+  if (isExtractionResult(body)) return { result: withSanitizedTrust(body) };
   return null;
 }
 
