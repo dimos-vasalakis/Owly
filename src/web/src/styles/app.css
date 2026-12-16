@@ -602,7 +602,9 @@
 
 .composer-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--s-2);
   margin-left: auto;
 }
@@ -636,6 +638,108 @@
 .notice svg {
   margin-top: 0.25em;
   color: var(--warning);
+}
+
+/* Photo intake: frozen preview, disclosure, and actionable recovery. */
+.photo-confirm {
+  margin-top: var(--s-3);
+  overflow: hidden;
+}
+
+.photo-confirm-head {
+  padding: var(--s-4) var(--s-5) 0;
+}
+
+.photo-confirm-title {
+  font-size: var(--text-lg);
+}
+
+.photo-confirm-note {
+  margin-top: var(--s-1);
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
+.photo-preview-frame {
+  display: flex;
+  justify-content: center;
+  margin: var(--s-4) var(--s-5);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.photo-preview {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 24rem;
+  object-fit: contain;
+}
+
+.photo-disclosure {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0 var(--s-5);
+  padding: var(--s-3);
+  border: 1px solid var(--info-border);
+  border-radius: var(--radius);
+  background: var(--info-soft);
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.photo-disclosure svg {
+  margin-top: 0.15em;
+}
+
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+}
+
+.photo-problem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--text);
+}
+
+.photo-problem svg {
+  margin-top: 0.25em;
+  color: var(--danger);
+}
+
+.photo-problem-title {
+  font-weight: 600;
+}
+
+.photo-recovery {
+  margin-top: var(--s-2);
+  padding-left: 1.25rem;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 40rem) {
+  .photo-preview {
+    max-height: 18rem;
+  }
+
+  .photo-actions {
+    padding: var(--s-3) var(--s-4) var(--s-4);
+  }
 }
 
 .section {

@@ -10,79 +10,24 @@
  *   node scripts/intake.ts make-fixtures [outdir]
  *   node scripts/intake.ts pdf <file.pdf>
  *   node scripts/intake.ts image <file.png|jpg>
+ *   node scripts/intake.ts photo <file.png|jpg>
  *   node scripts/intake.ts text <file.txt|-->
  *   node scripts/intake.ts self-test [--receipt evaluation/intake]
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { checkTextQuality, intakePastedText } from '../src/web/src/lib/intake.ts';
 import type { IntakeResult } from '../src/web/src/lib/intake.ts';
+import { runHelperSync } from './lib/intake-helper.ts';
+import type { HelperReply } from './lib/intake-helper.ts';
+import { ocrPhotoBuffer } from './lib/photo-ocr.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SWIFT_SRC = join(ROOT, 'scripts/intake/main.swift');
-const BIN = join(ROOT, '.build/plainpaper-intake');
-
-interface HelperReply {
-  ok?: boolean;
-  error?: string;
-  message?: string;
-  text?: string;
-  kind?: string;
-  pages?: number;
-  lines?: number;
-  characters?: number;
-  average_confidence?: number;
-  pdf?: string;
-  png?: string;
-  blank?: string;
-}
-
-function ensureBinary(): void {
-  const needsBuild = !existsSync(BIN) || statSync(SWIFT_SRC).mtimeMs > statSync(BIN).mtimeMs;
-  if (!needsBuild) return;
-  mkdirSync(dirname(BIN), { recursive: true });
-  try {
-    execFileSync(
-      'swiftc',
-      [
-        '-O',
-        SWIFT_SRC,
-        '-o',
-        BIN,
-        '-framework',
-        'PDFKit',
-        '-framework',
-        'Vision',
-        '-framework',
-        'AppKit',
-      ],
-      { stdio: 'pipe' },
-    );
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Could not build the intake helper (swiftc). ${message}`);
-  }
-}
 
 function runHelper(args: string[]): HelperReply {
-  ensureBinary();
-  try {
-    const out = execFileSync(BIN, args, { encoding: 'utf8' });
-    return JSON.parse(out) as HelperReply;
-  } catch (error) {
-    const err = error as { stdout?: string; stderr?: string; message?: string };
-    if (err.stdout) {
-      try {
-        return JSON.parse(err.stdout) as HelperReply;
-      } catch {
-        // fall through
-      }
-    }
-    return { ok: false, error: 'helper_failed', message: err.message ?? 'Unknown helper failure' };
-  }
+  return runHelperSync(args);
 }
 
 function helperFailure(reply: HelperReply, source: string): IntakeResult {
@@ -134,7 +79,7 @@ function readStdin(): string {
   return readFileSync(0, 'utf8');
 }
 
-function print(result: IntakeResult | HelperReply): void {
+function print(result: unknown): void {
   console.log(JSON.stringify(result, null, 2));
 }
 
@@ -231,7 +176,7 @@ function selfTest(receiptDir: string): number {
   return failed.length === 0 ? 0 : 1;
 }
 
-function main(argv: string[]): number {
+async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   switch (command) {
     case 'make-fixtures': {
@@ -249,6 +194,38 @@ function main(argv: string[]): number {
       print(result);
       return result.ok ? 0 : 1;
     }
+    case 'photo': {
+      if (!rest[0]) {
+        console.error('Usage: node scripts/intake.ts photo <file>');
+        return 2;
+      }
+      const full = resolve(rest[0]);
+      if (!existsSync(full)) {
+        print({ ok: false, error: 'image_unreadable', message: 'File not found.' });
+        return 1;
+      }
+      const lower = full.toLowerCase();
+      const contentType = lower.endsWith('.png')
+        ? 'image/png'
+        : lower.endsWith('.jpg') || lower.endsWith('.jpeg')
+          ? 'image/jpeg'
+          : 'application/octet-stream';
+      const result = await ocrPhotoBuffer(readFileSync(full), contentType);
+      if (!result.ok) {
+        print({ ok: false, error: result.code, message: result.message, recovery: result.recovery });
+        return 1;
+      }
+      print({
+        ok: true,
+        kind: 'photo',
+        text: result.text,
+        characters: result.text.length,
+        width: result.width,
+        height: result.height,
+        lines: result.lines,
+      });
+      return 0;
+    }
     case 'text': {
       const source = rest[0] === '--' || !rest[0] ? readStdin() : readFileSync(resolve(rest[0]), 'utf8');
       const result = intakePastedText(source);
@@ -262,10 +239,10 @@ function main(argv: string[]): number {
     }
     default:
       console.error(
-        'Usage: node scripts/intake.ts <make-fixtures|pdf|image|text|self-test> [arg]',
+        'Usage: node scripts/intake.ts <make-fixtures|pdf|image|photo|text|self-test> [arg]',
       );
       return 2;
   }
 }
 
-process.exit(main(process.argv.slice(2)));
+main(process.argv.slice(2)).then((code) => process.exit(code));
