@@ -1,0 +1,59 @@
+{
+  "mode": "real OCR / mocked upstream",
+  "commit": "f3b702977f95d701db0e94850ca08d94ca556b4f",
+  "dirty": false,
+  "physicalPhone": false,
+  "screenReader": false,
+  "outcomes": [
+    {
+      "mode": "real OCR / mocked upstream",
+      "fixture": "full-denial",
+      "device": "emulated Chromium 1280×900",
+      "elapsedMs": 299,
+      "outcome": "deadline box aligned; contact match",
+      "model": "judge-acceptance-mocked-upstream"
+    },
+    {
+      "mode": "real OCR / mocked upstream",
+      "fixture": "payment-demand",
+      "device": "emulated Chromium 1280×900",
+      "elapsedMs": 233,
+      "outcome": "printed phone boxed; mismatch",
+      "model": "judge-acceptance-mocked-upstream"
+    },
+    {
+      "mode": "real OCR / mocked upstream",
+      "fixture": "cropped-denial",
+      "device": "emulated Chromium 1280×900",
+      "elapsedMs": null,
+      "outcome": "refused; full-page retake",
+      "model": "judge-acceptance-mocked-upstream"
+    },
+    {
+      "mode": "real OCR / mocked upstream",
+      "fixture": "full-denial",
+      "device": "emulated Chromium 390×844",
+      "elapsedMs": 282,
+      "outcome": "deadline box aligned; contact match",
+      "model": "judge-acceptance-mocked-upstream"
+    },
+    {
+      "mode": "real OCR / mocked upstream",
+      "fixture": "payment-demand",
+      "device": "emulated Chromium 390×844",
+      "elapsedMs": 233,
+      "outcome": "printed phone boxed; mismatch",
+      "model": "judge-acceptance-mocked-upstream"
+    },
+    {
+      "mode": "real OCR / mocked upstream",
+      "fixture": "cropped-denial",
+      "device": "emulated Chromium 390×844",
+      "elapsedMs": null,
+      "outcome": "refused; full-page retake",
+      "model": "judge-acceptance-mocked-upstream"
+    }
+  ],
+  "abort": "pass",
+  "explicitPlayback": "pass"
+}
