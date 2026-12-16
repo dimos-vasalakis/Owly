@@ -39,8 +39,19 @@ import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
 import { anchorTrustFields } from '../src/web/src/lib/trust.ts';
 import { isCardLanguage, isTrapList } from '../src/web/src/lib/card-translation.ts';
 import type { TranslateCardResponse } from '../src/web/src/lib/card-translation.ts';
+import { CASE_READ_ENDPOINT, CASE_ROLE_HEADER } from '../src/web/src/lib/case/types.ts';
+import type { CaseReadApiResponse, CaseReadFailureCode } from '../src/web/src/lib/case/types.ts';
 import { validateSchema } from '../src/web/src/lib/verify.ts';
 import { DEFAULT_MODEL, MissingKeyError, runTrustEngine, translateCardLive } from './lib/live.ts';
+import {
+  CaseReadLimiter,
+  caseErrorResponse,
+  invalidRoleError,
+  mapPhotoOcrError,
+  parseCaseRole,
+  readCasePhotoBuffer,
+} from './lib/case-read.ts';
+import type { CaseReadOptions, SanitizedCaseReadLog } from './lib/case-read.ts';
 import {
   MAX_PHOTO_BYTES,
   emptyFileFailure,
@@ -349,14 +360,51 @@ export async function handlePhoto(
   };
 }
 
+export type HandleCaseReadOptions = CaseReadOptions;
+
+export async function handleCaseRead(
+  buffer: Buffer,
+  contentType: string | undefined,
+  roleHeader: string | string[] | undefined,
+  opts: HandleCaseReadOptions = {},
+): Promise<{ status: number; body: CaseReadApiResponse }> {
+  return readCasePhotoBuffer(buffer, contentType, roleHeader, opts);
+}
+
 export interface LiveServerOptions {
   photoEnabled?: boolean;
   photoOcr?: PhotoOcrFn;
   photoTimeoutMs?: number;
   photoTmpDir?: string;
+  caseMaxConcurrent?: number;
+  caseReadOptions?: Omit<CaseReadOptions, 'ocr' | 'ocrTimeoutMs' | 'tmpDir' | 'limiter'>;
+}
+
+function logEarlyCaseReject(
+  role: 'bill' | 'receipt' | null,
+  outcome: CaseReadFailureCode,
+  log?: (entry: SanitizedCaseReadLog) => void,
+): void {
+  const entry: SanitizedCaseReadLog = {
+    at: new Date().toISOString(),
+    event: 'case_read',
+    role,
+    ok: false,
+    outcome,
+    routed_model: null,
+    latency_ms: 0,
+    cost_usd: null,
+    retries: 0,
+  };
+  if (log) log(entry);
+  else console.log(JSON.stringify(entry));
 }
 
 export function createLiveServer(opts: LiveServerOptions = {}) {
+  const envConcurrent = Number(process.env.PLAINPAPER_CASE_MAX_CONCURRENT);
+  const maxConcurrent =
+    opts.caseMaxConcurrent ?? (Number.isFinite(envConcurrent) && envConcurrent >= 1 ? Math.floor(envConcurrent) : 4);
+  const caseLimiter = new CaseReadLimiter(maxConcurrent);
   return createServer(async (req, res) => {
     try {
       if (req.method === 'GET' && req.url === '/api/health') {
@@ -448,6 +496,58 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
           timeoutMs: opts.photoTimeoutMs,
           tmpDir: opts.photoTmpDir,
           issuerKey: issuerKeyFrom(req.headers['x-plainpaper-issuer']),
+        });
+        send(res, status, body);
+        return;
+      }
+      if (req.method === 'POST' && req.url === CASE_READ_ENDPOINT) {
+        if (opts.photoEnabled !== true) {
+          sendAndClose(res, 404, { error: 'not_found' });
+          return;
+        }
+        const roleHeader = req.headers[CASE_ROLE_HEADER];
+        const parsedRole = parseCaseRole(roleHeader);
+        if (!parsedRole) {
+          logEarlyCaseReject(null, 'invalid_role', opts.caseReadOptions?.log);
+          const { status, body } = caseErrorResponse(invalidRoleError());
+          sendAndClose(res, status, body);
+          return;
+        }
+        const contentLength = Number(req.headers['content-length']);
+        if (Number.isFinite(contentLength) && contentLength > MAX_PHOTO_BYTES) {
+          logEarlyCaseReject(parsedRole, 'too_large', opts.caseReadOptions?.log);
+          const { status, body } = caseErrorResponse(mapPhotoOcrError(requestTooLargeFailure()));
+          sendAndClose(res, status, body);
+          return;
+        }
+        const contentType = req.headers['content-type'];
+        if (!normalizePhotoMime(contentType)) {
+          logEarlyCaseReject(parsedRole, 'unsupported_type', opts.caseReadOptions?.log);
+          const { status, body } = caseErrorResponse(mapPhotoOcrError(unsupportedPhotoFailure()));
+          sendAndClose(res, status, body);
+          return;
+        }
+        let buffer: Buffer;
+        try {
+          buffer = await readBuffer(req, MAX_PHOTO_BYTES);
+        } catch (error) {
+          if (error instanceof RequestTooLargeError) {
+            logEarlyCaseReject(parsedRole, 'too_large', opts.caseReadOptions?.log);
+            const { status, body } = caseErrorResponse(mapPhotoOcrError(requestTooLargeFailure()));
+            sendAndClose(res, status, body);
+            return;
+          }
+          logEarlyCaseReject(parsedRole, 'empty_file', opts.caseReadOptions?.log);
+          const { status, body } = caseErrorResponse(mapPhotoOcrError(emptyFileFailure()));
+          send(res, status, body);
+          return;
+        }
+        const { status, body } = await handleCaseRead(buffer, contentType, roleHeader, {
+          ...opts.caseReadOptions,
+          ocr: opts.photoOcr,
+          ocrTimeoutMs: opts.photoTimeoutMs,
+          tmpDir: opts.photoTmpDir,
+          limiter: caseLimiter,
         });
         send(res, status, body);
         return;
