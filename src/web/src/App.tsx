@@ -7,13 +7,28 @@ import { AppHeader } from './components/AppHeader';
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
 import { ResultView } from './components/ResultView';
+import { CaseWorkspace } from './components/case/CaseWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
 
 type View =
   | { name: 'intake' }
   | { name: 'processing' }
-  | { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number };
+  | { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number }
+  | { name: 'case' };
+
+function initialViewFromLocation(): View {
+  if (typeof window === 'undefined') return { name: 'intake' };
+  const params = new URLSearchParams(window.location.search);
+  const sampleId = params.get('sample');
+  if (sampleId && FIXTURES.some((f) => f.id === sampleId)) {
+    return { name: 'intake' };
+  }
+  if (params.get('mode') === 'case') {
+    return { name: 'case' };
+  }
+  return { name: 'intake' };
+}
 
 /**
  * App shell. One linear flow: intake → processing → result.
@@ -23,7 +38,7 @@ type View =
  * highlight, or timer.
  */
 export function App() {
-  const [view, setView] = useState<View>({ name: 'intake' });
+  const [view, setView] = useState<View>(initialViewFromLocation);
   const [step, setStep] = useState<ExtractStep['id']>('reading');
   const prefs = useDisplayPrefs();
   const previousView = useRef<View['name'] | null>(null);
@@ -117,19 +132,31 @@ export function App() {
     setStep('reading');
   };
 
+  const openCase = () => {
+    runIdRef.current++;
+    clearPhoto();
+    const targetUrl = `${window.location.pathname}?mode=case`;
+    if (window.location.search !== '?mode=case') {
+      window.history.replaceState(null, '', targetUrl);
+    }
+    setView({ name: 'case' });
+    setStep('reading');
+  };
+
   return (
     <>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
 
-      <AppHeader prefs={prefs} onHome={home} />
+      <AppHeader prefs={prefs} onHome={home} inCaseView={view.name === 'case'} />
 
       <main id="main" data-view={view.name}>
         {view.name === 'intake' ? <Intake
           onText={(text) => void run({ kind: 'text', text })}
           onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
           onPhoto={__JUDGE_PHOTO_ENABLED__ ? (file) => void runPhoto(file) : undefined}
+          onCompareCase={openCase}
         /> : null}
 
         {view.name === 'processing' ? <Processing step={step} /> : null}
@@ -142,6 +169,13 @@ export function App() {
             photoStartedAt={view.photoStartedAt}
             onRestart={home}
             onSample={() => void run({ kind: 'fixture', fixtureId: 'en-insurance-denial-clean' })}
+          />
+        ) : null}
+
+        {view.name === 'case' ? (
+          <CaseWorkspace
+            onBackToSingleLetter={home}
+            livePhotoEnabled={__JUDGE_PHOTO_ENABLED__}
           />
         ) : null}
       </main>

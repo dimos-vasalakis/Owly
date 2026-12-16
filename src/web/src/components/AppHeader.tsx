@@ -6,7 +6,15 @@ import { LogoMark, SlidersIcon } from './icons';
  * Top bar: brand and a display-settings popover with two
  * switches. Escape and outside click close it; focus returns to the trigger.
  */
-export function AppHeader({ prefs, onHome }: { prefs: DisplayPrefs; onHome: () => void }) {
+export function AppHeader({
+  prefs,
+  onHome,
+  inCaseView = false,
+}: {
+  prefs: DisplayPrefs;
+  onHome: () => void;
+  inCaseView?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -49,6 +57,11 @@ export function AppHeader({ prefs, onHome }: { prefs: DisplayPrefs; onHome: () =
         </a>
 
         <div className="topbar-actions">
+          {inCaseView ? (
+            <button type="button" className="btn btn--ghost" onClick={onHome}>
+              Single letter
+            </button>
+          ) : null}
           <div className="popover-anchor">
             <button
               ref={triggerRef}
