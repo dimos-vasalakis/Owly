@@ -1,8 +1,9 @@
-// Browser smoke test for the web demo: the full judge path in one run.
+// Browser smoke test for the legacy text path (photos: judge-acceptance.mjs).
 // Usage: start the app (`npm --prefix src/web run dev`), then
 //   node scripts/smoke-web.mjs [baseUrl]        (default http://localhost:5188/)
 // Exit 0 = every step passed. Uses src/web's Playwright; no network beyond the app.
 import { createRequire } from 'node:module';
+import { getFixture } from '../src/web/src/lib/fixtures.ts';
 
 const require = createRequire(new URL('../src/web/package.json', import.meta.url));
 const { chromium } = require('playwright');
@@ -74,6 +75,22 @@ await step('New letter returns to intake', async () => {
   await page.getByRole('button', { name: 'New letter' }).click();
   await page.locator('#letter-text').waitFor({ timeout: 3000 });
 });
+
+const sampleText = getFixture('en-insurance-denial-clean').source.text;
+for (const input of ['pasted text', '.txt upload']) {
+  await step(`${input} still opens the legacy text result`, async () => {
+    await page.goto(base);
+    if (input === 'pasted text') await page.getByLabel('Your letter').fill(sampleText);
+    else await page.getByLabel('Upload .txt').setInputFiles({
+      name: 'synthetic-letter.txt', mimeType: 'text/plain', buffer: Buffer.from(sampleText),
+    });
+    await page.getByRole('button', { name: 'Explain this letter' }).click();
+    await page.locator('#card-title').waitFor({ timeout: 15000 });
+    expect((await page.locator('.toolbar-origin').innerText()).includes('Sample playback'), 'known fixture must stay offline');
+    expect(await page.getByRole('button', { name: /Start guided draft/ }).isVisible(), 'legacy workflow missing');
+    expect((await page.locator('.photo-still, [data-elapsed]').count()) === 0, 'photo/timing leaked into text playback');
+  });
+}
 
 await step('damaged letter → safe refusal, no invented date', async () => {
   await page.goto(`${base}?sample=en-cropped-deadline&fast=1`, { waitUntil: 'networkidle' });

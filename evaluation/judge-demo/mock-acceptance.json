@@ -1,4 +1,5 @@
 {
+  "historical": true,
   "schema": "plainpaper.judge-acceptance/v1",
   "generatedAt": "2026-12-16T14:00:57.687Z",
   "mode": "mock — emulated Chromium, mocked upstream calls, synthetic documents",
@@ -19,7 +20,7 @@
     "desktop": "1280x900",
     "phone": "390x844"
   },
-  "note": "Emulated Chromium against dev-only mocks. Not a physical phone/desktop run and not a screen-reader pass.",
+  "note": "Historical viewer-only run, not evidence for the integrated build. Emulated Chromium against dev-only mocks. Not a physical phone/desktop run and not a screen-reader pass.",
   "summary": {
     "total": 35,
     "passed": 35,

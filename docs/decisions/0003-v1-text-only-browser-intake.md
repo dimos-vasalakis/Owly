@@ -36,3 +36,13 @@ it keeps OCR local.
   synthetic fixtures that represent what OCR would produce, and are labeled
   as sample playback.
 - The submission must not claim photo/PDF support.
+
+## Local judge-cut exception (December 16, 2026)
+
+The product owner approved one-page JPEG/PNG browser intake for the local
+judge integration branch. The browser sends a confirmed synthetic photo to
+its loopback macOS host for Vision OCR. The integrated browser check uses
+real OCR and a mocked extraction provider. Desktop upload is the fallback;
+no phone origin or public photo support is approved here. PDF, public demo
+claims, and a live two-pass rehearsal remain outside this exception. The
+public v1 boundary and frozen text export contract are unchanged.

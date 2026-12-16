@@ -17,7 +17,7 @@ export function ContactCheck({
   const title = useId();
   const comparison = compareDemoContact(contact, issuerKey);
   return (
-    <section className="contact-check" aria-labelledby={title}>
+    <section className="contact-check" aria-labelledby={title} data-contact-status={comparison.status}>
       <h2 id={title}>Contact comparison</h2>
       <p><strong>{comparison.label}</strong> — {comparison.guidance}</p>
       <dl className="contact-check__numbers">
@@ -26,14 +26,14 @@ export function ContactCheck({
           <dd>{comparison.printed ?? 'Not confirmed'}</dd>
         </div>
         <div>
-          <dt>Fictional demo reference</dt>
+          <dt>Fictional reference directory</dt>
           <dd>{comparison.reference?.display ?? 'No reference selected'}</dd>
           {comparison.reference ? <dd>{comparison.reference.issuer} (fictional)</dd> : null}
         </div>
       </dl>
       {contact && onShowInLetter ? (
         <button type="button" className="source-btn" aria-pressed={active} onClick={onShowInLetter}>
-          {active ? 'Showing printed number' : 'Show printed number in letter'}
+          {active ? 'Showing printed number in letter' : 'Found in letter — printed phone number'}
         </button>
       ) : null}
     </section>

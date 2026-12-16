@@ -53,7 +53,10 @@ Not in the v1 browser demo, by decision
 [0003](decisions/0003-v1-text-only-browser-intake.md):
 
 - PDF and phone photo/scanned image. Local extraction is proven by the macOS
-  intake CLI (`evaluation/intake/`) but is not wired into the browser.
+  intake CLI (`evaluation/intake/`). A separate, owner-approved local judge cut
+  wires one synthetic JPEG/PNG at a time to the loopback macOS host. It has no
+  photo-mode sharing or appeal prefill, and no approved phone origin. Desktop
+  upload is the fallback. This exception is not a public v1 capability claim.
 
 English and Greek fixtures first.
 

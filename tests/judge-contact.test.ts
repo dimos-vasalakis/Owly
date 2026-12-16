@@ -81,8 +81,19 @@ test('decline numbers without a unique quote, multiple plausible numbers, and di
   const two = 'Call (202) 555-0142 or 202-555-0187.';
   assert.equal(checkPrintedContact(doc(two), two), null);
   assert.equal(checkPrintedContact(doc(`${denialQuote}\nAlso call 555-0187.`), denialQuote), null);
-  const extension = 'Call (202) 555-0142 ext. 9.';
-  assert.equal(checkPrintedContact(doc(extension), extension), null);
+  for (const suffix of [' ext. 9.', ', ext. 9.', ' (ext. 9)', ', #9', '\nExtension 9']) {
+    const extension = `Call (202) 555-0142${suffix}`;
+    assert.equal(checkPrintedContact(doc(extension), extension), null, suffix);
+  }
+});
+
+test('the display and normalized contact must agree before comparison', () => {
+  const printed = checkPrintedContact(demand, demandQuote)!;
+  const inconsistent = { ...printed, normalized: '+12025550142' };
+  assert.equal(compareDemoContact(inconsistent, JUDGE_DEMO_ISSUER_KEY).status, 'not_checked');
+  assert.equal(compareDemoContact(inconsistent, JUDGE_DEMO_ISSUER_KEY).printed, null);
+  assert.match(compareDemoContact(undefined, JUDGE_DEMO_ISSUER_KEY).guidance, /No printed number/);
+  assert.match(compareDemoContact(printed, undefined).guidance, /No fictional reference/);
 });
 
 test('phone ambiguity accounts for OCR whitespace but not explicit claim IDs or ISO dates', () => {
@@ -132,6 +143,10 @@ test('cropped denial is the actual visible prefix: the missing date cannot be bo
 
 test('strict amount only checks a complete, single USD token inside the cited span', () => {
   assert.deepEqual(verifyDemoAmount(amount, demand), expectedSpan(demand, amountQuote));
+  for (const separator of ['\u00a0', '\t']) {
+    const evidence = `Amount due: $${separator}248.50.`;
+    assert.equal(verifyDemoAmount({ ...amount, evidence }, doc(evidence))?.excerpt, evidence);
+  }
   assert.equal(verifyDemoAmount({ ...amount, evidence: demandQuote }, demand), null);
   assert.equal(verifyDemoAmount({ ...amount, evidence: '$248', value: '$248' }, demand), null);
   assert.equal(verifyDemoAmount({ ...amount, value: '€248.50' }, demand), null);

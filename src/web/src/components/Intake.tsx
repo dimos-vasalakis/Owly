@@ -231,7 +231,7 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
                 Your letter
               </label>
               <span className="subtle">
-                {onPhoto ? 'Text, .txt, or one JPEG/PNG photo · English or Greek' : 'Plain text · English or Greek'}
+                {onPhoto ? 'Text or .txt · English or Greek; photo demo · US English' : 'Plain text · English or Greek'}
               </span>
             </div>
             <textarea
@@ -299,7 +299,8 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
               </div>
               <p className="photo-disclosure" id="photo-disclosure">
                 <LockIcon size={14} /> The photo goes to this demo host for OCR. The OCR text can then go to
-                Fireworks AI for live extraction. Use only synthetic or fictional pages.
+                Fireworks AI for live extraction. Upload only the fictional US-English demo letters. The separate
+                contact reference is preset to fictional Maple Harbor Health Plan.
               </p>
               <div className="photo-actions">
                 <button

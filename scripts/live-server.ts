@@ -136,14 +136,7 @@ function logPhotoReject(code: string): void {
 }
 
 async function runExtraction(source: SourceDocument, event: 'extract' | 'photo'): Promise<ExtractionResult> {
-  // Agent 2's contact-check lane enables the photo prompt and checkedContact
-  // only when checkContact is true. The base live client ignores this extra
-  // option until that lane lands.
-  const liveOpts =
-    event === 'photo'
-      ? ({ checkContact: true } as unknown as Parameters<typeof extractLive>[1])
-      : undefined;
-  const result = await extractLive(source, liveOpts);
+  const result = await extractLive(source, { checkContact: event === 'photo' });
   const final = result.attempts[result.attempts.length - 1];
   const origin: RunOrigin = {
     mode: 'live',
@@ -158,24 +151,21 @@ async function runExtraction(source: SourceDocument, event: 'extract' | 'photo')
     return {
       kind: 'failure',
       failure: 'needs_human_review',
+      readingFailed: true,
       source,
       message: result.failure_message ?? 'The reading service did not return a usable answer. Nothing was guessed.',
       recovery: ['Try again in a moment.', 'Or ask a person to read the deadline and amount with you.'],
       origin,
     };
   }
-  // Forward Agent 2's optional checkedContact unchanged without widening the
-  // frozen v1 export shape or editing types.ts.
-  const extra = result as typeof result & { checkedContact?: unknown; contact?: unknown };
   return {
     kind: 'card',
     card: result.card,
     source,
     report: result.report,
     origin,
-    ...(extra.checkedContact !== undefined ? { checkedContact: extra.checkedContact } : {}),
-    ...(extra.contact !== undefined ? { contact: extra.contact } : {}),
-  } as ExtractionResult;
+    ...(result.checkedContact ? { checkedContact: result.checkedContact } : {}),
+  };
 }
 
 export async function handleExtract(text: string): Promise<{ status: number; body: ExtractionResult | { error: string } }> {

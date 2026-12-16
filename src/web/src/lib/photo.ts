@@ -8,7 +8,8 @@
  * must pass it to `releasePhoto` when replacing or clearing the result.
  */
 import type { ExtractStep } from './extract.ts';
-import type { ExtractionResult } from './types.ts';
+import { FAILURE_VALUES, type ExtractionResult } from './types.ts';
+import { validateSchema } from './verify.ts';
 import { sanitizePhotoLines, validPhotoDimensions } from './photo-geometry.ts';
 import type { PhotoLine } from './photo-geometry.ts';
 
@@ -26,8 +27,6 @@ export interface PhotoEvidence {
   height: number;
   alt?: string;
   lines: PhotoLine[];
-  /** Optional cleanup hook; App may call this or revoke imageUrl directly. */
-  dispose?: () => void;
 }
 
 export interface PhotoReadResult {
@@ -45,7 +44,6 @@ export interface PhotoReadOptions {
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
   createObjectURL?: (blob: Blob) => string;
-  revokeObjectURL?: (url: string) => void;
   /** Processing-step seam used by App.tsx (same ids as text extraction). */
   onStep?: (step: ExtractStep['id']) => void;
 }
@@ -174,11 +172,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isExtractionResult(value: unknown): value is ExtractionResult {
   if (!isRecord(value)) return false;
+  const validFailure = (state: unknown) => FAILURE_VALUES.some((item) => item === state);
+  const validSource = (source: unknown) => isRecord(source) && typeof source.text === 'string' &&
+    typeof source.label === 'string' && ['en', 'el', 'other'].some((language) => language === source.language);
   if (value.kind === 'card') {
-    return isRecord(value.card) && isRecord(value.source) && typeof value.source.text === 'string';
+    const contact = value.checkedContact;
+    const validContact = contact === undefined || (isRecord(contact) &&
+      typeof contact.display === 'string' && typeof contact.normalized === 'string' &&
+      isRecord(contact.span) && typeof contact.span.excerpt === 'string' &&
+      Number.isInteger(contact.span.start) && Number.isInteger(contact.span.end));
+    const report = value.report;
+    const validReport = report === undefined || (isRecord(report) && validFailure(report.failure_state) &&
+      isRecord(report.injection) && typeof report.injection.detected === 'boolean');
+    return validContact && validReport && validateSchema(value.card).ok && validSource(value.source);
   }
   if (value.kind === 'failure') {
-    return typeof value.message === 'string' && Array.isArray(value.recovery);
+    return validFailure(value.failure) && value.failure !== 'none' && (value.source === null || validSource(value.source)) &&
+      typeof value.message === 'string' &&
+      Array.isArray(value.recovery) && value.recovery.every((step) => typeof step === 'string');
   }
   return false;
 }
@@ -216,14 +227,12 @@ function photoEvidenceFrom(
     const blob = new Blob([buffer], { type: 'image/png' });
     const create = opts.createObjectURL ?? ((b: Blob) => URL.createObjectURL(b));
     const imageUrl = create(blob);
-    const revoke = opts.revokeObjectURL ?? defaultRevoke;
     return {
       imageUrl,
       width: dims.width,
       height: dims.height,
       alt: 'Orientation-corrected photo of the letter',
       lines,
-      dispose: () => revoke(imageUrl),
     };
   } catch {
     return undefined;

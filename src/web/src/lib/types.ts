@@ -126,6 +126,8 @@ export type ExtractionResult =
   | {
       kind: 'failure';
       origin?: RunOrigin;
+      /** A service failure, distinct from a completed read that refused. */
+      readingFailed?: true;
       failure: FailureStateValue;
       source: SourceDocument | null;
       message: string;

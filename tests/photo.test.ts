@@ -10,7 +10,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { toEnvelope } from '../src/web/src/lib/contract.ts';
 import { getFixture } from '../src/web/src/lib/fixtures.ts';
 import type { ExtractionResult } from '../src/web/src/lib/types.ts';
-import { sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
+import { mapSpanToPhotoLines, sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
 import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
 import { MAX_PHOTO_BYTES, readPhoto, releasePhoto, validatePhotoFile } from '../src/web/src/lib/photo.ts';
 import { HelperTimeoutError, runHelperAsync, runHelperSync } from '../scripts/lib/intake-helper.ts';
@@ -101,11 +101,10 @@ test('photo geometry: UTF-16 offsets stay exact after a non-BMP character', () =
   assert.equal(lines[1].start, lines[0].end + 1);
 });
 
-test('photo geometry: out-of-range, overlapping, and non-normalized boxes are dropped', () => {
+test('photo geometry: out-of-range and non-normalized boxes are dropped', () => {
   const text = 'one\ntwo';
   const lines = sanitizePhotoLines(text, [
     { start: 0, end: 3, rect: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 } },
-    { start: 2, end: 4, rect: { x: 0.1, y: 0.3, width: 0.2, height: 0.1 } },
     { start: 4, end: 4, rect: { x: 0.1, y: 0.4, width: 0.2, height: 0.1 } },
     { start: 4, end: 7, rect: { x: 0.9, y: 0.5, width: 0.3, height: 0.1 } },
     { start: 4, end: 7, rect: { x: 0.1, y: 0.5, width: 0.2, height: 0.1 } },
@@ -117,6 +116,19 @@ test('photo geometry: out-of-range, overlapping, and non-normalized boxes are dr
       [4, 7],
     ],
   );
+});
+
+test('photo selection covers all UTF-16 lines and falls back for missing or conflicting geometry', () => {
+  const text = '📬 appeal by\nJanuary 29';
+  const split = text.indexOf('\n');
+  const first = { start: 0, end: split, rect: { x: 0.1, y: 0.2, width: 0.5, height: 0.05 } };
+  const second = { start: split + 1, end: text.length, rect: { ...first.rect, y: 0.4 } };
+  const span = { start: 0, end: text.length, excerpt: text };
+  assert.deepEqual(mapSpanToPhotoLines(span, [first, second], text)?.lines, [first, second]);
+  assert.equal(mapSpanToPhotoLines(span, [first], text), null);
+  assert.equal(mapSpanToPhotoLines(span, [first, { ...second, rect: first.rect }], text), null);
+  assert.equal(mapSpanToPhotoLines(span, [first, { ...first, rect: second.rect }, second], text), null);
+  assert.equal(mapSpanToPhotoLines({ ...span, start: 1 }, [first, second], text), null);
 });
 
 /* Client photo contract */
@@ -169,11 +181,9 @@ test('photo client: reads the corrected still and preserves UTF-16 offsets and e
   };
   const file = { name: 'page.png', type: 'image/png', size: 33 } as File;
   const steps: string[] = [];
-  const disposed: string[] = [];
   const read = await readPhoto(file, {
     fetchImpl,
     createObjectURL: () => 'blob:corrected-photo',
-    revokeObjectURL: (url) => disposed.push(url),
     onStep: (step) => steps.push(step),
   });
   assert.equal(calledUrl, '/api/photo');
@@ -190,11 +200,24 @@ test('photo client: reads the corrected still and preserves UTF-16 offsets and e
   assert.equal(read.photo.lines[1].start, read.photo.lines[0].end + 1);
 
   assert.deepEqual(steps, ['reading', 'extracting', 'verifying', 'done']);
-  read.photo.dispose?.();
-  assert.deepEqual(disposed, ['blob:corrected-photo']);
   const revoked: string[] = [];
   releasePhoto(read.photo, (url) => revoked.push(url));
   assert.deepEqual(revoked, ['blob:corrected-photo']);
+});
+
+test('photo client: malformed report, contact or refusal becomes a safe reading failure', async () => {
+  const file = new File(['demo'], 'page.png', { type: 'image/png' });
+  for (const malformed of [
+    { ...clean.result, report: {} },
+    { ...clean.result, checkedContact: { display: '(202) 555-0142', normalized: '+12025550142' } },
+    { kind: 'failure', failure: 'unknown', message: 'oops', recovery: [], source: null },
+  ]) {
+    const { result, photo } = await readPhoto(file, { fetchImpl: async () => Response.json({ result: malformed }) });
+    assert.equal(result.kind, 'failure');
+    assert.equal(result.failure, 'needs_human_review');
+    assert.match(result.message, /could not check/);
+    assert.equal(photo, undefined);
+  }
 });
 
 test('photo client: invalid photo geometry is dropped and bad image bytes omit the still', async () => {
@@ -626,8 +649,12 @@ test('photo route: loopback server accepts a valid photo and rejects unsupported
       );
       req.on('error', reject);
       const chunk = Buffer.alloc(1024 * 1024, 0x89);
-      for (let i = 0; i < 11; i++) req.write(chunk);
-      // Keep the chunked upload open so the server limit is what ends it.
+      for (let sent = 0; sent < MAX_PHOTO_BYTES; sent += chunk.length) {
+        req.write(chunk.subarray(0, Math.min(chunk.length, MAX_PHOTO_BYTES - sent)));
+      }
+      // Cross the limit by one byte, not a queued megabyte racing the server's
+      // response and connection close. Leave the upload open as before.
+      req.write('x');
     });
     assert.equal(chunkedOversized.status, 413);
     assert.equal(JSON.parse(chunkedOversized.body).result.kind, 'failure');

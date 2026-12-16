@@ -1980,11 +1980,6 @@ details[open] > summary .chev {
   border-radius: 2px;
 }
 
-.photo-box[data-box='subtle'] {
-  border: 1.5px dashed var(--mark-line);
-  background: color-mix(in srgb, var(--mark) 55%, transparent);
-}
-
 /* Active box: solid thick border + dashed outer outline + text label, so it
    is distinguishable without relying on color. */
 .photo-box[data-box='active'] {
@@ -2056,84 +2051,6 @@ details[open] > summary .chev {
 
 .viewer-fallback .btn {
   justify-self: start;
-}
-
-/* Printed-contact comparison inside the card. */
-.contact-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--s-3);
-  margin-top: var(--s-3);
-}
-
-.contact-cell {
-  min-width: 0;
-  padding: var(--s-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-sunken);
-}
-
-.contact-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-
-.contact-value {
-  margin-top: var(--s-1);
-  font-size: var(--text-lg);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.contact-source {
-  margin-top: var(--s-1);
-  font-size: var(--text-sm);
-  color: var(--text-3);
-}
-
-.contact-message {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s-2);
-  margin-top: var(--s-3);
-  padding: var(--s-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.contact-message svg {
-  margin-top: 0.2em;
-  color: var(--text-3);
-}
-
-[data-contact-status='mismatch'] .contact-message {
-  border-color: var(--danger-border);
-  background: var(--danger-soft);
-}
-
-[data-contact-status='mismatch'] .contact-message svg {
-  color: var(--danger);
-}
-
-[data-contact-status='match'] .contact-message {
-  border-color: var(--success-border);
-  background: var(--success-soft);
-}
-
-[data-contact-status='match'] .contact-message svg {
-  color: var(--success);
-}
-
-@media (max-width: 40rem) {
-  .contact-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* End-to-end elapsed time: distinct from the origin badge's upstream latency. */
@@ -2231,10 +2148,6 @@ details[open] > summary .chev {
 [data-contrast='high'] .paper mark[data-active='true'] {
   background-color: var(--mark-active);
   animation: none;
-}
-
-[data-contrast='high'] .photo-box[data-box='subtle'] {
-  border-color: var(--mark-line);
 }
 
 [data-contrast='high'] .photo-box[data-box='active'] {

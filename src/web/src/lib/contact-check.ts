@@ -34,7 +34,9 @@ export function checkPrintedContact(
   if (start < quote.start || end > quote.end) return null;
   const before = source.text.slice(0, start);
   const after = source.text.slice(end);
-  if (/[\p{L}\p{N}+#(—–-]$/u.test(before) || /^(?:[\p{L}\p{N})-]|[\p{Zs}\t]*(?:#|(?:ext(?:ension)?\.?|x)[\p{Zs}\t]*\d))/iu.test(after)) return null;
+  const attached = /[\p{L}\p{N}+#(—–-]$/u.test(before) || /^[\p{L}\p{N})-]/u.test(after);
+  const extension = /^[\s\p{P}]*?(?:#|ext(?:ension)?\.?|x)[\s.:]*\d/iu.test(after);
+  if (attached || extension) return null;
 
   const normalized = normalizeUsPhone(display);
   if (!normalized || (proposedPhone !== null &&
@@ -51,16 +53,23 @@ const COPY = {
     label: 'Mismatch',
     guidance: 'Don’t use the printed number yet. Find the organization’s contact through an independent channel. A mismatch alone does not tell you whether the letter is genuine.',
   },
-  not_checked: {
-    label: 'Not checked',
-    guidance: 'There was no comparable printed number or reference. This check gives no reason to use the printed number.',
-  },
 } as const;
 
 export function compareDemoContact(contact: CheckedContact | undefined, issuerKey: string | undefined) {
   const reference = getDemoReference(issuerKey);
   const referencePhone = reference && normalizeUsPhone(reference.display);
-  const status = !contact || !referencePhone ? 'not_checked' :
-    contact.normalized === referencePhone ? 'match' : 'mismatch';
-  return { status, ...COPY[status], reference, printed: contact?.display ?? null };
+  const printed = contact && normalizeUsPhone(contact.display);
+  if (!printed || printed !== contact?.normalized || !referencePhone) {
+    return {
+      status: 'not_checked' as const,
+      label: 'Not checked',
+      guidance: !printed || printed !== contact?.normalized
+        ? 'No printed number could be confirmed. No comparison was made.'
+        : 'No fictional reference was selected. No comparison was made.',
+      reference,
+      printed: printed && printed === contact?.normalized ? contact.display : null,
+    };
+  }
+  const status = printed === referencePhone ? 'match' : 'mismatch';
+  return { status, ...COPY[status], reference, printed: contact.display };
 }

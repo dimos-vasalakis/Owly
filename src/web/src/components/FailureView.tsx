@@ -67,8 +67,7 @@ export function FailureView({
             <div>
               <h2 className="callout-title">Take a photo of the full page</h2>
               <p className="callout-body">
-                Include the whole page, especially the bottom edge where the deadline usually is. Don’t reuse a
-                cropped photo — PlainPaper won’t guess a missing date.
+                Put all four edges in the frame, including the bottom edge. PlainPaper won’t guess a missing date.
               </p>
             </div>
           </div>

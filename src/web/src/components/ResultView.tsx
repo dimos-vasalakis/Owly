@@ -1,291 +1,222 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ExtractionResult, RunOrigin, SourceDocument as SourceDoc, VerifiedSpan } from '../lib/types';
-import { findEvidence } from '../lib/verify';
+import type { ExtractionResult, RunOrigin, VerifiedSpan } from '../lib/types';
+import type { PhotoEvidence } from '../lib/photo';
+import { findEvidence, formatDeadlineDate, resolveUniqueSpan, verifyDemoAmount, verifyDemoDeadline } from '../lib/verify';
+import { checkPrintedContact } from '../lib/contact-check';
+import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
 import { toEnvelope } from '../lib/contract';
-import { ActionCardView } from './ActionCardView';
-import type { ContactStatusView } from './ActionCardView';
+import { ActionCardView, SourceControl } from './ActionCardView';
+import { ContactCheck } from './ContactCheck';
 import { ExportGate } from './ExportGate';
 import { FailureView } from './FailureView';
-import { SourceDocument } from './SourceDocument';
-import type { EvidenceItem, PhotoEvidence } from './SourceDocument';
-import { mapSpanToPhotoLines } from './SourceDocument';
+import { SourceDocument, type EvidenceItem } from './SourceDocument';
 import { WorkflowPanel } from './WorkflowPanel';
 import { AlertTriangleIcon, ArrowLeftIcon, CheckCircleIcon } from './icons';
 
-export type TimingOrigin = 'capture' | 'file' | 'submission' | 'sample';
+type CardResult = Extract<ExtractionResult, { kind: 'card' }>;
+type Refusal = Extract<ExtractionResult, { kind: 'failure' }>;
 
-export interface ResultViewProps {
+interface ResultProps {
   result: ExtractionResult;
-  /** Corrected still + OCR geometry from Agent 1's photo handoff. */
   photo?: PhotoEvidence;
-  /**
-   * Checked spans keyed by fact id, uniquely resolved by Agent 2's resolver.
-   * Used instead of findEvidence whenever a photo is present.
-   */
-  checkedSpans?: Record<string, VerifiedSpan | null>;
-  /** Checked printed contact + synthetic reference comparison (Agent 2's lane). */
-  contact?: ContactStatusView;
-  /** True while the contact check is still in flight, so timing waits for it. */
-  contactPending?: boolean;
-  /** performance.now() at capture confirmation / file acceptance / submit. */
-  timingStart?: number;
-  timingOrigin?: TimingOrigin;
-  /**
-   * Unique-span resolver for photo results (Agent 2's export). If omitted on a
-   * photo result, facts have no span and no box is drawn — never first-match.
-   */
-  resolveSpan?: (source: SourceDoc, excerpt: string | null) => VerifiedSpan | null;
+  /** Set at confirmation, even if the server sends no displayable still. */
+  photoStartedAt?: number;
   onRestart: () => void;
-  /** Explicit sample-playback offer on live failure. Never called automatically. */
-  onSample?: () => void;
+  onSample: () => void;
 }
 
-interface TimingState {
-  firstFactMs: number | null;
-  finalCardMs: number | null;
+export function ResultView({ result, photo, photoStartedAt, onRestart, onSample }: ResultProps) {
+  const photoPath = photoStartedAt !== undefined;
+  if (result.kind === 'failure') {
+    const offer = result.readingFailed || (result.origin?.mode !== 'fixture' &&
+      result.failure === 'needs_human_review' && result.source === null);
+    return <RefusalResult failure={result} photoPath={photoPath} onRestart={onRestart} onSample={offer ? onSample : undefined} />;
+  }
+  if (!photoPath) return <TextResult result={result} onRestart={onRestart} />;
+
+  if (result.source.language === 'el') {
+    return <RefusalResult photoPath onRestart={onRestart} failure={{
+      kind: 'failure', failure: 'needs_human_review', source: result.source, origin: result.origin,
+      message: 'The fictional photo demo checks English US letters only.',
+      recovery: ['Use the text intake for your synthetic Greek letter.'],
+    }} />;
+  }
+  const deadline = verifyDemoDeadline(result.card, result.source);
+  const needsAppealDate = /\bappeal\b/i.test(result.source.text);
+  const conflict = result.report?.failure_state === 'conflicting_information';
+  const unsafe = result.report?.injection.detected || conflict || result.card.failure_state === 'conflicting_information';
+  if (unsafe || (needsAppealDate && !deadline) || result.card.failure_state !== 'none') {
+    const scan = !unsafe && ((needsAppealDate && !deadline) || result.card.failure_state === 'needs_better_scan');
+    return <RefusalResult photoPath onRestart={onRestart} failure={{
+      kind: 'failure',
+      failure: scan ? 'needs_better_scan' : 'needs_human_review',
+      origin: result.origin,
+      source: result.source,
+      message: scan && needsAppealDate ? 'Couldn’t confirm the appeal deadline from this photo.' :
+        'Couldn’t confirm enough from this photo to show a card.',
+      recovery: ['If you can’t make out the important lines, ask a person to read the original with you.'],
+    }} />;
+  }
+  return <PhotoResult result={result} photo={photo} deadline={deadline} startedAt={photoStartedAt} onRestart={onRestart} />;
 }
 
-function factFieldToEvidenceId(field: string): string | null {
-  if (field === 'deadline') return 'deadline';
-  if (field === 'sender') return 'sender';
-  if (field.startsWith('amounts[') && field.endsWith(']')) return `amount-${field.slice(8, -1)}`;
-  if (field.startsWith('required_actions[') && field.endsWith(']')) return `action-${field.slice(17, -1)}`;
-  return null;
+function RefusalResult({ failure, photoPath, onRestart, onSample }: {
+  failure: Refusal; photoPath: boolean; onRestart: () => void; onSample?: () => void;
+}) {
+  return (
+    <div className="page page--wide" data-result-kind="failure">
+      <Toolbar onRestart={onRestart}><OriginBadge origin={failure.origin} /></Toolbar>
+      <FailureView failure={failure} photoPath={photoPath} onRestart={onRestart} onSample={onSample} />
+    </div>
+  );
 }
 
-/**
- * Result: action card beside the original letter (stacked on small screens).
- * A fact's "Found in letter" control highlights its exact source line or photo
- * lines and announces it — sighted, keyboard, and screen-reader users get the
- * same answer. Focus stays on the control that was activated.
- */
-export function ResultView({
-  result,
-  photo,
-  checkedSpans,
-  contact,
-  contactPending = false,
-  timingStart,
-  timingOrigin = 'submission',
-  resolveSpan,
-  onRestart,
-  onSample,
-}: ResultViewProps) {
+function useEvidenceSelection(evidence: EvidenceItem[]) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [timing, setTiming] = useState<TimingState>({ firstFactMs: null, finalCardMs: null });
-  const today = useMemo(() => new Date(), []);
-  const envelope = useMemo(() => toEnvelope(result), [result]);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const previousResult = useRef<ExtractionResult>(result);
-
-  useEffect(() => {
-    if (previousResult.current !== result) {
-      previousResult.current = result;
-      setActiveId(null);
-      setAnnouncement('');
-    }
-  }, [result]);
-
-  // Reset elapsed measurements whenever a new result is shown.
-  useEffect(() => {
-    setTiming({ firstFactMs: null, finalCardMs: null });
-  }, [result]);
-
-  // Measure end-to-end rendering after the DOM has committed. Both targets
-  // are checked in the same animation frame; if they render together, the
-  // caller shows one honest elapsed time.
-  useEffect(() => {
-    if (result.kind !== 'card' || timingStart == null) return;
-    let cancelled = false;
-    const raf = requestAnimationFrame(() => {
-      if (cancelled) return;
-      const root = rootRef.current;
-      if (!root) return;
-      const now = performance.now();
-      const hasFact = root.querySelector('[data-checked-fact]') !== null;
-      const hasFinal = root.querySelector('[data-final-card]') !== null && !contactPending;
-      setTiming((prev) => {
-        const firstFactMs = prev.firstFactMs ?? (hasFact ? now - timingStart : null);
-        const finalCardMs = prev.finalCardMs ?? (hasFinal ? now - timingStart : null);
-        if (firstFactMs === prev.firstFactMs && finalCardMs === prev.finalCardMs) return prev;
-        return { firstFactMs, finalCardMs };
-      });
-    });
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(raf);
-    };
-  }, [result, timingStart, contactPending, contact]);
-
-  const photoMode = photo !== undefined;
-
-  const evidence = useMemo<EvidenceItem[]>(() => {
-    if (result.kind !== 'card') return [];
-    const { card, source } = result;
-    const fromText = (excerpt: string | null): VerifiedSpan | null => {
-      const s = findEvidence(source, excerpt);
-      return s.kind === 'verified' ? s.span : null;
-    };
-    const checked = (id: string, excerpt: string | null): VerifiedSpan | null => {
-      if (photoMode) {
-        // A photo box is only ever drawn from a uniquely-resolved checked span.
-        // Never use the legacy first-match findEvidence as photo proof.
-        if (checkedSpans) return checkedSpans[id] ?? null;
-        if (resolveSpan) return resolveSpan(source, excerpt);
-        return null;
-      }
-      if (resolveSpan) return resolveSpan(source, excerpt);
-      return fromText(excerpt);
-    };
-    // Prioritize the appeal deadline and printed phone number; amounts next.
-    const items: EvidenceItem[] = [
-      { id: 'deadline', label: 'the deadline', span: checked('deadline', card.deadline.evidence) },
-    ];
-    if (contact?.printed) {
-      // The printed contact's span comes from Agent 2's checked contact only.
-      items.push({ id: 'contact', label: 'the printed phone number', span: contact.printed.span });
-    }
-    card.amounts.forEach((a, i) => {
-      items.push({ id: `amount-${i}`, label: a.label.toLowerCase(), span: checked(`amount-${i}`, a.evidence) });
-    });
-    card.required_actions.forEach((r, i) => {
-      items.push({ id: `action-${i}`, label: `step ${i + 1}`, span: checked(`action-${i}`, r.evidence) });
-    });
-    items.push({ id: 'sender', label: 'the sender', span: checked('sender', card.sender.evidence) });
-    return items;
-  }, [result, photoMode, checkedSpans, resolveSpan, contact]);
-
-  const report = result.kind === 'card' ? result.report : undefined;
-  const judgePath = photo !== undefined || contact !== undefined;
-  const displayFacts = useMemo(() => {
-    if (!report || result.kind !== 'card') return [];
-    if (!judgePath) return report.facts;
-    const byId = new Map(evidence.map((e) => [e.id, e]));
-    return report.facts.map((fact) => {
-      const id = factFieldToEvidenceId(fact.field);
-      if (!id) return fact;
-      return { ...fact, status: byId.get(id)?.span ? ('verified' as const) : ('unverified' as const) };
-    });
-  }, [report, result.kind, judgePath, evidence]);
-
   function onEvidence(id: string) {
     const item = evidence.find((e) => e.id === id);
     if (!item?.span) return;
-    if (activeId === id) {
-      setActiveId(null);
-      setAnnouncement('Highlight cleared.');
-      return;
-    }
-    setActiveId(id);
-    if (photo && result.kind === 'card') {
-      const mapping = mapSpanToPhotoLines(item.span, photo, result.source.text);
-      if (mapping.kind === 'ok') {
-        setAnnouncement(`Highlighted on the photo: “${item.span.excerpt}” — the line that supports ${item.label}.`);
-      } else {
-        setAnnouncement(
-          `Shown in the letter text: “${item.span.excerpt}” — couldn’t place this line on the photo.`,
-        );
-      }
-    } else {
-      setAnnouncement(
-        `Highlighted in the original letter: “${item.span.excerpt}” — the line that supports ${item.label}.`,
-      );
-    }
+    setActiveId(activeId === id ? null : id);
+    setAnnouncement(activeId === id ? 'Highlight cleared.' :
+      `Found in letter: “${item.span.excerpt}” — excerpt for ${item.label}.`);
+  }
+  return { activeId, onEvidence, announcement };
+}
+
+function PhotoResult({ result, photo, deadline, startedAt, onRestart }: {
+  result: CardResult; photo?: PhotoEvidence; deadline: VerifiedSpan | null; startedAt: number; onRestart: () => void;
+}) {
+  const { card, source } = result;
+  const { contact, amounts, evidence } = useMemo(() => {
+    // Re-anchor the typed proxy result and reject any disagreement between its
+    // formatted/normalized number and the exact printed span.
+    const checked = result.checkedContact;
+    const span = checked && resolveUniqueSpan(source, checked.span.excerpt);
+    const contact = checked && span && span.start === checked.span.start && span.end === checked.span.end &&
+      span.excerpt === checked.display ? checkPrintedContact(source, span.excerpt, checked.normalized) ?? undefined : undefined;
+    const amounts = card.amounts.map((amount, i) => ({
+      id: `amount-${i}`, label: 'the amount due', span: verifyDemoAmount(amount, source),
+    }));
+    const evidence: EvidenceItem[] = [
+      { id: 'deadline', label: 'the deadline', span: deadline },
+      { id: 'contact', label: 'the printed phone number', span: contact?.span ?? null },
+      ...amounts,
+    ];
+    return { contact, amounts, evidence };
+  }, [source, result.checkedContact, deadline, card.amounts]);
+  const deadlinePassed = deadline && card.deadline.date &&
+    new Date(`${card.deadline.date}T23:59:59.999`).getTime() < Date.now();
+  const { activeId, onEvidence, announcement } = useEvidenceSelection(evidence);
+  const hasFact = evidence.some(({ span }) => span !== null);
+  const [elapsed, setElapsed] = useState<number>();
+  useEffect(() => {
+    if (result.origin?.mode !== 'live') return;
+    // All facts and the synchronous contact comparison commit together. Wait
+    // through a paint opportunity instead of reporting proxy/header latency.
+    let next = 0;
+    const frame = requestAnimationFrame(() => {
+      next = requestAnimationFrame(() => setElapsed(performance.now() - startedAt));
+    });
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(next); };
+  }, [result.origin?.mode, startedAt]);
+
+  function control(item: EvidenceItem) {
+    return <SourceControl evidenceId={item.id} label={item.label} evidence={item} activeId={activeId} onEvidence={onEvidence} />;
   }
 
-  if (result.kind === 'failure') {
-    // Only an upstream/reading failure offers sample playback. A page-quality
-    // refusal (cropped, blurry, conflicting) already read the page; it asks for
-    // a better photo instead of implying live reading broke.
-    const offerSample =
-      result.origin?.mode !== 'fixture' &&
-      result.failure === 'needs_human_review' &&
-      result.source === null;
-    const photoPath = photo !== undefined || timingOrigin === 'capture';
-    return (
-      <div className="page page--wide" ref={rootRef} data-result-kind="failure">
-        <Toolbar onRestart={onRestart}>
-          <OriginBadge origin={result.origin} />
-        </Toolbar>
-        <FailureView
-          failure={result}
-          onRestart={onRestart}
-          onSample={offerSample && onSample ? onSample : undefined}
-          photoPath={photoPath}
-        />
-      </div>
-    );
-  }
-
-  const matched = displayFacts.filter((f) => f.status === 'verified').length;
-  const allFound = report?.accepted === true && matched === displayFacts.length;
-  const showElapsed = timingOrigin !== 'sample' && result.origin?.mode !== 'fixture';
-
+  // Do not render the model's summary, urgency, actions, labels, warnings or
+  // report prose: they can repeat withheld values in arbitrary formats. The
+  // local result uses checked fields and static guidance only. No photo draft
+  // or export is produced; the frozen v1 text workflow stays unchanged.
   return (
-    <div
-      className="page page--wide"
-      ref={rootRef}
-      data-result-kind="card"
-      data-judge-path={judgePath ? 'true' : 'false'}
-    >
-      <Toolbar onRestart={onRestart} current={result.source.label}>
+    <div className="page page--wide" data-result-kind="card" data-judge-path="true">
+      <Toolbar onRestart={onRestart}>
         <OriginBadge origin={result.origin} />
-        {showElapsed ? (
-          <ElapsedBadge timing={timing} timingStart={timingStart} timingOrigin={timingOrigin} />
-        ) : null}
-        {report ? (
-          allFound ? (
-            <span className="toolbar-status" data-tone="success">
-              <CheckCircleIcon size={16} /> Found in letter · {matched}/{displayFacts.length} facts
-            </span>
-          ) : (
-            <span className="toolbar-status" data-tone="danger">
-              <AlertTriangleIcon size={16} /> Couldn't confirm some facts
-            </span>
-          )
+        {elapsed !== undefined ? (
+          <span className="toolbar-elapsed" data-elapsed="single" data-first-ms={hasFact ? elapsed : undefined} data-final-ms={elapsed}>
+            Result in {elapsed < 100 ? '<0.1' : (elapsed / 1000).toFixed(1)} s from photo acceptance
+          </span>
         ) : null}
       </Toolbar>
-
-      <p className="sr-only" role="status" aria-live="polite">
-        {announcement}
-      </p>
-
+      <p className="sr-only" role="status">{announcement}</p>
       <div className="result-layout">
-        <div className="result-main">
-          <ActionCardView
-            card={result.card}
-            report={report}
-            evidence={evidence}
-            activeId={activeId}
-            onEvidence={onEvidence}
-            today={today}
-            contact={contact}
-            contactPending={contactPending}
-            facts={displayFacts}
-          />
-          {/* The appeal workflow stays out of the photo judge path; legacy flow is untouched. */}
-          {judgePath ? null : <WorkflowPanel envelope={envelope} />}
-          <ExportGate card={result.card} report={report} source={result.source} />
+        <div className="result-main" data-final-card>
+          <article className="card" aria-labelledby="photo-result-title">
+            <header className="card-head">
+              <h1 id="photo-result-title" className="card-title" data-view-heading tabIndex={-1}>
+                {deadline ? 'Appeal deadline in this letter' : 'What I could check in the photo'}
+              </h1>
+              <p className="card-summary">These details are from the printed page. They don’t establish that the letter is genuine.</p>
+            </header>
+            <div className="keyfacts">
+              <div className="keyfact">
+                <h2 className="keyfact-label">Appeal deadline</h2>
+                {deadline ? <p className="keyfact-value">{formatDeadlineDate(card.deadline.date)}</p> : null}
+                {deadlinePassed ? <p className="keyfact-none">This printed date has already passed.</p> : null}
+                {control(evidence[0])}
+              </div>
+              {amounts.map((item) => (
+                <div className="keyfact" key={item.id}>
+                  <h2 className="keyfact-label">Amount due in letter</h2>
+                  {item.span ? <p className="keyfact-value">{item.span.excerpt.match(/\$\s*[\d,]+(?:\.\d{2})?/)?.[0]}</p> : null}
+                  {control(item)}
+                </div>
+              ))}
+            </div>
+            <section className="card-section" aria-labelledby="photo-next-title">
+              <h2 id="photo-next-title" className="section-heading">What to check next</h2>
+              <p>{deadlinePassed ? 'Ask the issuer through an independent channel whether you still have options.' :
+                deadline ? 'If you want to appeal, check how to send it and confirm the instructions independently.' :
+                'Check the original letter and use an independent contact before calling or paying.'}</p>
+            </section>
+          </article>
+          <ContactCheck contact={contact} issuerKey={JUDGE_DEMO_ISSUER_KEY}
+            onShowInLetter={contact ? () => onEvidence('contact') : undefined} active={activeId === 'contact'} />
         </div>
-        <SourceDocument
-          source={result.source}
-          evidence={evidence}
-          activeId={activeId}
-          flaggedLines={report?.injection.matches.map((m) => m.line) ?? []}
-          photo={photo}
-        />
+        <SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} />
       </div>
     </div>
   );
 }
 
-/**
- * Always says where the result came from, in words — so sample playback is
- * never mistaken for a live model answer. The latency here is the upstream
- * model call only; end-to-end elapsed time is shown separately.
- */
+function TextResult({ result, onRestart }: { result: CardResult; onRestart: () => void }) {
+  const { card, report, source } = result;
+  const evidence = [
+    { id: 'deadline', label: 'the deadline', quote: card.deadline.evidence },
+    ...card.amounts.map((a, i) => ({ id: `amount-${i}`, label: a.label.toLowerCase(), quote: a.evidence })),
+    ...card.required_actions.map((r, i) => ({ id: `action-${i}`, label: `step ${i + 1}`, quote: r.evidence })),
+    { id: 'sender', label: 'the sender', quote: card.sender.evidence },
+  ].map(({ id, label, quote }) => {
+    const status = findEvidence(source, quote);
+    return { id, label, span: status.kind === 'verified' ? status.span : null };
+  });
+  const { activeId, onEvidence, announcement } = useEvidenceSelection(evidence);
+  return (
+    <div className="page page--wide" data-result-kind="card">
+      <Toolbar onRestart={onRestart} current={source.label}>
+        <OriginBadge origin={result.origin} />
+        {report ? report.accepted ? (
+          <span className="toolbar-status" data-tone="success">
+            <CheckCircleIcon size={16} /> Found in letter · {report.facts.filter((f) => f.status === 'verified').length}/{report.facts.length} facts
+          </span>
+        ) : <span className="toolbar-status" data-tone="danger"><AlertTriangleIcon size={16} /> Couldn't confirm some facts</span> : null}
+      </Toolbar>
+      <p className="sr-only" role="status">{announcement}</p>
+      <div className="result-layout">
+        <div className="result-main">
+          <ActionCardView card={card} report={report} evidence={evidence} activeId={activeId} onEvidence={onEvidence} today={new Date()} />
+          <WorkflowPanel envelope={toEnvelope(result)} />
+          <ExportGate card={card} report={report} source={source} />
+        </div>
+        <SourceDocument source={source} evidence={evidence} activeId={activeId}
+          flaggedLines={report?.injection.matches.map((m) => m.line)} />
+      </div>
+    </div>
+  );
+}
+
 export function originLabel(origin: RunOrigin | undefined): string {
   if (origin?.mode === 'live') {
     const parts = ['Live AI reading'];
@@ -302,63 +233,6 @@ function OriginBadge({ origin }: { origin: RunOrigin | undefined }) {
   return (
     <span className="toolbar-origin" data-origin={origin?.mode ?? 'none'}>
       {originLabel(origin)}
-    </span>
-  );
-}
-
-function formatElapsed(ms: number): string {
-  if (ms < 100) return '<0.1 s';
-  return `${(ms / 1000).toFixed(1)} s`;
-}
-
-function elapsedFromLabel(origin: TimingOrigin): string {
-  switch (origin) {
-    case 'capture':
-      return 'photo acceptance';
-    case 'file':
-      return 'file acceptance';
-    case 'sample':
-      return 'sample start';
-    default:
-      return 'submit';
-  }
-}
-
-function ElapsedBadge({
-  timing,
-  timingStart,
-  timingOrigin,
-}: {
-  timing: TimingState;
-  timingStart: number | undefined;
-  timingOrigin: TimingOrigin;
-}) {
-  if (timingStart == null) return null;
-  const { firstFactMs, finalCardMs } = timing;
-  if (firstFactMs == null && finalCardMs == null) return null;
-  const from = elapsedFromLabel(timingOrigin);
-  const sameFrame =
-    firstFactMs != null && finalCardMs != null && Math.abs(finalCardMs - firstFactMs) < 1;
-  const single = sameFrame || (firstFactMs == null && finalCardMs != null);
-  let text: string;
-  if (sameFrame) {
-    text = `Result in ${formatElapsed(finalCardMs!)} from ${from}`;
-  } else if (firstFactMs != null && finalCardMs != null) {
-    text = `First fact ${formatElapsed(firstFactMs)} · Final card ${formatElapsed(finalCardMs)} from ${from}`;
-  } else if (firstFactMs != null) {
-    text = `First fact ${formatElapsed(firstFactMs)} from ${from} · checking contact`;
-  } else {
-    text = `Result in ${formatElapsed(finalCardMs!)} from ${from}`;
-  }
-  return (
-    <span
-      className="toolbar-elapsed"
-      data-elapsed={single ? 'single' : 'split'}
-      data-first-ms={firstFactMs ?? undefined}
-      data-final-ms={finalCardMs ?? undefined}
-      title="End-to-end time: includes photo reading, checking, and rendering. Not the model's upstream latency."
-    >
-      {text}
     </span>
   );
 }

@@ -1,617 +1,310 @@
 #!/usr/bin/env node
-/**
- * Browser acceptance harness for the Agent 3 evidence viewer / judge path.
- *
- * Everything here runs against DEV-ONLY synthetic mocks (?judgeMock=... and
- * window.plainpaperJudgeMock). It does NOT exercise a live upstream, a real
- * phone, or a screen reader. Results are written with an explicit
- * "mock — emulated Chromium" label.
- *
- * Usage:
- *   npm --prefix src/web run dev   # then, in another shell:
- *   node scripts/judge-acceptance.mjs [baseUrl]
- *
- * Default baseUrl: http://localhost:5188/
- */
+// macOS acceptance: actual browser upload, local /api/photo and Vision OCR.
+// Only Fireworks is mocked. Start Vite on loopback; leave port 8787 unoccupied.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
-import fs from 'node:fs/promises';
-import path from 'node:path';
+import { resolve } from 'node:path';
+import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
 
 const require = createRequire(new URL('../src/web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const axePath = require.resolve('axe-core/axe.min.js');
+const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5188/');
+assert.equal(process.platform, 'darwin', 'Acceptance requires real macOS Vision OCR');
+assert.equal(base.hostname, '127.0.0.1', 'Use IPv4 loopback for the browser origin');
+assert.equal(base.protocol, 'http:');
+const mode = 'real OCR / mocked upstream';
+const model = 'judge-acceptance-mocked-upstream';
+const deadline = 'You must appeal by January 29, 2027.';
+const amount = 'Amount due: $248.50.';
+const wrongValue = '$987.65';
+const names = ['full-denial', 'payment-demand', 'cropped-denial'];
+const [fullText, paymentText, cropText] = await Promise.all(names.map((name) =>
+  readFile(new URL(`../evaluation/fixtures/judge-demo/${name}.txt`, import.meta.url), 'utf8')));
+assert.equal(fullText, `${cropText}\n${deadline}\n`);
 
-const base = process.argv[2] ?? 'http://localhost:5188/';
-const OUT = process.env.JUDGE_ACCEPTANCE_OUT ?? 'evaluation/judge-demo';
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
-const results = [];
-const consoleErrors = [];
-
-function git(cmd) {
+let upstreamMode = 'ok';
+const upstreamCalls = [];
+const upstreamErrors = [];
+let unblock;
+const mock = createServer(async (req, res) => {
   try {
-    return execSync(cmd, { encoding: 'utf8' }).trim();
-  } catch {
-    return 'unknown';
-  }
-}
-
-function expect(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
-
-async function step(name, fn) {
-  try {
-    const detail = await fn();
-    results.push({ name, pass: true, detail: detail ?? null });
-    console.log(`PASS  ${name}`);
-  } catch (e) {
-    const message = e instanceof Error ? e.message.split('\n')[0] : String(e);
-    results.push({ name, pass: false, detail: message });
-    console.log(`FAIL  ${name} — ${message}`);
-  }
-}
-
-async function newPage(browser, viewport = { width: 1280, height: 900 }) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  await context.addInitScript(() => {
-    window.__createdObjectUrls = [];
-    window.__revokedObjectUrls = [];
-    const create = URL.createObjectURL.bind(URL);
-    const revoke = URL.revokeObjectURL.bind(URL);
-    URL.createObjectURL = (blob) => {
-      const url = create(blob);
-      window.__createdObjectUrls.push(url);
-      return url;
+    assert.equal(req.url, '/chat/completions');
+    assert.equal(req.headers.authorization, 'Bearer local-test-key-not-a-credential');
+    let bytes = '';
+    for await (const chunk of req) bytes += chunk;
+    const prompt = JSON.parse(bytes).messages.find((message) => message.role === 'user').content;
+    const source = prompt.split('<document>\n')[1]?.split('\n</document>')[0];
+    assert.ok(source?.includes('MAPLE HARBOR HEALTH PLAN'), 'Expected actual OCR of the synthetic page');
+    assert.ok(!/image_base64|"rect"/.test(prompt), 'Geometry must stay out of the prompt');
+    const payment = source.includes('Payment demand');
+    const phone = payment ? '(202) 555-0187' : '(202) 555-0142';
+    assert.ok(source.includes(phone), 'Vision did not read the expected fictional phone');
+    const evidence = source.split('\n').find((line) => line.includes(phone));
+    const hasDeadline = source.includes(deadline);
+    upstreamCalls.push({ payment, hasDeadline, mode: upstreamMode });
+    if (upstreamMode === 'fail') { res.writeHead(503).end(); return; }
+    if (upstreamMode === 'hold') await new Promise((resolve) => { unblock = resolve; });
+    const card = {
+      document_type: 'Synthetic acceptance read',
+      // Intentionally unsupported across nested prose even when a real amount exists.
+      summary_plain_language: `Pay ${wrongValue} by January 29, 2027.`,
+      urgency: 'act_now',
+      deadline: { date: '2027-01-29', evidence: deadline, confidence: 'high' },
+      amounts: payment ? [
+        { label: 'Amount due', value: '$248.50', evidence: amount, confidence: 'high' },
+        { label: 'Balance due', value: wrongValue, evidence: amount, confidence: 'high' },
+      ] : [],
+      sender: { name: 'Untrusted model sender different from demo context', evidence: 'MAPLE HARBOR HEALTH PLAN' },
+      required_actions: [{ text: `Pay ${wrongValue} now.`, evidence }],
+      things_not_to_do: [], consequence_if_ignored: null, warning_signs: [wrongValue],
+      questions_for_a_human: [], uncertainties: [], failure_state: 'none',
+      printed_contact: { phone, evidence },
     };
-    URL.revokeObjectURL = (url) => {
-      window.__revokedObjectUrls.push(url);
-      return revoke(url);
-    };
-  });
-  const page = await context.newPage();
-  page.on('pageerror', (err) => consoleErrors.push(String(err)));
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
-  });
-  return { context, page };
-}
-
-async function activeInfo(page) {
-  return page.evaluate(() => {
-    const el = document.activeElement;
-    if (!el) return null;
-    return {
-      tag: el.tagName.toLowerCase(),
-      text: (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim(),
-      pressed: el.getAttribute('aria-pressed'),
-      isSourceBtn: el.classList.contains('source-btn'),
-    };
-  });
-}
-
-async function tabUntil(page, match, { max = 220, shift = false, label = '' } = {}) {
-  const seen = [];
-  for (let i = 0; i < max; i++) {
-    await page.keyboard.press(shift ? 'Shift+Tab' : 'Tab');
-    const info = await activeInfo(page);
-    seen.push(info);
-    if (info && match(info)) return { info, steps: i + 1 };
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(card) } }] }));
+  } catch (error) {
+    upstreamErrors.push(error);
+    res.writeHead(500).end();
   }
-  throw new Error(
-    `Tab target not found: ${label}. Trail: ${JSON.stringify(seen.slice(-8).map((s) => `${s?.tag}:${s?.text?.slice(0, 40)}`))}`,
-  );
-}
-
-async function liveRegionText(page) {
-  return page.evaluate(() => {
-    const nodes = Array.from(document.querySelectorAll('[role="status"][aria-live="polite"]'));
-    return nodes.map((n) => (n.textContent ?? '').trim()).filter(Boolean).join(' | ');
-  });
-}
-
-async function overflow(page) {
-  return page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-    overflowing: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-  }));
-}
-
-async function boxGeometry(page) {
-  return page.evaluate(() => {
-    const frame = document.querySelector('.photo-frame')?.getBoundingClientRect();
-    const box = document.querySelector('.photo-box[data-box="active"]')?.getBoundingClientRect();
-    if (!frame || !box) return null;
-    const cx = box.left + box.width / 2;
-    const cy = box.top + box.height / 2;
-    return {
-      frame: { x: frame.x, y: frame.y, width: frame.width, height: frame.height },
-      box: { x: box.x, y: box.y, width: box.width, height: box.height },
-      centerInside: cx >= frame.left && cx <= frame.right && cy >= frame.top && cy <= frame.bottom,
-      centerInViewport: cx >= 0 && cx <= window.innerWidth && cy >= 0 && cy <= window.innerHeight,
-    };
-  });
-}
-
-async function waitForBoxVisible(page, timeout = 1800) {
-  const started = Date.now();
-  let geom = null;
-  while (Date.now() - started < timeout) {
-    geom = await boxGeometry(page);
-    if (geom?.centerInside && geom?.centerInViewport) return geom;
-    await page.waitForTimeout(80);
-  }
-  return geom;
-}
-
-async function axeRun(page) {
-  // Let entrance animations finish so axe measures final colors.
-  await page.waitForTimeout(350);
-  await page.addScriptTag({ path: axePath });
-  const summary = await page.evaluate(
-    async ({ tags }) => {
-      const r = await window.axe.run(document, { runOnly: { type: 'tag', values: tags } });
-      return {
-        violations: r.violations.map((v) => ({
-          id: v.id,
-          impact: v.impact,
-          help: v.help,
-          targets: v.nodes.slice(0, 4).map((n) => n.target.join(' ')),
-        })),
-      };
-    },
-    { tags: AXE_TAGS },
-  );
-  return summary.violations;
-}
-
-async function openMock(page, scenario, extra = '') {
-  await page.goto(`${base}?judgeMock=${scenario}${extra}`, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-final-card], [data-failure]').first().waitFor({ timeout: 10000 });
-  // Let the view-change focus/scroll-to-top settle before interacting.
-  await page.waitForTimeout(300);
-}
-
-async function activateDeadlineByKeyboard(page) {
-  const found = await tabUntil(
-    page,
-    (el) => el.isSourceBtn && /supports the deadline/.test(el.text),
-    { label: 'deadline Found in letter control' },
-  );
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(120);
-  return found;
-}
-
-const main = async () => {
-  const browser = await chromium.launch();
-  const meta = {
-    schema: 'plainpaper.judge-acceptance/v1',
-    generatedAt: new Date().toISOString(),
-    mode: 'mock — emulated Chromium, mocked upstream calls, synthetic documents',
-    physicalDevice: false,
-    screenReader: false,
-    baseUrl: base,
-    branch: git('git rev-parse --abbrev-ref HEAD'),
-    commit: git('git rev-parse --short HEAD'),
-    axeTags: AXE_TAGS,
-    viewports: { desktop: '1280x900', phone: '390x844' },
-  };
-
-  // 1. Desktop denial: labels, timing, origin distinction, keyboard/focus, photo box, text viewer.
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'denial');
-
-    await step('denial: card, Found in letter label, no trust badge or model confidence', async () => {
-      const text = await page.locator('body').innerText();
-      expect(text.includes('Found in letter'), 'missing Found in letter');
-      expect(!text.includes('Verified ·'), 'legacy Verified trust badge still shown');
-      expect(!text.includes('Not confirmed in letter'), 'legacy Not confirmed label still shown');
-      expect(!text.includes('likely, but not certain'), 'model confidence copy still shown');
-      expect(!text.includes('a guess from unclear text'), 'model confidence copy still shown');
-      expect(text.includes('Fictional reference directory'), 'fictional reference provenance missing');
-      expect(text.includes('Live AI reading'), 'live origin label missing');
-      expect(text.includes('upstream'), 'origin badge does not label upstream latency');
-      expect(text.includes('Match:'), 'contact match status missing');
-      expect(text.includes('does not authenticate the letter'), 'match copy must say it does not authenticate the letter');
-      return { origin: await page.locator('.toolbar-origin').innerText() };
-    });
-
-    await step('denial: end-to-end elapsed is separate and single when facts+contact render together', async () => {
-      const elapsed = page.locator('[data-elapsed]');
-      await elapsed.waitFor({ timeout: 3000 });
-      const kind = await elapsed.getAttribute('data-elapsed');
-      const text = await elapsed.innerText();
-      const originText = await page.locator('.toolbar-origin').innerText();
-      expect(kind === 'single', `expected one elapsed time, got ${kind}`);
-      expect(/Result in (<0\.1|\d+\.\d) s from photo acceptance/.test(text), `unexpected elapsed text: ${text}`);
-      expect(!text.includes('upstream'), 'end-to-end elapsed must not show upstream latency');
-      expect(originText.includes('upstream'), 'origin badge should show upstream latency');
-      return { elapsed: text, origin: originText };
-    });
-
-    await step('denial: appeal workflow is out of the photo judge path', async () => {
-      expect((await page.getByRole('button', { name: /Start guided draft/ }).count()) === 0, 'workflow panel rendered in judge path');
-    });
-
-    await step('denial: keyboard activation keeps focus, announces excerpt, draws box and pans/zooms', async () => {
-      const found = await activateDeadlineByKeyboard(page);
-      const info = await activeInfo(page);
-      expect(info?.isSourceBtn && info.pressed === 'true', `focus left the activating control: ${JSON.stringify(info)}`);
-      const boxes = await page.locator('.photo-box[data-box="active"]').count();
-      expect(boxes >= 1, 'no active photo box');
-      const label = await page.locator('.photo-frame-label').first().innerText();
-      expect(label.includes('Found in letter'), 'box label missing non-color text');
-      const style = await page.locator('.photo-box[data-box="active"]').first().evaluate((el) => {
-        const s = getComputedStyle(el);
-        return { borderWidth: s.borderTopWidth, outlineStyle: s.outlineStyle, outlineWidth: s.outlineWidth };
-      });
-      expect(parseFloat(style.borderWidth) >= 2, `active box border too thin: ${style.borderWidth}`);
-      expect(style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0, 'active box lacks non-color outline cue');
-      const geom = await waitForBoxVisible(page);
-      expect(geom?.centerInside && geom?.centerInViewport, `active box not visible: ${JSON.stringify(geom)}`);
-      const transform = await page.locator('.photo-stage').evaluate((el) => getComputedStyle(el).transform);
-      expect(transform !== 'none', 'photo did not pan/zoom');
-      const live = await liveRegionText(page);
-      expect(live.includes('Any appeal must be received in writing by January 14, 2027.'), `live region missing excerpt: ${live}`);
-      return { steps: found.steps, boxes, transform, live };
-    });
-
-    await step('denial: text viewer still highlights the verified span', async () => {
-      await page.getByRole('button', { name: 'Text', exact: true }).click();
-      await page.locator('.paper mark[data-active="true"]').first().waitFor({ timeout: 2000 });
-      const mark = await page.locator('.paper mark[data-active="true"]').first().innerText();
-      expect(mark.includes('Any appeal must be received in writing by January 14, 2027.'), `text mark missing excerpt: ${mark}`);
-      const focusable = await page.locator('.viewer-canvas').getAttribute('tabindex');
-      expect(focusable === '0', 'text viewer not keyboard focusable');
-      const decoration = await page.locator('.paper mark[data-active="true"]').first().evaluate((el) => getComputedStyle(el).textDecorationLine);
-      expect(decoration.includes('underline'), `active mark lacks non-color underline: ${decoration}`);
-      await page.getByRole('button', { name: 'Photo', exact: true }).click();
-    });
-
-    await step('denial: contact number maps to its printed line', async () => {
-      const found = await tabUntil(page, (el) => el.isSourceBtn && /supports the printed phone number/.test(el.text), {
-        label: 'printed phone number control',
-      });
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(120);
-      const info = await activeInfo(page);
-      expect(info?.isSourceBtn && info.pressed === 'true', 'focus left contact control');
-      const boxes = await page.locator('.photo-box[data-box="active"]').count();
-      expect(boxes >= 1, 'no photo box for printed contact');
-      const geom = await waitForBoxVisible(page);
-      expect(geom?.centerInside && geom?.centerInViewport, `contact box not visible: ${JSON.stringify(geom)}`);
-      const live = await liveRegionText(page);
-      expect(live.includes('(800) 555-0142'), `live region missing phone excerpt: ${live}`);
-      return { steps: found.steps };
-    });
-
-    await step('denial: axe has zero violations on the photo result', async () => {
-      const violations = await axeRun(page);
-      expect(violations.length === 0, `axe violations: ${JSON.stringify(violations)}`);
-    });
-
-    await step('denial: high contrast keeps non-color cues and zero axe violations', async () => {
-      await page.getByRole('button', { name: 'Display' }).click();
-      await page.getByRole('switch', { name: /High contrast/ }).click();
-      await page.keyboard.press('Escape');
-      expect((await page.evaluate(() => document.documentElement.dataset.contrast)) === 'high', 'high contrast not applied');
-      await page.waitForTimeout(200);
-      const style = await page.locator('.photo-box[data-box="active"]').first().evaluate((el) => {
-        const s = getComputedStyle(el);
-        return { borderWidth: s.borderTopWidth, outlineStyle: s.outlineStyle };
-      });
-      expect(parseFloat(style.borderWidth) >= 2 && style.outlineStyle !== 'none', 'high-contrast box lost non-color cue');
-      const violations = await axeRun(page);
-      expect(violations.length === 0, `axe violations (high contrast): ${JSON.stringify(violations)}`);
-      await page.getByRole('button', { name: 'Display' }).click();
-      await page.getByRole('switch', { name: /High contrast/ }).click();
-      await page.keyboard.press('Escape');
-    });
-
-    await step('denial: large text scales, keeps box visible, and has no horizontal overflow', async () => {
-      await page.getByRole('button', { name: 'Display' }).click();
-      await page.getByRole('switch', { name: /Larger text/ }).click();
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(200);
-      const size = await page.evaluate(() => getComputedStyle(document.documentElement).fontSize);
-      expect(size === '19px', `expected 19px root, got ${size}`);
-      const ov = await overflow(page);
-      expect(!ov.overflowing, `horizontal overflow at large text: ${JSON.stringify(ov)}`);
-      const geom = await waitForBoxVisible(page);
-      expect(geom?.centerInside && geom?.centerInViewport, `active box not visible at large text: ${JSON.stringify(geom)}`);
-      const violations = await axeRun(page);
-      expect(violations.length === 0, `axe violations (large text): ${JSON.stringify(violations)}`);
-      await page.getByRole('button', { name: 'Display' }).click();
-      await page.getByRole('switch', { name: /Larger text/ }).click();
-      await page.keyboard.press('Escape');
-    });
-
-    await step('denial: reduced motion makes pan/zoom and mark animation instant', async () => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      // Toggle deadline off and on so the transform changes under reduced motion.
-      await page.getByRole('button', { name: /Showing in letter/ }).first().click();
-      await page.waitForTimeout(50);
-      await page.getByRole('button', { name: /Found in letter/ }).first().click();
-      await page.waitForTimeout(120);
-      const transition = await page.locator('.photo-stage').evaluate((el) => getComputedStyle(el).transitionDuration);
-      expect(parseFloat(transition) <= 0.001, `photo stage transition not effectively instant: ${transition}`);
-      const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
-      expect(running === 0, `animations still running under reduced motion: ${running}`);
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-    });
-
-    await step('denial: restart clears result, photo URL, highlight, and timer', async () => {
-      const createdBefore = await page.evaluate(() => window.__createdObjectUrls.slice());
-      await page.getByRole('button', { name: 'New letter' }).click();
-      await page.locator('#letter-text').waitFor({ timeout: 3000 });
-      expect((await page.locator('[data-final-card]').count()) === 0, 'result card persisted after restart');
-      expect((await page.locator('.photo-box').count()) === 0, 'photo box persisted after restart');
-      expect((await page.locator('[data-elapsed]').count()) === 0, 'timer persisted after restart');
-      const revoked = await page.evaluate(() => window.__revokedObjectUrls.slice());
-      expect(createdBefore.some((u) => revoked.includes(u)), 'photo object URL was not revoked on restart');
-      return { revoked: revoked.length };
-    });
-
-    await context.close();
-  }
-
-  // 2. Stale state: cropped after denial, then new denial, and late response after leaving.
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'denial');
-    await activateDeadlineByKeyboard(page);
-    await page.getByRole('button', { name: 'New letter' }).click();
-    await page.locator('#letter-text').waitFor({ timeout: 3000 });
-
-    await step('stale: cropped denial after restart shows no deadline, no stale highlight, asks for full page', async () => {
-      await page.evaluate(() => window.plainpaperJudgeMock?.('cropped'));
-      await page.locator('[data-failure]').waitFor({ timeout: 5000 });
-      const text = await page.locator('body').innerText();
-      expect(!text.includes('January 14, 2027'), 'stale deadline text appeared in cropped result');
-      expect((await page.locator('.keyfact-value').count()) === 0, 'cropped refusal shows a deadline keyfact');
-      expect((await page.locator('mark[data-active="true"]').count()) === 0, 'stale highlight persisted');
-      expect((await page.locator('.photo-box').count()) === 0, 'stale photo box persisted');
-      expect(text.includes('Take a photo of the full page'), 'full-page retake instruction missing');
-      expect(text.includes('bottom edge'), 'concrete bottom-edge instruction missing');
-      expect(text.includes('Show the text I could read'), 'refusal source toggle missing');
-      expect((await page.locator('[data-live-failure-offer]').count()) === 0, 'cropped refusal wrongly offers live-failure sample playback');
-    });
-
-    await step('stale: refusal source toggle still works', async () => {
-      await page.getByRole('button', { name: /Show the text I could read/ }).click();
-      await page.locator('.viewer-canvas .paper').waitFor({ timeout: 2000 });
-      expect((await page.locator('.viewer-canvas .paper').innerText()).includes('YOU HAVE THE RIGHT TO APPEAL'), 'refusal source text missing');
-    });
-
-    await step('stale: a new photo result starts with no prior highlight or box', async () => {
-      await page.evaluate(() => window.plainpaperJudgeMock?.('denial'));
-      await page.locator('[data-final-card]').waitFor({ timeout: 5000 });
-      expect((await page.locator('.source-btn[aria-pressed="true"]').count()) === 0, 'prior highlight persisted into new result');
-      expect((await page.locator('.photo-box[data-box="active"]').count()) === 0, 'prior active box persisted');
-      await page.locator('[data-elapsed]').waitFor({ timeout: 3000 });
-    });
-
-    await step('stale: late response after leaving processing does not repopulate', async () => {
-      await page.goto(`${base}?judgeMock=denial&mockDelay=900`, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('heading', { name: 'Reading your letter' }).waitFor({ timeout: 3000 });
-      await page.locator('.brand').click();
-      await page.locator('#letter-text').waitFor({ timeout: 3000 });
-      await page.waitForTimeout(1300);
-      expect((await page.locator('#letter-text').count()) === 1, 'left intake unexpectedly');
-      expect((await page.locator('[data-final-card]').count()) === 0, 'late response rendered a card');
-      expect((await page.locator('[data-elapsed]').count()) === 0, 'late response rendered a timer');
-      expect((await page.locator('.photo-box').count()) === 0, 'late response rendered a photo box');
-      const state = await page.evaluate(() => ({
-        created: window.__createdObjectUrls.slice(),
-        revoked: window.__revokedObjectUrls.slice(),
-      }));
-      expect(state.created.length > 0, 'late mock did not create a photo URL');
-      expect(state.created.every((u) => state.revoked.includes(u)), 'late photo URL was not revoked');
-    });
-
-    await context.close();
-  }
-
-  // 3. Payment demand mismatch path.
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'payment');
-
-    await step('payment: mismatch shows both numbers side by side with safe copy', async () => {
-      const status = await page.locator('[data-contact-status]').getAttribute('data-contact-status');
-      expect(status === 'mismatch', `expected mismatch, got ${status}`);
-      const text = await page.locator('.contact-check').innerText();
-      expect(text.includes('(800) 555-0199'), 'printed number missing');
-      expect(text.includes('(800) 555-0142'), 'reference number missing');
-      expect(text.includes('Fictional reference directory'), 'reference provenance missing');
-      expect(text.includes('Don’t use the printed number yet'), 'mismatch safe copy missing');
-      expect(text.includes('independent channel'), 'independent-channel instruction missing');
-      expect(!/scam confirmed/i.test(text), 'must not say scam confirmed');
-      expect(!/safe to pay/i.test(text), 'must not say safe to pay');
-      return { status };
-    });
-
-    await step('payment: tapping the printed number highlights its line on the photo', async () => {
-      const found = await tabUntil(page, (el) => el.isSourceBtn && /supports the printed phone number/.test(el.text), {
-        label: 'payment phone control',
-      });
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(120);
-      const info = await activeInfo(page);
-      expect(info?.isSourceBtn && info.pressed === 'true', 'focus left activating control');
-      expect((await page.locator('.photo-box[data-box="active"]').count()) >= 1, 'no box on payment phone line');
-      const live = await liveRegionText(page);
-      expect(live.includes('(800) 555-0199'), `announcement missing printed phone: ${live}`);
-      return { steps: found.steps };
-    });
-
-    await step('payment: axe has zero violations', async () => {
-      const violations = await axeRun(page);
-      expect(violations.length === 0, `axe violations: ${JSON.stringify(violations)}`);
-    });
-
-    await context.close();
-  }
-
-  // 4. Geometry fallbacks and withheld spans.
-  for (const scenario of ['invalid-geometry', 'ambiguous-geometry', 'missing-geometry']) {
-    const { context, page } = await newPage(browser);
-    await openMock(page, scenario);
-    await step(`${scenario}: no box, verified text fallback, focus retained`, async () => {
-      const found = await activateDeadlineByKeyboard(page);
-      expect((await page.locator('.photo-box[data-box="active"]').count()) === 0, 'box drawn for unusable geometry');
-      await page.locator('.viewer-fallback').waitFor({ timeout: 2000 });
-      const fallback = await page.locator('.viewer-fallback').innerText();
-      expect(fallback.includes('Any appeal must be received in writing by January 14, 2027.'), 'verified source excerpt missing from fallback');
-      const info = await activeInfo(page);
-      expect(info?.isSourceBtn && info.pressed === 'true', 'focus left activating control');
-      const live = await liveRegionText(page);
-      expect(live.includes('letter text'), `announcement did not explain text fallback: ${live}`);
-      await page.getByRole('button', { name: /Show the letter text/ }).click();
-      await page.locator('.paper mark[data-active="true"]').first().waitFor({ timeout: 2000 });
-      return { steps: found.steps };
-    });
-    await context.close();
-  }
-
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'ambiguous-span');
-    await step('ambiguous-span: withheld span shows Couldn\'t confirm and draws no box', async () => {
-      const keyfact = page.locator('.keyfact').first();
-      const text = await keyfact.innerText();
-      expect(text.includes("Couldn't confirm"), `expected Couldn't confirm, got: ${text}`);
-      expect((await page.locator('.keyfact').first().locator('.source-btn').count()) === 0, 'withheld span is still clickable');
-      expect((await page.locator('.photo-box[data-box="active"]').count()) === 0, 'box drawn for withheld span');
-      const bodyText = await page.locator('body').innerText();
-      expect(bodyText.includes('Found in letter'), 'other facts should still show Found in letter');
-      expect(bodyText.includes("Couldn't confirm some facts"), 'toolbar must not claim all facts found when one is withheld');
-      const disclosure = await page.locator('.card-checks').innerText();
-      expect(!/Deadline — Found in letter/.test(disclosure), 'disclosure must not contradict the withheld deadline');
-    });
-    await context.close();
-  }
-
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'not-checked');
-    await step('contact not checked: safe copy, no green light, reference provenance present', async () => {
-      const status = await page.locator('[data-contact-status]').getAttribute('data-contact-status');
-      expect(status === 'not_checked', `expected not_checked, got ${status}`);
-      const text = await page.locator('.contact-check').innerText();
-      expect(text.includes('not a green light'), 'not-checked safe copy missing');
-      expect(text.includes('No reference entry'), 'missing reference placeholder absent');
-      expect(text.includes('Fictional reference directory'), 'reference provenance missing');
-      expect(!/scam confirmed/i.test(text) && !/safe to pay/i.test(text), 'unsafe claim in not-checked copy');
-    });
-    await context.close();
-  }
-
-  // 5. Live failure: explicit sample offer, never automatic.
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'live-failure');
-    await step('live failure: explicitly offers sample playback and never switches automatically', async () => {
-      await page.locator('[data-live-failure-offer]').waitFor({ timeout: 2000 });
-      const offer = await page.locator('[data-live-failure-offer]').innerText();
-      expect(offer.includes('Sample playback'), 'sample playback label missing from offer');
-      await page.waitForTimeout(600);
-      expect((await page.locator('[data-failure]').count()) === 1, 'auto-switched away from failure');
-      expect((await page.locator('[data-final-card]').count()) === 0, 'auto-switched to a sample card');
-    });
-    await step('live failure: choosing the sample labels it Sample playback and keeps workflow flow', async () => {
-      await page.getByRole('button', { name: /Play a sample letter/ }).click();
-      await page.locator('[data-final-card]').waitFor({ timeout: 15000 });
-      const origin = await page.locator('.toolbar-origin').innerText();
-      expect(origin.includes('Sample playback · no AI call'), `sample origin label missing: ${origin}`);
-      expect((await page.locator('[data-elapsed]').count()) === 0, 'sample playback must not show a manufactured elapsed timer');
-      expect((await page.getByRole('button', { name: /Start guided draft/ }).count()) === 1, 'existing appeal workflow flow broke');
-    });
-    await context.close();
-  }
-
-  // 6. Contact delay: two honest elapsed times.
-  {
-    const { context, page } = await newPage(browser);
-    await openMock(page, 'denial', '&contactDelay=600');
-    await step('timing: delayed contact shows first-fact and final-card times separately', async () => {
-      await page.locator('[data-contact-status]').waitFor({ timeout: 5000 });
-      await page.waitForTimeout(150);
-      const elapsed = page.locator('[data-elapsed]');
-      const kind = await elapsed.getAttribute('data-elapsed');
-      const text = await elapsed.innerText();
-      expect(kind === 'split', `expected split timing, got ${kind}`);
-      expect(text.includes('First fact') && text.includes('Final card'), `unexpected split text: ${text}`);
-      return { elapsed: text };
-    });
-    await context.close();
-  }
-
-  // 7. Viewports: desktop + phone across the three runbook paths.
-  for (const [label, viewport] of [
-    ['desktop', { width: 1280, height: 900 }],
-    ['phone', { width: 390, height: 844 }],
-  ]) {
-    const { context, page } = await newPage(browser, viewport);
-    await step(`${label}: denial path fits, activates, and draws a visible box`, async () => {
-      await openMock(page, 'denial');
-      const ov = await overflow(page);
-      expect(!ov.overflowing, `overflow: ${JSON.stringify(ov)}`);
-      await activateDeadlineByKeyboard(page);
-      const geom = await waitForBoxVisible(page);
-      expect(geom?.centerInside && geom?.centerInViewport, `box not visible in viewport: ${JSON.stringify(geom)}`);
-      expect(geom.frame.width > 0 && geom.frame.height > 0, 'photo frame collapsed');
-      return { viewport: `${viewport.width}x${viewport.height}`, frame: geom.frame };
-    });
-    await step(`${label}: payment mismatch path fits`, async () => {
-      await openMock(page, 'payment');
-      const ov = await overflow(page);
-      expect(!ov.overflowing, `overflow: ${JSON.stringify(ov)}`);
-      const status = await page.locator('[data-contact-status]').getAttribute('data-contact-status');
-      expect(status === 'mismatch', 'mismatch status missing');
-    });
-    await step(`${label}: cropped path fits and shows no deadline`, async () => {
-      await openMock(page, 'cropped');
-      const ov = await overflow(page);
-      expect(!ov.overflowing, `overflow: ${JSON.stringify(ov)}`);
-      expect((await page.locator('.keyfact-value').count()) === 0, 'cropped path shows a deadline');
-      expect((await page.locator('body').innerText()).includes('Take a photo of the full page'), 'full-page instruction missing');
-    });
-    await step(`${label}: axe has zero violations on denial`, async () => {
-      await openMock(page, 'denial');
-      const violations = await axeRun(page);
-      expect(violations.length === 0, `axe violations: ${JSON.stringify(violations)}`);
-    });
-    await context.close();
-  }
-
-  await browser.close();
-
-  const realErrors = consoleErrors.filter((e) => !/Failed to load resource/.test(e));
-  results.push({ name: 'no console/page errors', pass: realErrors.length === 0, detail: realErrors[0] ?? null });
-  if (realErrors.length) console.log(`FAIL  no console/page errors — ${realErrors[0]}`);
-  else console.log('PASS  no console/page errors');
-
-  const failed = results.filter((r) => !r.pass);
-  const receipt = {
-    ...meta,
-    note: 'Emulated Chromium against dev-only mocks. Not a physical phone/desktop run and not a screen-reader pass.',
-    summary: { total: results.length, passed: results.length - failed.length, failed: failed.length },
-    checks: results,
-  };
-  await fs.mkdir(OUT, { recursive: true });
-  await fs.writeFile(path.join(OUT, 'mock-acceptance.json'), JSON.stringify(receipt, null, 2));
-  console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
-  if (failed.length) {
-    for (const f of failed) console.log(`  FAIL ${f.name}: ${f.detail}`);
-    process.exitCode = 1;
-  }
-};
-
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
 });
+
+async function waitFor(fn, label, timeout = 8_000) {
+  const until = Date.now() + timeout;
+  while (Date.now() < until) {
+    if (await fn()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`Timed out: ${label}`);
+}
+
+// Export an actual raster. Crop by cutting the already-drawn page above the
+// last line, and encode the other denial sideways with EXIF Orientation=6.
+async function rasterize(page) {
+  const raster = await page.evaluate(({ fullText, paymentText }) => {
+    const W = 1350, H = 1550, top = 160, step = 94;
+    function pageFor(text) {
+      const canvas = document.createElement('canvas');
+      canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#111'; ctx.font = '26px Arial';
+      text.trimEnd().split('\n').forEach((line, i) => ctx.fillText(line, 85, top + step * i));
+      return canvas;
+    }
+    const full = pageFor(fullText);
+    const cropped = document.createElement('canvas');
+    cropped.width = W; cropped.height = top + step * (fullText.trimEnd().split('\n').length - 2);
+    cropped.getContext('2d').drawImage(full, 0, 0); // canvas clips the already-drawn raster
+    const rotated = document.createElement('canvas');
+    rotated.width = H; rotated.height = W;
+    const ctx = rotated.getContext('2d');
+    ctx.translate(0, W); ctx.rotate(-Math.PI / 2); ctx.drawImage(full, 0, 0);
+    return {
+      jpeg: rotated.toDataURL('image/jpeg', 0.96).split(',')[1],
+      payment: pageFor(paymentText).toDataURL().split(',')[1],
+      cropped: cropped.toDataURL().split(',')[1],
+      W, H, deadlineY: (top + step * (fullText.trimEnd().split('\n').length - 1)) / H,
+    };
+  }, { fullText, paymentText });
+  const jpeg = Buffer.from(raster.jpeg, 'base64');
+  assert.equal(jpeg.readUInt16BE(0), 0xffd8);
+  const exif = Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000', 'hex');
+  function file(name, mimeType, buffer) { return { name, mimeType, buffer }; }
+  return { ...raster,
+    denialFile: file('full-denial-exif-6.jpg', 'image/jpeg', Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)])),
+    paymentFile: file('payment-demand.png', 'image/png', Buffer.from(raster.payment, 'base64')),
+    cropFile: file('cropped-denial.png', 'image/png', Buffer.from(raster.cropped, 'base64')),
+  };
+}
+
+async function upload(page, file) {
+  await page.getByLabel('Upload photo').setInputFiles(file);
+  await page.getByRole('heading', { name: 'Check this photo before reading' }).waitFor();
+  const response = page.waitForResponse((r) => r.url() === new URL('/api/photo', base).href && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Read this photo' }).click();
+  return { response };
+}
+
+async function keyboardActivate(page, button) {
+  await waitFor(() => page.locator('[data-view-heading]').evaluate((el) => el === document.activeElement), 'result heading focus');
+  for (let i = 0; i < 20 && !(await button.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press('Tab');
+  }
+  assert.equal(await button.evaluate((el) => el === document.activeElement), true);
+  await page.keyboard.press('Enter');
+  assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  assert.equal(await button.evaluate((el) => el === document.activeElement), true);
+}
+
+async function boxInViewport(page) {
+  await waitFor(() => page.locator('.photo-box[data-box="active"]').first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    return x >= 0 && x < innerWidth && y >= 0 && y < innerHeight;
+  }), 'highlight visible in the viewport');
+}
+
+const outcomes = [];
+let proxy, browser;
+try {
+  mock.listen(0, '127.0.0.1');
+  await once(mock, 'listening');
+  proxy = spawn(process.execPath, ['scripts/live-server.ts'], {
+    env: { ...process.env, PORT: '8787', FIREWORKS_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
+      FIREWORKS_API_KEY: 'local-test-key-not-a-credential', FIREWORKS_MODEL: model, FIREWORKS_TIMEOUT_MS: '15000' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let ready = false;
+  let photoCompletions = 0;
+  let pendingLog = '';
+  proxy.stdout.setEncoding('utf8').on('data', (data) => {
+    const lines = (pendingLog + data).split('\n');
+    pendingLog = lines.pop() ?? '';
+    for (const line of lines) {
+      if (line.startsWith('PlainPaper live proxy on')) ready = true;
+      if (line.startsWith('{') && JSON.parse(line).event === 'photo') photoCompletions++;
+    }
+  });
+  await waitFor(() => {
+    assert.equal(proxy.exitCode, null, 'Could not start the isolated local proxy');
+    return ready;
+  }, 'isolated proxy listening');
+  const health = await (await fetch(new URL('/api/health', base))).json();
+  assert.deepEqual(health, { live: true, model });
+  browser = await chromium.launch();
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+    const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    if (viewport.width === 1280) await page.clock.setFixedTime(new Date('2027-02-15T12:00:00Z'));
+    await page.goto(base.href);
+    const raster = await rasterize(page);
+    await page.getByRole('button', { name: 'Display' }).click();
+    await page.getByRole('switch', { name: /High contrast/ }).click();
+    await page.getByRole('switch', { name: /Larger text/ }).click();
+    await page.keyboard.press('Escape');
+    for (const [fixture, file] of names.map((name, i) => [name, [raster.denialFile, raster.paymentFile, raster.cropFile][i]])) {
+      const before = upstreamCalls.length;
+      const { response } = await upload(page, file);
+      const reply = await response;
+      assert.ok(reply.ok());
+      const wire = await reply.json();
+      assert.equal(upstreamCalls.length, before + 1);
+      assert.equal(upstreamCalls.at(-1).hasDeadline, fixture === 'full-denial');
+      assert.equal(wire.result.origin.routed_model, model);
+      const crop = fixture === 'cropped-denial';
+      let elapsed = null;
+      if (crop) {
+        await page.getByText('Couldn’t confirm the appeal deadline from this photo.', { exact: true }).waitFor();
+        assert.equal(await page.getByRole('heading', { name: 'Take a photo of the full page' }).isVisible(), true);
+        assert.equal(await page.locator('[data-final-card], [data-elapsed], .photo-still, .photo-box, [data-live-failure-offer]').count(), 0);
+        assert.doesNotMatch(await page.locator('main').innerText(), /January 29|29 January|555-0187/);
+      } else {
+        const denial = fixture === 'full-denial';
+        await page.locator('[data-final-card]').waitFor();
+        assert.equal(await page.locator('[data-contact-status]').getAttribute('data-contact-status'), denial ? 'match' : 'mismatch');
+        const cardText = await page.locator('[data-final-card]').innerText();
+        assert.match(cardText, denial ? /29 January 2027/ : /\$248\.50/);
+        if (denial && viewport.width === 1280) assert.match(cardText, /already passed/);
+        assert.match(cardText, denial ? /does not authenticate/ : /Don’t use the printed number yet/);
+        assert.doesNotMatch(cardText, /987\.65|Untrusted model sender|Act now|Pay .* now/);
+        if (!denial) assert.doesNotMatch(cardText, /29 January|January 29/);
+        assert.equal(await page.getByRole('button', { name: /Start guided draft|Prepare summary/ }).count(), 0);
+        const badge = page.locator('[data-elapsed="single"]');
+        await badge.waitFor();
+        elapsed = Number(await badge.getAttribute('data-final-ms'));
+        assert.ok(elapsed > 0);
+        assert.equal(Number(await badge.getAttribute('data-first-ms')), elapsed);
+        assert.match(await page.locator('.toolbar-origin').innerText(), /Live AI reading.*upstream/);
+        await page.waitForFunction(() => document.querySelector('.photo-still')?.naturalWidth > 0);
+        if (denial) {
+          assert.deepEqual(await page.locator('.photo-still').evaluate((img) => [img.naturalWidth, img.naturalHeight]), [raster.W, raster.H]);
+        }
+        const target = denial ? deadline : '(202) 555-0187';
+        const button = page.getByRole('button', { name: denial ? /supports the deadline/ : /Found in letter — printed phone number|Showing printed number in letter/ });
+        await keyboardActivate(page, button);
+        await boxInViewport(page);
+        assert.ok((await page.getByRole('status').textContent()).includes(target));
+        const lines = wire.photo.lines.filter(({ start, end }) => start <= wire.result.source.text.indexOf(target) && end >= wire.result.source.text.indexOf(target) + target.length);
+        assert.equal(lines.length, 1, 'Expected a single real Vision OCR line for the checked excerpt');
+        const box = page.locator('.photo-box[data-box="active"]');
+        assert.equal(await box.count(), 1);
+        const rect = await box.evaluate((el) => ({ x: parseFloat(el.style.left) / 100, y: parseFloat(el.style.top) / 100, outline: getComputedStyle(el).outlineStyle }));
+        assert.ok(Math.abs(rect.x - lines[0].rect.x) < 0.001 && Math.abs(rect.y - lines[0].rect.y) < 0.001);
+        if (denial) assert.ok(Math.abs(rect.y - raster.deadlineY) < 0.04, 'Rotated box does not align with the known printed baseline');
+        assert.equal(rect.outline, 'dashed');
+        const duration = await page.locator('.photo-stage').evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+        assert.ok(duration <= 0.001, 'Pan/zoom transition should be effectively instant under reduced motion');
+        await page.getByRole('button', { name: 'Text', exact: true }).click();
+        assert.ok((await page.locator('mark[data-active="true"]').allTextContents()).join('').includes(target));
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.contrast), 'high');
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.textsize), 'large');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await page.addScriptTag({ path: axePath });
+      const violations = await page.evaluate(async () => (await window.axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] })).violations.map((v) => v.id));
+      assert.deepEqual(violations, []);
+      outcomes.push({ mode, fixture, device: `emulated Chromium ${viewport.width}×${viewport.height}`, elapsedMs: elapsed === null ? null : Math.round(elapsed),
+        outcome: crop ? 'refused; full-page retake' : fixture === 'full-denial' ? 'deadline box aligned; contact match' : 'printed phone boxed; mismatch', model });
+      console.log(`PASS ${outcomes.at(-1).device} · ${fixture} · ${outcomes.at(-1).outcome}`);
+      await page.getByRole('button', { name: 'New letter' }).click();
+      await page.getByLabel('Your letter').waitFor();
+    }
+    if (viewport.width === 1280) {
+      // Return home while the real proxy is waiting on upstream. The request
+      // should abort in the browser; completing upstream cannot restore it.
+      upstreamMode = 'hold';
+      const completedBeforeAbort = photoCompletions;
+      const stopped = page.waitForEvent('requestfailed', { predicate: (r) => new URL(r.url()).pathname === '/api/photo' });
+      const held = await upload(page, raster.denialFile);
+      const noResponse = held.response.catch(() => null);
+      await waitFor(() => unblock, 'upstream holding OCR result');
+      await page.locator('.brand').click();
+      await stopped;
+      unblock();
+      await waitFor(() => photoCompletions > completedBeforeAbort, 'late proxy completion after restart');
+      await page.getByLabel('Your letter').waitFor();
+      assert.equal(await page.locator('[data-final-card], [data-elapsed], .photo-still').count(), 0);
+      // Upload again after abort to exercise the explicit live-failure path.
+      upstreamMode = 'fail';
+      const failed = await upload(page, raster.denialFile);
+      await failed.response;
+      await page.locator('[data-live-failure-offer]').waitFor();
+      // Wait past the existing playback animation before choosing a sample.
+      await page.waitForTimeout(3_200);
+      assert.equal(await page.locator('[data-final-card], [data-elapsed]').count(), 0);
+      assert.doesNotMatch(await page.locator('.toolbar-origin').innerText(), /Sample playback/);
+      await page.getByRole('button', { name: /Play a sample letter/ }).click();
+      await page.getByRole('heading', { name: /Insurance claim decision/ }).waitFor();
+      assert.match(await page.locator('.toolbar-origin').innerText(), /Sample playback/);
+      assert.equal(await page.locator('[data-elapsed]').count(), 0);
+      await page.close();
+      await noResponse;
+      upstreamMode = 'ok';
+      console.log('PASS superseded photo request aborted; upstream failure required explicit sample playback');
+    } else {
+      await page.close();
+    }
+    assert.deepEqual(errors, []);
+  }
+  assert.deepEqual(upstreamErrors, []);
+  const out = process.env.JUDGE_ACCEPTANCE_OUT ?? '/tmp/plainpaper-judge-acceptance';
+  await mkdir(out, { recursive: true });
+  await writeFile(resolve(out, 'integrated-acceptance.json'), JSON.stringify({ mode,
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    dirty: execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() !== '',
+    physicalPhone: false, screenReader: false, outcomes, abort: 'pass', explicitPlayback: 'pass',
+  }, null, 2) + '\n');
+  console.log(`PASS ${outcomes.length} browser outcomes; receipt: ${out}/integrated-acceptance.json`);
+} finally {
+  unblock?.();
+  await browser?.close();
+  proxy?.kill();
+  mock.closeAllConnections();
+  mock.close();
+}
