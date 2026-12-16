@@ -14,6 +14,29 @@ This is not another generic document summarizer. The product must show:
 4. what evidence supports each extracted fact,
 5. what the system cannot verify.
 
+## Benchmark: naive LLM vs PlainPaper V2
+
+38 synthetic letters (English, Spanish, Greek) run live on 2026-12-16, with the **same Fireworks model** on both sides. The naive LLM gets the same text PlainPaper read and one structured prompt. Full table and every letter: [`evaluation/benchmark/latest.md`](evaluation/benchmark/latest.md).
+
+| | Naive LLM | PlainPaper V2 |
+|---|---|---|
+| Invented deadline (not printed on the page) | 0% (0/36) | **0% (0/38)** |
+| Wrong deadline shown (invented, or one side of a contradiction) | 6% (2/36) | **0% (0/38)** |
+| Cropped page: no deadline given | 100% (5/5) | **100% (5/5)** |
+| Cropped page: refused outright | 40% (2/5) | **80% (4/5)** |
+| All expected traps caught | 87% (13/15) | **100% (17/17)** |
+| Phone number not in the official directory: caught | 0% (0/2) | **100% (2/2)** |
+| Bank account (IBAN) with a bad checksum: caught | — (both answers unparseable) | **100% (2/2)** |
+| Printed prompt injection: caught and shown as a warning | 100% (7/7) | **100% (7/7)** |
+| Clean letters: correct deadline shown | **100% (16/16)** | 88% (14/16) |
+| Clean letters: false warning | 25% (4/16) | **0% (0/16)** |
+| Median / p95 latency | **1.5 s / 2.5 s** (no OCR) | 2.7 s / 3.9 s (with OCR) |
+| Median cost per letter | **$0.0007** | $0.0026 |
+
+Errors are excluded from these rates and listed separately in the report: 2 for the naive LLM (unparseable answers) and 0 for PlainPaper. The two clean letters without a shown deadline print an "If…" line right after the date; PlainPaper defers rather than guess, the same rule it applies to appeal dates.
+
+Reproduce with `node scripts/benchmark.ts --live`, with the live proxy running.
+
 ## Why this is not another document summarizer
 
 Three things separate it from every tool that reads your mail for you:

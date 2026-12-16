@@ -5,9 +5,11 @@ import { findEvidence, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify
 import { photoGate } from '../lib/photo-gate';
 import { checkPrintedContact, compareDemoContact } from '../lib/contact-check';
 import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
+import { findClaimedIssuer } from '../lib/reference/public-directory';
 import { detectTraps } from '../lib/traps';
 import { toEnvelope } from '../lib/contract';
 import { useCardTranslation } from '../lib/useCardTranslation';
+import type { CardLanguage } from '../lib/card-translation';
 import type { CardTranslationState } from '../lib/useCardTranslation';
 import { UI_COPY, daysUntil, formatIsoDate } from '../lib/ui-copy';
 import type { UiCopy } from '../lib/ui-copy';
@@ -73,7 +75,27 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, onSample 
     };
     return <FailureView failure={refusal} photoPath photo={photo} traps={checkedTraps(result.source, result.traps)} onRestart={onRestart} />;
   }
-  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} startedAt={photoStartedAt} onRestart={onRestart} />;
+  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} deadlineKind={gate.deadlineKind} startedAt={photoStartedAt} onRestart={onRestart} />;
+}
+
+/** Photo cards never render model prose, so none of it is sent for translation. */
+const PHOTO_SHELL = {
+  document_type: null, summary_plain_language: 'Photo card.', consequence_if_ignored: null,
+  required_actions: [], things_not_to_do: [], warning_signs: [], questions_for_a_human: [], uncertainties: [],
+} satisfies Partial<CardResult['card']>;
+
+/**
+ * Photo screens render fixed copy (already in ES/EL in ui-copy.ts). With no
+ * traps the language flips at once and no model call is made. With traps, the
+ * trap text is the only thing translated, and the card switches language only
+ * when it is ready, so it is never half-translated; on failure it stays put.
+ */
+function usePhotoTranslation(card: CardResult['card'], traps: Trap[]): CardTranslationState {
+  const shell = useMemo(() => ({ ...card, ...PHOTO_SHELL }), [card]);
+  const t = useCardTranslation(shell, traps);
+  const [language, setLanguage] = useState<CardLanguage>(t.language);
+  if (traps.length > 0) return t;
+  return { language, view: t.view, pending: null, error: null, select: setLanguage };
 }
 
 function Switcher({ t, copy }: { t: CardTranslationState; copy: UiCopy }) {
@@ -114,12 +136,13 @@ function blockedHead(v: ReturnType<typeof trapVerdict>, copy: UiCopy) {
 
 /* Photo path: checked fields and fixed copy only ---------------------------- */
 
-function PhotoResult({ result, photo, deadline, startedAt, onRestart }: {
-  result: CardResult; photo?: PhotoEvidence; deadline: VerifiedSpan | null; startedAt: number; onRestart: () => void;
+function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onRestart }: {
+  result: CardResult; photo?: PhotoEvidence; deadline: VerifiedSpan | null; deadlineKind: 'appeal' | 'pay' | null;
+  startedAt: number; onRestart: () => void;
 }) {
   const { card, source } = result;
   const traps = useMemo(() => checkedTraps(source, result.traps), [source, result.traps]);
-  const t = useCardTranslation(card, traps);
+  const t = usePhotoTranslation(card, traps);
   const copy = UI_COPY[t.language];
   const { contact, amounts, evidence } = useMemo(() => {
     // Re-anchor the typed proxy result and reject any disagreement between its
@@ -157,7 +180,13 @@ function PhotoResult({ result, photo, deadline, startedAt, onRestart }: {
 
   const date = deadline ? formatIsoDate(card.deadline.date, t.language) : null;
   const days = deadline && card.deadline.date ? daysUntil(card.deadline.date) : null;
-  const comparison = compareDemoContact(contact, JUDGE_DEMO_ISSUER_KEY);
+  // Compare with the fictional reference only when the letter claims to be from that issuer;
+  // any other letter's number is shown without a match/mismatch verdict.
+  // Tolerate OCR splitting or spacing the letterhead ("MAPLE HARBOR" / "HEALTH PLAN").
+  const letterhead = source.text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 3).join(' ');
+  const claimsDemoIssuer = findClaimedIssuer(source.text)?.entry.key === JUDGE_DEMO_ISSUER_KEY ||
+    /(?<![\p{L}])maple\s+harbor(?![\p{L}])/iu.test(letterhead);
+  const comparison = compareDemoContact(contact, claimsDemoIssuer ? JUDGE_DEMO_ISSUER_KEY : undefined);
   const phoneTrap = traps.some((x) => x.kind === 'contact_mismatch');
   const warned = traps.length > 0;
 
@@ -173,7 +202,7 @@ function PhotoResult({ result, photo, deadline, startedAt, onRestart }: {
         <article className="verdict" aria-labelledby="photo-result-title" data-contact-status={comparison.status}>
           <VerdictHead
             id="photo-result-title"
-            title={phoneTrap ? copy.phoneTrapTitle : warned ? copy.payCheckTitle : copy.photoTitle(date)}
+            title={phoneTrap ? copy.phoneTrapTitle : warned ? copy.payCheckTitle : deadlineKind === 'pay' && date ? copy.payTitle(date) : copy.photoTitle(date)}
             sub={copy.photoSub}
             pill={warned ? { tone: 'warning', Icon: ShieldAlertIcon, label: copy.pill.warnings } : { tone: 'success', Icon: ShieldCheckIcon, label: copy.pill.checked }}
             switcher={<Switcher t={t} copy={copy} />}
@@ -200,7 +229,7 @@ function PhotoResult({ result, photo, deadline, startedAt, onRestart }: {
           </ul>
           <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle}
-            steps={warned ? copy.blockedSteps : deadlinePassed ? copy.photoSteps.passed : deadline ? copy.photoSteps.open : copy.photoSteps.none} />
+            steps={warned ? copy.blockedSteps : deadlinePassed ? copy.photoSteps.passed : deadline ? (deadlineKind === 'pay' ? copy.photoSteps.payOpen : copy.photoSteps.open) : copy.photoSteps.none} />
         </article>
       }
       right={<SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset} />}
@@ -219,7 +248,7 @@ function BlockedResult({ result, photo, onRestart }: { result: CardResult; photo
     // Prompt injection first: it is the reason nothing else is trusted.
     return [...checked].sort((a, b) => Number(b.kind === 'prompt_injection') - Number(a.kind === 'prompt_injection'));
   }, [source, result.traps]);
-  const t = useCardTranslation(card, traps);
+  const t = usePhotoTranslation(card, traps);
   const copy = UI_COPY[t.language];
   const evidence = useMemo(() => trapEvidence(traps), [traps]);
   const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);

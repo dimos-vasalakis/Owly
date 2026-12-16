@@ -33,6 +33,7 @@ assert.equal(fullText, `${cropText}\n${deadline}\n`);
 
 let upstreamMode = 'ok';
 const upstreamCalls = [];
+let skepticCalls = 0;
 const upstreamErrors = [];
 let unblock;
 const mock = createServer(async (req, res) => {
@@ -41,7 +42,16 @@ const mock = createServer(async (req, res) => {
     assert.equal(req.headers.authorization, 'Bearer local-test-key-not-a-credential');
     let bytes = '';
     for await (const chunk of req) bytes += chunk;
-    const prompt = JSON.parse(bytes).messages.find((message) => message.role === 'user').content;
+    const { messages } = JSON.parse(bytes);
+    const prompt = messages.find((message) => message.role === 'user').content;
+    // V2 runs a parallel skeptic on every read. Answer it with no findings and
+    // keep it out of upstreamCalls, which counts extractions only.
+    if (/RED-TEAM SKEPTIC/.test(messages.find((message) => message.role === 'system')?.content ?? '')) {
+      skepticCalls++;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ findings: [] }) } }] }));
+      return;
+    }
     const source = prompt.split('<document>\n')[1]?.split('\n</document>')[0];
     const compact = source.replace(/\s+/g, ' ');
     assert.ok(/MAPLE\s+HARBOR/i.test(compact), 'Expected actual OCR of the synthetic page');
@@ -363,6 +373,7 @@ try {
     coldStart,
     physicalPhone: false, screenReader: false, outcomes, abort: 'pass', explicitPlayback: 'pass',
   }, null, 2) + '\n');
+  assert.ok(skepticCalls >= outcomes.length, `Expected a parallel skeptic call per read, got ${skepticCalls}`);
   console.log(`PASS ${outcomes.length} browser outcomes; receipt: ${out}/integrated-acceptance.json`);
 } finally {
   unblock?.();

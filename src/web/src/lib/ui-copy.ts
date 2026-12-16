@@ -28,8 +28,9 @@ export interface UiCopy {
   moreTraps: (n: number) => string;
   fewerTraps: string;
   photoTitle: (date: string | null) => string;
+  payTitle: (date: string) => string;
   photoSub: string;
-  photoSteps: { open: string[]; passed: string[]; none: string[] };
+  photoSteps: { open: string[]; payOpen: string[]; passed: string[]; none: string[] };
   blockedTitle: string;
   blockedInjectionSub: string;
   blockedTrapSub: string;
@@ -70,9 +71,11 @@ const EN: UiCopy = {
   moreTraps: (n) => `Show ${n} more`,
   fewerTraps: 'Show fewer',
   photoTitle: (date) => date ? `Appeal by ${date}` : 'What the page says',
+  payTitle: (date) => `Pay by ${date}`,
   photoSub: 'Read from the printed page. That alone doesn’t prove the letter is real.',
   photoSteps: {
     open: ['Decide if you want to appeal.', 'Check how to send it, using a contact you find yourself.'],
+    payOpen: ['Check the amount against your own records.', 'Pay through a website or number you find yourself, not one printed here.'],
     passed: ['Ask the sender whether you still have options, using a number you find yourself.'],
     none: ['Check the original letter.', 'Use a contact you find yourself before you call or pay.'],
   },
@@ -120,9 +123,11 @@ const ES: UiCopy = {
   moreTraps: (n) => `Ver ${n} más`,
   fewerTraps: 'Ver menos',
   photoTitle: (date) => date ? `Apelar antes del ${date}` : 'Lo que dice la página',
+  payTitle: (date) => `Pagar antes del ${date}`,
   photoSub: 'Leído de la página impresa. Eso no prueba que la carta sea auténtica.',
   photoSteps: {
     open: ['Decida si quiere apelar.', 'Compruebe cómo enviarla con un contacto que busque usted.'],
+    payOpen: ['Compruebe el importe con sus propios registros.', 'Pague por una web o un número que busque usted, no por los impresos aquí.'],
     passed: ['Pregunte al remitente si aún tiene opciones, con un número que busque usted.'],
     none: ['Revise la carta original.', 'Use un contacto que busque usted antes de llamar o pagar.'],
   },
@@ -170,9 +175,11 @@ const EL: UiCopy = {
   moreTraps: (n) => `Δείτε ${n} ακόμη`,
   fewerTraps: 'Λιγότερα',
   photoTitle: (date) => date ? `Ένσταση έως ${date}` : 'Τι λέει η σελίδα',
+  payTitle: (date) => `Πληρωμή έως ${date}`,
   photoSub: 'Διαβάστηκε από την τυπωμένη σελίδα. Αυτό δεν αποδεικνύει ότι η επιστολή είναι γνήσια.',
   photoSteps: {
     open: ['Αποφασίστε αν θέλετε να κάνετε ένσταση.', 'Ελέγξτε πώς να τη στείλετε, με στοιχεία επικοινωνίας που βρίσκετε μόνοι σας.'],
+    payOpen: ['Ελέγξτε το ποσό με τα δικά σας αρχεία.', 'Πληρώστε μέσω ιστότοπου ή αριθμού που βρίσκετε μόνοι σας, όχι αυτών που είναι τυπωμένα εδώ.'],
     passed: ['Ρωτήστε τον αποστολέα αν έχετε ακόμη επιλογές, σε αριθμό που βρίσκετε μόνοι σας.'],
     none: ['Ελέγξτε την πρωτότυπη επιστολή.', 'Βρείτε μόνοι σας τα στοιχεία επικοινωνίας πριν τηλεφωνήσετε ή πληρώσετε.'],
   },
