@@ -1,15 +1,15 @@
 {
   "mode": "real OCR / mocked upstream",
-  "commit": "b5b27e7610d51968ad7bea57c24ae529dd2820ea",
+  "commit": "c094f975c41003b55bc74db3ec3da7af57ae288a",
   "dirty": false,
   "coldStart": {
     "helperPrebuiltBefore": false,
     "helperBuiltByFirstRequest": true,
-    "firstPhotoRequestMs": 25126,
+    "firstPhotoRequestEndToEndMs": 24617,
     "helperPreparationCapMs": 30000,
     "warmupIncludedInPreparation": true,
     "ocrCapMs": 15000,
-    "note": "First browser photo request in a checkout with no prebuilt helper. Helper preparation (compile plus a bounded first-run OCR warm-up) shares the 30 s cap; the actual OCR call has a separate 15 s cap. Excluded from warm outcome timings."
+    "note": "First browser photo request in a checkout with no prebuilt helper. End-to-end from upload confirmation to the rendered checked deadline: includes helper preparation (compile plus a bounded first-run OCR warm-up, 30 s cap), the separate 15 s OCR cap, mocked upstream, and rendering. Excluded from warm outcome timings."
   },
   "physicalPhone": false,
   "screenReader": false,
@@ -18,7 +18,7 @@
       "mode": "real OCR / mocked upstream",
       "fixture": "full-denial",
       "device": "emulated Chromium 1280×900",
-      "elapsedMs": 288,
+      "elapsedMs": 273,
       "outcome": "deadline box aligned; contact match",
       "model": "judge-acceptance-mocked-upstream"
     },
@@ -26,7 +26,7 @@
       "mode": "real OCR / mocked upstream",
       "fixture": "payment-demand",
       "device": "emulated Chromium 1280×900",
-      "elapsedMs": 218,
+      "elapsedMs": 238,
       "outcome": "printed phone boxed; mismatch",
       "model": "judge-acceptance-mocked-upstream"
     },
