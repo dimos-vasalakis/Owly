@@ -1,0 +1,258 @@
+{
+  "meta": {
+    "generatedAt": "2026-12-15T17:40:18.816Z",
+    "commit": "cbc12d5",
+    "branch": "ui/redesign-polish",
+    "baseUrl": "http://localhost:5199",
+    "axeVersion": "4.14.1",
+    "playwrightVersion": "1.66.0",
+    "axeTags": [
+      "wcag2a",
+      "wcag2aa",
+      "wcag21a",
+      "wcag21aa",
+      "wcag22aa",
+      "best-practice"
+    ],
+    "viewports": {
+      "desktop": "1280x900",
+      "narrow": "390x844"
+    },
+    "screenReader": "not run — see docs/ACCESSIBILITY-SCREEN-READER-CHECKLIST.md"
+  },
+  "keyboard": [
+    {
+      "step": "load",
+      "focus": {
+        "tag": "body",
+        "role": null,
+        "type": null,
+        "name": "Skip to main contentPlainPaperOfficial letters, made clearDemo · synthetic letters only DisplayUnderstand an official letter, and know exactly what to do next.Paste a letter from an insurer, tax offic",
+        "className": "",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "first-tab",
+      "focus": {
+        "tag": "a",
+        "role": null,
+        "type": null,
+        "name": "Skip to main content",
+        "className": "skip-link",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      },
+      "pass": true,
+      "expect": "skip link is first"
+    },
+    {
+      "step": "brand-reached",
+      "focus": {
+        "tag": "a",
+        "role": null,
+        "type": null,
+        "name": "PlainPaperOfficial letters, made clear",
+        "className": "brand",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "display-reached",
+      "focus": {
+        "tag": "button",
+        "role": null,
+        "type": "button",
+        "name": "Display",
+        "className": "btn btn--ghost",
+        "disabled": false,
+        "pressed": null,
+        "expanded": "false",
+        "heading": false
+      }
+    },
+    {
+      "step": "sample-reached",
+      "steps": 3,
+      "focus": {
+        "tag": "button",
+        "role": null,
+        "type": "button",
+        "name": "Insurance denial, clean scanEnglish insurance letter refusing a claim, with an appeal deadline. Shows a complete action card.English",
+        "className": "sample-card",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "processing",
+      "focus": {
+        "tag": "h1",
+        "role": null,
+        "type": null,
+        "name": "Reading your letter",
+        "className": "processing-title",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": true
+      },
+      "live": "Reading the document"
+    },
+    {
+      "step": "result-heading-focused",
+      "focus": {
+        "tag": "h1",
+        "role": null,
+        "type": null,
+        "name": "Insurance claim decision (denial) from Meridian Benefit Insurance Co.",
+        "className": "card-title",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": true
+      },
+      "headingText": "Insurance claim decision (denial) from Meridian Benefit Insurance Co.",
+      "pass": true
+    },
+    {
+      "step": "evidence-control-reached",
+      "steps": 2,
+      "focus": {
+        "tag": "button",
+        "role": null,
+        "type": "button",
+        "name": "Show in letter — the line that supports the deadline",
+        "className": "source-btn",
+        "disabled": false,
+        "pressed": "false",
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "evidence-activated",
+      "pressed": "true",
+      "name": "Showing in letter — the line that supports the deadline",
+      "live": "Highlighted in the original letter: “Any appeal must be received in writing by January 14, 2027.” — the line that supports the deadline.",
+      "activeMarks": 1,
+      "activeMarkText": "Any appeal must be received in writing by January 14, 2027.",
+      "pass": true
+    },
+    {
+      "step": "approval-reached",
+      "steps": 7,
+      "focus": {
+        "tag": "input",
+        "role": null,
+        "type": "checkbox",
+        "name": "I’ve read this card and want to share a summary of it.",
+        "className": "",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "approval-checked",
+      "checked": true,
+      "pass": true
+    },
+    {
+      "step": "prepare-reached",
+      "steps": 1,
+      "focus": {
+        "tag": "button",
+        "role": null,
+        "type": "button",
+        "name": "Prepare summary",
+        "className": "btn btn--secondary",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      },
+      "pass": true
+    },
+    {
+      "step": "summary-shown",
+      "visible": true,
+      "pass": true
+    },
+    {
+      "step": "restart-reached",
+      "steps": 10,
+      "focus": {
+        "tag": "button",
+        "role": null,
+        "type": "button",
+        "name": "New letter",
+        "className": "btn btn--ghost btn--sm",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "restarted",
+      "focus": {
+        "tag": "h1",
+        "role": null,
+        "type": null,
+        "name": "Understand an official letter, and know exactly what to do next.",
+        "className": "hero-title",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": true
+      },
+      "pass": true
+    }
+  ],
+  "consoleErrors": [
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    },
+    {
+      "url": "http://localhost:5199/",
+      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
+    }
+  ]
+}
