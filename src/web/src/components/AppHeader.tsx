@@ -3,7 +3,7 @@ import type { DisplayPrefs } from '../hooks/useDisplayPrefs';
 import { LogoMark, SlidersIcon } from './icons';
 
 /**
- * Top bar: brand, demo badge, and a display-settings popover with two
+ * Top bar: brand and a display-settings popover with two
  * switches. Escape and outside click close it; focus returns to the trigger.
  */
 export function AppHeader({ prefs, onHome }: { prefs: DisplayPrefs; onHome: () => void }) {
@@ -46,11 +46,9 @@ export function AppHeader({ prefs, onHome }: { prefs: DisplayPrefs; onHome: () =
         >
           <LogoMark />
           <span className="brand-word">PlainPaper</span>
-          <span className="brand-sub">Official letters, made clear</span>
         </a>
 
         <div className="topbar-actions">
-          <span className="badge">Demo · synthetic letters only</span>
           <div className="popover-anchor">
             <button
               ref={triggerRef}

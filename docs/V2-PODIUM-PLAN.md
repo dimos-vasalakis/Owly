@@ -76,6 +76,20 @@
 
 ## Milestone 3 — Ultra-Clean "Paper & Ink" UI Redesign *(Standalone — Apply Owner UI Skills Here)*
 
+> **Status (2026-12-16): built** on `feat/v2-m3-ui`.
+> - **Kept:** no backend changes. The photo path still shows only checked fields and fixed copy, now in English, Spanish and Greek (`src/web/src/lib/ui-copy.ts`), never model prose.
+> - **Decided:**
+>   - A blocked or trap letter leads with what to do ("Don't pay or call from this letter"), with a calm amber pill; red is kept for the trap cards and the boxes on the photo.
+>   - Trap cards show a title and one short line, with the full detail on tap; two are visible, the rest behind "Show N more".
+>   - A flagged phone number lives only on its trap card.
+>   - The bottom strip reads in plain words ("Checked in 0.9 s · 2 facts found on the page · $0.0008"); stage timings, models and checks are in Details.
+>   - The strip dot shows whether the pipeline ran, not the letter's verdict.
+>   - Zoom is capped at 1.8× so the target line is never cut.
+>   - The cropped photo stays visible on refusal, with no boxes or facts; there is no cut-edge marker, because the app cannot know where the page was cut.
+>   - Pasted-text hostile letters get the same blocked verdict as photos.
+> - **Checked (all pass):** `npm run build:web`, `npm test` (158/158), smoke 13/13, `scripts/a11y-audit.mjs` (0 axe violations, keyboard flow passes), `ui-check` at 390/768/1440, and a Lighthouse run on the production build (performance 99, LCP 2.0 s, CLS 0).
+> - **Not run yet:** `scripts/judge-acceptance.mjs`, which needs port 8787 free, and the printed-paper rehearsal.
+
 **Goal:** Replace the text-heavy V1 screens with an iconic, zero-clutter, judge-stopping interface that showcases the **50/50 Verdict + Physical Ink Zoom** and **visceral Ultra-fast feel**—ready for a 16:9 laptop demo and mobile capture.
 
 > **Execution note:** This milestone is intentionally decoupled from Milestones 1 & 2. Attach your own frontend/design skills here. Consume `verificationTelemetry`, `traps[]`, `injectionSpans[]`, and the translation hook without changing backend logic.

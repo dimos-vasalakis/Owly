@@ -259,7 +259,8 @@ try {
       if (crop) {
         await page.getByText('Couldn’t confirm the appeal deadline from this photo.', { exact: true }).waitFor();
         assert.equal(await page.getByRole('heading', { name: 'Take a photo of the full page' }).isVisible(), true);
-        assert.equal(await page.locator('[data-final-card], [data-elapsed], .photo-still, .photo-box, [data-live-failure-offer]').count(), 0);
+        // The cropped photo stays visible next to the refusal, with no boxes and no facts.
+        assert.equal(await page.locator('[data-final-card], [data-elapsed], .photo-box, [data-live-failure-offer], .paper').count(), 0);
         assert.doesNotMatch(await page.locator('main').innerText(), /January 29|29 January|555-0187/);
       } else {
         const denial = fixture === 'full-denial';
@@ -268,7 +269,7 @@ try {
         const cardText = await page.locator('[data-final-card]').innerText();
         assert.match(cardText, denial ? /29 January 2027/ : /\$248\.50/);
         if (denial && viewport.width === 1280) assert.match(cardText, /already passed/);
-        assert.match(cardText, denial ? /does not authenticate/ : /Don’t use the printed number yet/);
+        assert.match(cardText, denial ? /doesn’t prove the letter is real/ : /Don’t call the number on this letter|Doesn’t match/);
         assert.doesNotMatch(cardText, /987\.65|Untrusted model sender|Act now|Pay .* now/);
         if (!denial) assert.doesNotMatch(cardText, /29 January|January 29/);
         assert.equal(await page.getByRole('button', { name: /Start guided draft|Prepare summary/ }).count(), 0);
@@ -283,7 +284,11 @@ try {
           assert.deepEqual(await page.locator('.photo-still').evaluate((img) => [img.naturalWidth, img.naturalHeight]), [raster.W, raster.H]);
         }
         const target = denial ? deadline : '(202) 555-0187';
-        const button = page.getByRole('button', { name: denial ? /supports the deadline/ : /Found in letter — printed phone number|Showing printed number in letter/ });
+        // A flagged number is owned by its trap card (crimson box); otherwise the phone fact row (dashed box).
+        const phoneTrap = !denial && (await page.locator('[data-trap="contact_mismatch"] button.trap-btn').count()) > 0;
+        const button = denial ? page.getByRole('button', { name: /supports the deadline/ })
+          : phoneTrap ? page.locator('[data-trap="contact_mismatch"] button.trap-btn')
+            : page.getByRole('button', { name: /supports the printed phone number/ });
         await keyboardActivate(page, button);
         await boxInViewport(page);
         assert.ok((await page.getByRole('status').textContent()).includes(target));
@@ -294,7 +299,7 @@ try {
         const rect = await box.evaluate((el) => ({ x: parseFloat(el.style.left) / 100, y: parseFloat(el.style.top) / 100, outline: getComputedStyle(el).outlineStyle }));
         assert.ok(Math.abs(rect.x - lines[0].rect.x) < 0.001 && Math.abs(rect.y - lines[0].rect.y) < 0.001);
         if (denial) assert.ok(Math.abs(rect.y - raster.deadlineY) < 0.04, 'Rotated box does not align with the known printed baseline');
-        assert.equal(rect.outline, 'dashed');
+        assert.equal(rect.outline, phoneTrap ? 'solid' : 'dashed');
         const duration = await page.locator('.photo-stage').evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
         assert.ok(duration <= 0.001, 'Pan/zoom transition should be effectively instant under reduced motion');
         await page.getByRole('button', { name: 'Text', exact: true }).click();
@@ -310,7 +315,7 @@ try {
         outcome: crop ? 'refused; full-page retake' : fixture === 'full-denial' ? 'deadline box aligned; contact match' : 'printed phone boxed; mismatch', model });
       console.log(`PASS ${outcomes.at(-1).device} · ${fixture} · ${outcomes.at(-1).outcome}`);
       await page.getByRole('button', { name: 'New letter' }).click();
-      await page.getByLabel('Your letter').waitFor();
+      await page.getByRole('heading', { name: /Photograph or drop a letter/ }).waitFor();
     }
     if (viewport.width === 1280) {
       // Return home while the real proxy is waiting on upstream. The request
@@ -325,7 +330,7 @@ try {
       await stopped;
       unblock();
       await waitFor(() => photoCompletions > completedBeforeAbort, 'late proxy completion after restart');
-      await page.getByLabel('Your letter').waitFor();
+      await page.getByRole('heading', { name: /Photograph or drop a letter/ }).waitFor();
       assert.equal(await page.locator('[data-final-card], [data-elapsed], .photo-still').count(), 0);
       // Upload again after abort to exercise the explicit live-failure path.
       upstreamMode = 'fail';

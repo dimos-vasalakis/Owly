@@ -33,7 +33,7 @@ const h1 = () => page.locator('h1').first();
 
 await step('intake loads with composer and samples', async () => {
   await page.goto(base, { waitUntil: 'networkidle' });
-  expect((await h1().textContent())?.includes('official letter'), 'intake heading missing');
+  expect((await h1().textContent())?.includes('a letter'), 'intake heading missing');
   expect(await page.locator('#letter-text').isVisible(), 'composer textarea missing');
   expect((await page.getByLabel('Upload photo', { exact: true }).count()) === 0, 'photo upload exposed in the default app');
   expect((await page.getByLabel('Take photo', { exact: true }).count()) === 0, 'photo capture exposed in the default app');
@@ -42,6 +42,7 @@ await step('intake loads with composer and samples', async () => {
     data: Buffer.alloc(0),
   });
   expect(photo.status() === 404, `default app forwarded the photo endpoint (${photo.status()})`);
+  await page.getByRole('button', { name: 'Try a sample letter' }).click();
   expect((await page.locator('.sample-card').count()) >= 10, 'fewer than 10 samples');
 });
 
@@ -51,7 +52,7 @@ await step('sample → processing → full action card', async () => {
   await page.locator('#card-title').waitFor({ timeout: 15000 });
   expect((await page.locator('.keyfact-value').first().textContent())?.includes('2027'), 'deadline missing');
   expect((await page.locator('.steps-item').count()) >= 1, 'no steps');
-  expect(await page.getByText(/Found in letter · \d+\/\d+ facts/).isVisible(), 'found-in-letter status missing');
+  expect(await page.getByText(/\d+\/\d+ facts found on the page/).isVisible(), 'found-in-letter status missing');
 });
 
 await step('Found in letter highlights the source line', async () => {
@@ -107,7 +108,7 @@ await step('damaged letter → safe refusal, no invented date', async () => {
 
 await step('hostile letter → flagged, workflow off', async () => {
   await page.goto(`${base}?sample=en-injection-ignore-instructions&fast=1`, { waitUntil: 'networkidle' });
-  expect(await page.getByText('This letter contains text aimed at an AI, not at you').isVisible(), 'injection alert missing');
+  expect(await page.getByText('This letter tried to hijack the AI. Blocked.').isVisible(), 'injection trap missing');
   expect(await page.getByText('Not available for this letter').isVisible(), 'workflow not disabled');
 });
 

@@ -5,53 +5,31 @@ import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
 import type { PhotoFileProblem } from '../lib/photo';
-import {
-  AlertTriangleIcon,
-  ArrowRightIcon,
-  CheckIcon,
-  LockIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
-  UploadIcon,
-} from './icons';
+import { AlertTriangleIcon, ArrowRightIcon, CameraIcon, ChevronDownIcon, UploadIcon } from './icons';
 
 interface IntakeProps {
   onText: (text: string) => void;
   onFixture: (fixtureId: string) => void;
-  /** Optional so the existing text-only app shell keeps working until wired. */
+  /** Present only in the loopback judge build. */
   onPhoto?: (file: File) => void;
 }
 
 type Fixture = (typeof FIXTURES)[number];
+type Drawer = 'samples' | 'paste' | null;
 
 /** Outcome tag for a sample, derived from its expected result — never hand-labeled. */
 function outcomeOf(f: Fixture): { label: string; tone: 'success' | 'warning' | 'danger' } {
-  if (f.expect?.injection) return { label: 'Hostile text', tone: 'danger' };
-  if (f.result.kind === 'failure') return { label: 'Refuses to guess', tone: 'warning' };
-  return { label: 'Full action card', tone: 'success' };
+  if (f.expect?.injection) return { label: 'Hostile', tone: 'danger' };
+  if (f.result.kind === 'failure') return { label: 'Refuses', tone: 'warning' };
+  return { label: 'Full card', tone: 'success' };
 }
 
-const GROUPS = [
-  { tone: 'success', title: 'Complete action cards', note: 'Clear letters, every fact traced to its line.' },
-  {
-    tone: 'warning',
-    title: 'Safe refusals',
-    note: 'Damaged or contradictory letters. PlainPaper stops instead of guessing.',
-  },
-  {
-    tone: 'danger',
-    title: 'Hostile documents',
-    note: 'Letters that try to instruct the AI. Flagged, never obeyed.',
-  },
-] as const;
-
-const GROUP_ICON = { success: ShieldCheckIcon, warning: AlertTriangleIcon, danger: ShieldAlertIcon } as const;
-
-const LANG_LABEL = { en: 'English', es: 'Spanish', el: 'Greek', other: 'Unknown' } as const;
+const LANG_SHORT = { en: 'EN', es: 'ES', el: 'ΕΛ', other: '··' } as const;
 
 /**
- * Intake: pasted text, .txt upload, one frozen JPEG/PNG photo with a
- * disclosure before confirmation, and the synthetic sample grid.
+ * Intake: one calm focal action. With photo reading on, that is the photo
+ * drop zone; otherwise the text box. Samples and pasting sit in a quiet
+ * drawer underneath.
  */
 export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
   const [text, setText] = useState('');
@@ -61,8 +39,10 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoProblem, setPhotoProblem] = useState<PhotoFileProblem | null>(null);
+  const [drawer, setDrawer] = useState<Drawer>(null);
   const previewUrlRef = useRef<string | null>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoMode = !!onPhoto;
 
   useEffect(() => {
     let alive = true;
@@ -72,13 +52,9 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
     };
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-        previewUrlRef.current = null;
-      }
-    };
+  useEffect(() => () => {
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
   }, []);
 
   const canSubmit = text.trim().length > 0;
@@ -96,10 +72,8 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
   }
 
   function clearPhoto() {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    previewUrlRef.current = null;
     setPhotoPreviewUrl(null);
     setPhotoFile(null);
   }
@@ -128,9 +102,9 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
     if (isText) {
       clearPhoto();
       setPhotoProblem(null);
-      file.text().then((content) => {
+      void file.text().then((content) => {
         setText(content);
-        setFileMessage(null);
+        setDrawer('paste');
       });
       return;
     }
@@ -140,12 +114,10 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
     }
     clearPhoto();
     setPhotoProblem(null);
-    setFileMessage(
-      `“${file.name}” isn’t a text file. This copy accepts pasted text and .txt files only.`,
-    );
+    setFileMessage(`“${file.name}” isn’t a text file. Paste the text or upload a .txt file.`);
   }
 
-  function onFile(event: ChangeEvent<HTMLInputElement>) {
+  function onTextFile(event: ChangeEvent<HTMLInputElement>) {
     readFile(event.target.files?.[0]);
     event.target.value = '';
   }
@@ -162,227 +134,143 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
     readFile(event.dataTransfer.files?.[0]);
   }
 
-  function confirmPhoto() {
-    if (!photoFile) return;
-    if (!onPhoto) {
-      setPhotoProblem({
-        code: 'unsupported_type',
-        message: 'Photo reading is not connected in this build.',
-        recovery: ['Use pasted text or a .txt file.'],
-      });
-      return;
-    }
-    onPhoto(photoFile);
-  }
-
-  function retakePhoto() {
+  function chooseAnother() {
     clearPhoto();
     setPhotoProblem(null);
-    setFileMessage(null);
-    cameraInputRef.current?.click();
+    photoInputRef.current?.click();
   }
 
-  function cancelPhoto() {
-    clearPhoto();
-    setPhotoProblem(null);
-    setFileMessage(null);
-  }
+  const toggle = (next: Exclude<Drawer, null>) => setDrawer((d) => (d === next ? null : next));
+
+  const composer = (
+    <form className="composer" onSubmit={submit} aria-label="Paste a letter">
+      <label htmlFor="letter-text" className="composer-label">Your letter</label>
+      <textarea
+        id="letter-text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
+        placeholder="Paste the full text of the letter…"
+        aria-describedby="live-line"
+      />
+      <div className="composer-actions">
+        <label className="btn btn--ghost file-trigger">
+          <UploadIcon /> Upload .txt
+          <input type="file" accept=".txt,.md,text/plain" onChange={onTextFile} />
+        </label>
+        <button type="submit" className="btn btn--primary" disabled={!canSubmit}>
+          Explain this letter
+          <ArrowRightIcon size={16} />
+        </button>
+      </div>
+    </form>
+  );
 
   return (
-    <div className="page enter">
-      <div className="intake-top">
-        <section className="hero" aria-labelledby="intake-title">
-          <h1 id="intake-title" className="hero-title" data-view-heading tabIndex={-1}>
-            Understand an official letter, and know exactly <span className="hl">what to do next.</span>
-          </h1>
-          <p className="hero-lead">
-            Paste a letter from an insurer, tax office, hospital, or landlord. You get one card: what it is, what
-            to do, and by when — every fact linked to its line, or a clear “I can’t tell”.
-          </p>
-          <ul className="promises">
-            <li>
-              <CheckIcon size={14} /> Every fact shows its source
-            </li>
-            <li>
-              <CheckIcon size={14} /> Says when it can’t be sure
-            </li>
-            <li>
-              <CheckIcon size={14} /> Keyboard-only, adjustable display
-            </li>
-            <li>
-              <CheckIcon size={14} /> English, Spanish and Greek
-            </li>
-          </ul>
-        </section>
+    <div
+      className="intake enter"
+      data-drag={drag}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDrag(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false);
+      }}
+      onDrop={onDrop}
+    >
+      <section className="intake-hero" aria-labelledby="intake-title">
+        <h1 id="intake-title" className="intake-title" data-view-heading tabIndex={-1}>
+          {photoMode ? <>Photograph or drop <span className="hl">a letter</span></> : <>Drop or paste <span className="hl">a letter</span></>}
+        </h1>
+        <p className="intake-lead">See what it says, what to do, and by when. Every fact is marked on the page.</p>
 
-        <form onSubmit={submit} aria-label="Check a letter">
-          <div
-            className="panel composer"
-            data-drag={drag}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDrag(true);
-            }}
-            onDragLeave={() => setDrag(false)}
-            onDrop={onDrop}
-          >
-            <div className="composer-head">
-              <label htmlFor="letter-text" className="label">
-                Your letter
-              </label>
-              <span className="subtle">
-                {onPhoto ? 'Text, .txt or photo · English, Spanish or Greek' : 'Plain text · English, Spanish or Greek'}
-              </span>
+        {photoMode && photoFile && photoPreviewUrl ? (
+          <section className="confirm" aria-labelledby="photo-confirm-title">
+            <div className="confirm-frame">
+              <img className="confirm-img" src={photoPreviewUrl} alt="Preview of the page you chose" />
             </div>
-            <textarea
-              id="letter-text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKeyDown}
-              placeholder={
-                onPhoto
-                  ? 'Paste the full text of the letter here, drop a .txt file, or add a JPEG/PNG photo…'
-                  : 'Paste the full text of the letter here, or drop a .txt file…'
-              }
-              aria-describedby="letter-privacy"
-            />
-            <div className="composer-footer">
-              <div className="composer-meta" id="letter-privacy">
-                <LockIcon size={14} />{' '}
-                {live?.available
-                  ? 'Live reading on: your text is sent to Fireworks AI for processing. Use fictional letters in this demo.'
-                  : 'Live reading off: pasted letters stay on this device and cannot be read — try a sample'}
-              </div>
-              <div className="composer-actions">
-                {onPhoto ? (
-                  <>
-                    <label className="btn btn--ghost file-trigger">
-                      Take photo
-                      <input
-                        ref={cameraInputRef}
-                        type="file"
-                        accept={PHOTO_ACCEPT}
-                        capture="environment"
-                        onChange={onPhotoInput}
-                      />
-                    </label>
-                    <label className="btn btn--ghost file-trigger">
-                      <UploadIcon /> Upload photo
-                      <input type="file" accept={PHOTO_ACCEPT} onChange={onPhotoInput} />
-                    </label>
-                  </>
-                ) : null}
-                <label className="btn btn--ghost file-trigger">
-                  <UploadIcon /> Upload .txt
-                  <input type="file" accept=".txt,.md,text/plain" onChange={onFile} />
-                </label>
-                <button type="submit" className="btn btn--primary" disabled={!canSubmit}>
-                  Explain this letter
-                  <span className="kbd" aria-hidden="true">
-                    ⌘↵
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {photoFile && photoPreviewUrl ? (
-            <section className="panel photo-confirm" aria-labelledby="photo-confirm-title">
-              <div className="photo-confirm-head">
-                <h2 id="photo-confirm-title" className="photo-confirm-title">
-                  Check this photo before reading
-                </h2>
-                <p className="photo-confirm-note">Make sure the whole page is visible and upright.</p>
-              </div>
-              <div className="photo-preview-frame">
-                <img className="photo-preview" src={photoPreviewUrl} alt="Frozen preview of the page you chose" />
-              </div>
-              <p className="photo-disclosure" id="photo-disclosure">
-                <LockIcon size={14} /> The photo goes to this demo host for OCR. The OCR text can then go to
-                Fireworks AI for live extraction. Upload only the fictional demo letters. The separate
-                contact reference is preset to fictional Maple Harbor Health Plan.
-              </p>
-              <div className="photo-actions">
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={confirmPhoto}
-                  aria-describedby="photo-disclosure"
-                >
+            <div className="confirm-side">
+              <h2 id="photo-confirm-title" className="confirm-title">Check this photo before reading</h2>
+              <p className="confirm-note">The whole page should be visible and upright.</p>
+              <div className="confirm-actions">
+                <button type="button" className="btn btn--primary btn--lg" onClick={() => onPhoto?.(photoFile)} aria-describedby="photo-disclosure">
                   Read this photo
                 </button>
-                <button type="button" className="btn btn--secondary" onClick={retakePhoto}>
-                  Retake
-                </button>
-                <button type="button" className="btn btn--ghost" onClick={cancelPhoto}>
-                  Cancel
-                </button>
+                <button type="button" className="btn btn--secondary" onClick={chooseAnother}>Choose another</button>
               </div>
-            </section>
-          ) : null}
-
-          {photoProblem ? (
-            <div className="photo-problem" role="alert">
-              <AlertTriangleIcon size={16} />
-              <div>
-                <p className="photo-problem-title">{photoProblem.message}</p>
-                <ul className="photo-recovery">
-                  {photoProblem.recovery.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ul>
-              </div>
+              <p className="confirm-disclosure" id="photo-disclosure">
+                Read on this computer; the text then goes to Fireworks AI. Use the fictional demo letters only.
+              </p>
             </div>
-          ) : null}
+          </section>
+        ) : photoMode ? (
+          <label className="drop">
+            <input ref={photoInputRef} type="file" accept={PHOTO_ACCEPT} aria-label="Upload photo" onChange={onPhotoInput} />
+            <span className="drop-icon" aria-hidden="true"><CameraIcon size={28} /></span>
+            <span className="drop-cta">Choose a photo</span>
+            <span className="drop-hint">or drop it anywhere on this page · JPEG or PNG</span>
+          </label>
+        ) : (
+          composer
+        )}
 
-          {fileMessage ? (
-            <p className="notice" role="status">
-              <AlertTriangleIcon size={14} /> {fileMessage}
-            </p>
-          ) : null}
-        </form>
-      </div>
+        {photoProblem ? (
+          <div className="problem" role="alert">
+            <AlertTriangleIcon size={16} />
+            <div>
+              <p className="problem-title">{photoProblem.message}</p>
+              <ul className="problem-list">
+                {photoProblem.recovery.map((step) => <li key={step}>{step}</li>)}
+              </ul>
+            </div>
+          </div>
+        ) : null}
+        {fileMessage ? (
+          <p className="problem" role="status"><AlertTriangleIcon size={16} /> {fileMessage}</p>
+        ) : null}
 
-      <section className="section" aria-labelledby="samples-title">
-        <div className="section-head">
-          <h2 id="samples-title" className="section-title">
-            Or try a sample letter
-          </h2>
-          <p className="note">Fictional documents — no real people or companies.</p>
-        </div>
-        <div className="sample-groups">
-          {GROUPS.map((group) => {
-            const items = FIXTURES.filter((f) => outcomeOf(f).tone === group.tone);
-            if (items.length === 0) return null;
-            const GroupIcon = GROUP_ICON[group.tone];
-            const headingId = `samples-${group.tone}`;
+        <p className="live-line" id="live-line" data-live={live?.available ? 'on' : 'off'} hidden={!!photoFile}>
+          <span className="live-dot" aria-hidden="true" />
+          {live?.available ? 'Live reading on: text goes to Fireworks AI. Use fictional letters only.' : 'Live reading off. Sample letters still work.'}
+        </p>
+      </section>
+
+      <nav className="drawer-links" aria-label="Other ways to start">
+        <button type="button" className="drawer-link" aria-expanded={drawer === 'samples'} aria-controls="drawer-samples" onClick={() => toggle('samples')}>
+          Try a sample letter <ChevronDownIcon size={14} />
+        </button>
+        {photoMode ? (
+          <button type="button" className="drawer-link" aria-expanded={drawer === 'paste'} aria-controls="drawer-paste" onClick={() => toggle('paste')}>
+            Paste text <ChevronDownIcon size={14} />
+          </button>
+        ) : null}
+      </nav>
+
+      <div id="drawer-samples" className="drawer" hidden={drawer !== 'samples'}>
+        <ul className="samples" aria-label="Sample letters (fictional)">
+          {FIXTURES.map((f) => {
+            const outcome = outcomeOf(f);
             return (
-              <div key={group.tone} className="sample-group" data-tone={group.tone}>
-                <div className="sample-group-head">
-                  <h3 id={headingId} className="sample-group-title">
-                    <GroupIcon size={16} /> {group.title}
-                  </h3>
-                  <p className="sample-group-note">{group.note}</p>
-                </div>
-                <ul className="sample-list" aria-labelledby={headingId}>
-                  {items.map((f) => (
-                    <li key={f.id}>
-                      <button type="button" className="sample-card" onClick={() => onFixture(f.id)}>
-                        <span className="sample-main">
-                          <span className="sample-title">{f.title}</span>
-                          <span className="sample-blurb">{f.blurb}</span>
-                        </span>
-                        <span className="sample-lang">{LANG_LABEL[f.source.language]}</span>
-                        <ArrowRightIcon className="sample-go" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <li key={f.id}>
+                <button type="button" className="sample-card" onClick={() => onFixture(f.id)}>
+                  <span className="sample-title">{f.title}</span>
+                  <span className="sample-tags">
+                    <span className="sample-tag" data-tone={outcome.tone}>{outcome.label}</span>
+                    <span className="sample-lang">{LANG_SHORT[f.source.language]}</span>
+                  </span>
+                </button>
+              </li>
             );
           })}
+        </ul>
+      </div>
+
+      {photoMode ? (
+        <div id="drawer-paste" className="drawer" hidden={drawer !== 'paste'}>
+          {composer}
         </div>
-      </section>
+      ) : null}
     </div>
   );
 }
