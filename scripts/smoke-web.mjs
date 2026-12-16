@@ -43,11 +43,11 @@ await step('sample → processing → full action card', async () => {
   await page.locator('#card-title').waitFor({ timeout: 15000 });
   expect((await page.locator('.keyfact-value').first().textContent())?.includes('2027'), 'deadline missing');
   expect((await page.locator('.steps-item').count()) >= 1, 'no steps');
-  expect(await page.getByText(/Verified · \d+\/\d+ facts/).isVisible(), 'verified status missing');
+  expect(await page.getByText(/Found in letter · \d+\/\d+ facts/).isVisible(), 'found-in-letter status missing');
 });
 
-await step('Show in letter highlights the source line', async () => {
-  await page.getByRole('button', { name: /Show in letter/ }).first().click();
+await step('Found in letter highlights the source line', async () => {
+  await page.getByRole('button', { name: /Found in letter/ }).first().click();
   await page.locator('.paper mark[data-active="true"]').first().waitFor({ timeout: 2000 });
   expect((await page.locator('[aria-pressed="true"]').count()) === 1, 'toggle not pressed');
 });

@@ -1,6 +1,6 @@
-import type { ActionCard, Urgency, VerificationReport } from '../lib/types';
+import type { ActionCard, Urgency, VerificationReport, VerifiedSpan } from '../lib/types';
 import { formatDeadlineDate } from '../lib/verify';
-import { CONFIDENCE_COPY, URGENCY_COPY } from '../lib/urgency';
+import { URGENCY_COPY } from '../lib/urgency';
 import type { EvidenceItem } from './SourceDocument';
 import type { Icon } from './icons';
 import {
@@ -55,6 +55,58 @@ function daysTone(days: number, urgency: Urgency): Tone {
   return 'neutral';
 }
 
+
+export type ContactStatus = 'match' | 'mismatch' | 'not_checked';
+
+export interface ContactNumberView {
+  /** Number as printed in the letter (checked excerpt), never a raw model value. */
+  display: string;
+  normalized: string;
+  /** Uniquely resolved span for the printed number, or null when not grounded. */
+  span: VerifiedSpan | null;
+}
+
+/**
+ * Result composition for the independent printed-contact comparison
+ * (Agent 2 owns comparison logic and ContactCheck). The synthetic reference
+ * directory is always labeled as fictional and separate from the letter.
+ */
+export interface ContactStatusView {
+  status: ContactStatus;
+  printed: ContactNumberView | null;
+  reference: { display: string; normalized: string } | null;
+  /** Provenance label for the directory, e.g. "Fictional reference directory — demo only, not official". */
+  referenceSource: string;
+  /** Issuer key the reference was selected by, independent of letter text. */
+  referenceIssuer?: string;
+  /** Optional extra detail; the core safe copy below is always shown. */
+  detail?: string;
+}
+
+const CONTACT_UI: Record<
+  ContactStatus,
+  { label: string; tone: Tone; Icon: Icon; message: string }
+> = {
+  match: {
+    label: 'Match',
+    tone: 'success',
+    Icon: CheckCircleIcon,
+    message: 'Contact matches the reference. This does not authenticate the letter.',
+  },
+  mismatch: {
+    label: 'Mismatch',
+    tone: 'danger',
+    Icon: AlertTriangleIcon,
+    message: 'Don’t use the printed number yet. Find the organization’s contact through an independent channel.',
+  },
+  not_checked: {
+    label: 'Not checked',
+    tone: 'neutral',
+    Icon: HelpCircleIcon,
+    message: 'No comparable number or reference. This is not a green light.',
+  },
+};
+
 /** Compact evidence control. Verified → toggle that highlights the line; unverified → static label. */
 export function SourceControl({
   evidenceId,
@@ -72,7 +124,7 @@ export function SourceControl({
   if (!evidence?.span) {
     return (
       <span className="badge badge--warning">
-        <AlertTriangleIcon size={12} /> Not confirmed in letter
+        <AlertTriangleIcon size={12} /> Couldn't confirm
       </span>
     );
   }
@@ -80,7 +132,7 @@ export function SourceControl({
   return (
     <button type="button" className="source-btn" aria-pressed={active} onClick={() => onEvidence(evidenceId)}>
       <HighlighterIcon size={14} />
-      {active ? 'Showing in letter' : 'Show in letter'}
+      {active ? 'Showing in letter' : 'Found in letter'}
       <span className="sr-only"> — the line that supports {label}</span>
     </button>
   );
@@ -97,6 +149,9 @@ export function ActionCardView({
   activeId,
   onEvidence,
   today,
+  contact,
+  contactPending = false,
+  facts,
 }: {
   card: ActionCard;
   report?: VerificationReport;
@@ -104,6 +159,10 @@ export function ActionCardView({
   activeId: string | null;
   onEvidence: (id: string) => void;
   today: Date;
+  contact?: ContactStatusView;
+  contactPending?: boolean;
+  /** Optional checked-fact statuses (judge path uses uniquely-resolved spans). */
+  facts?: VerificationReport['facts'];
 }) {
   const urgency = URGENCY_UI[card.urgency];
   const UrgencyIcon = urgency.Icon;
@@ -115,9 +174,13 @@ export function ActionCardView({
     <SourceControl evidenceId={id} label={label} evidence={byId.get(id)} activeId={activeId} onEvidence={onEvidence} />
   );
   const stepCount = card.required_actions.length;
+  const contactUi = contact ? CONTACT_UI[contact.status] : null;
+  const ContactIcon = contactUi?.Icon ?? null;
+  const shownFacts = facts ?? report?.facts ?? [];
+  const allFound = report ? report.accepted && shownFacts.every((f) => f.status === 'verified') : false;
 
   return (
-    <article className="card enter" aria-labelledby="card-title">
+    <article className="card enter" aria-labelledby="card-title" data-final-card>
       {/* Summary */}
       <header className="card-head">
         <h1 id="card-title" className="card-title" data-view-heading tabIndex={-1}>
@@ -179,7 +242,7 @@ export function ActionCardView({
           Key facts
         </h2>
         <div className="keyfacts">
-          <div className="keyfact">
+          <div className="keyfact" data-checked-fact>
             <div className="keyfact-label">
               <CalendarIcon size={14} /> {card.urgency === 'file_only' ? 'Date' : 'Deadline'}
             </div>
@@ -189,9 +252,6 @@ export function ActionCardView({
                 <span className="countdown" data-tone={daysTone(days, card.urgency)}>
                   <ClockIcon size={14} /> {relativeDays(days)}
                 </span>
-                {card.deadline.confidence !== 'high' ? (
-                  <span className="keyfact-note">{CONFIDENCE_COPY[card.deadline.confidence]}</span>
-                ) : null}
               </div>
             ) : (
               <p className="keyfact-none">This letter gives no date to act by.</p>
@@ -202,7 +262,7 @@ export function ActionCardView({
           </div>
 
           {card.amounts.map((amount, i) => (
-            <div className="keyfact" key={`amount-${i}`}>
+            <div className="keyfact" key={`amount-${i}`} data-checked-fact>
               <div className="keyfact-label">{amount.label}</div>
               <p className="keyfact-value">{amount.value ?? 'Not readable'}</p>
               <div className="keyfact-foot">{control(`amount-${i}`, amount.label.toLowerCase())}</div>
@@ -210,6 +270,63 @@ export function ActionCardView({
           ))}
         </div>
       </section>
+
+
+      {/* Printed contact comparison: separate from the letter, reference is fictional. */}
+      {contact && contactUi && ContactIcon ? (
+        <section
+          className="card-section contact-check"
+          aria-labelledby="contact-title"
+          data-contact-status={contact.status}
+          data-checked-fact
+        >
+          <header className="section-head">
+            <h2 id="contact-title" className="section-heading">
+              <MessageIcon size={16} /> Phone number in this letter
+            </h2>
+            <span className={`badge badge--${contactUi.tone}`}>
+              <ContactIcon size={12} /> {contactUi.label}
+            </span>
+          </header>
+          <div className="contact-grid">
+            <div className="contact-cell">
+              <div className="contact-label">Number printed in the letter</div>
+              <p className="contact-value">
+                {contact.printed ? contact.printed.display : 'No confirmed phone number found'}
+              </p>
+              <p className="contact-source">Checked in the letter text</p>
+              {contact.printed ? (
+                <div className="keyfact-foot">{control('contact', 'the printed phone number')}</div>
+              ) : null}
+            </div>
+            <div className="contact-cell">
+              <div className="contact-label">Reference directory</div>
+              <p className="contact-value">{contact.reference ? contact.reference.display : 'No reference entry'}</p>
+              <p className="contact-source">
+                <strong>{contact.referenceSource}</strong>
+                {contact.referenceIssuer ? ` · ${contact.referenceIssuer}` : ''}
+              </p>
+            </div>
+          </div>
+          <p className="contact-message">
+            <ContactIcon size={16} />
+            <span>
+              <strong>{contactUi.label}:</strong> {contactUi.message}
+              {contact.detail ? ` ${contact.detail}` : ''}
+            </span>
+          </p>
+        </section>
+      ) : contactPending && !contact ? (
+        <section className="card-section contact-check" aria-labelledby="contact-title" data-contact-pending>
+          <header className="section-head">
+            <h2 id="contact-title" className="section-heading">
+              <MessageIcon size={16} /> Phone number in this letter
+            </h2>
+            <span className="badge">Checking…</span>
+          </header>
+          <p className="muted">Comparing the printed number with the fictional reference directory.</p>
+        </section>
+      ) : null}
 
       {/* Steps */}
       <section className="card-section" aria-labelledby="todo-title">
@@ -304,10 +421,10 @@ export function ActionCardView({
               <li>
                 <strong>
                   {unverified.length === 1
-                    ? 'One fact has no matching line in the letter.'
-                    : `${unverified.length} facts have no matching line in the letter.`}
+                    ? "One fact couldn't be confirmed in the letter."
+                    : `${unverified.length} facts couldn't be confirmed in the letter.`}
                 </strong>{' '}
-                They are marked “Not confirmed in letter”. Check them against the paper copy.
+                They are marked “Couldn't confirm”. Check them against the paper copy.
               </li>
             ) : null}
           </ul>
@@ -331,13 +448,13 @@ export function ActionCardView({
       {report ? (
         <details className="disclosure card-checks">
           <summary>
-            <span className="section-heading" data-tone={report.accepted ? 'success' : 'danger'}>
-              {report.accepted ? <ShieldCheckIcon size={16} /> : <ShieldAlertIcon size={16} />}
+            <span className="section-heading" data-tone={allFound ? 'success' : 'danger'}>
+              {allFound ? <ShieldCheckIcon size={16} /> : <ShieldAlertIcon size={16} />}
               How this card was checked
             </span>
             <span className="disclosure-meta">
               <span className="section-meta">
-                {report.facts.filter((f) => f.status === 'verified').length}/{report.facts.length} facts matched
+                {shownFacts.filter((f) => f.status === 'verified').length}/{shownFacts.length} facts found in letter
               </span>
               <ChevronDownIcon className="chev" />
             </span>
@@ -349,7 +466,7 @@ export function ActionCardView({
               and embedded instructions. Anything it could not confirm is labeled — never shown as certain.
             </p>
             <ul className="check-list">
-              {report.facts.map((f, i) => (
+              {shownFacts.map((f, i) => (
                 <li key={i}>
                   {f.status === 'verified' ? (
                     <CheckCircleIcon className="check-ok" size={16} />
@@ -357,7 +474,7 @@ export function ActionCardView({
                     <XCircleIcon className="check-bad" size={16} />
                   )}
                   <span>
-                    {f.label} — {f.status === 'verified' ? 'found word-for-word in the letter' : 'not found in the letter'}
+                    {f.label} — {f.status === 'verified' ? 'Found in letter' : "Couldn't confirm"}
                   </span>
                 </li>
               ))}

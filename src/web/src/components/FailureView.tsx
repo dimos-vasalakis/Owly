@@ -33,9 +33,15 @@ const FAILURE_UI: Record<FailureStateValue, { title: string; badge: string; Icon
 export function FailureView({
   failure,
   onRestart,
+  onSample,
+  photoPath = false,
 }: {
   failure: Extract<ExtractionResult, { kind: 'failure' }>;
   onRestart: () => void;
+  /** Explicit sample-playback offer for live failures. Never called automatically. */
+  onSample?: () => void;
+  /** True when the failure came from photo intake (judge path). */
+  photoPath?: boolean;
 }) {
   const [showSource, setShowSource] = useState(false);
   const ui = FAILURE_UI[failure.failure];
@@ -54,6 +60,19 @@ export function FailureView({
           </p>
           <p className="card-summary">{failure.message}</p>
         </header>
+
+        {failure.failure === 'needs_better_scan' && photoPath ? (
+          <div className="callout callout--warning failure-retake" role="note">
+            <AlertTriangleIcon className="callout-icon" size={18} />
+            <div>
+              <h2 className="callout-title">Take a photo of the full page</h2>
+              <p className="callout-body">
+                Include the whole page, especially the bottom edge where the deadline usually is. Don’t reuse a
+                cropped photo — PlainPaper won’t guess a missing date.
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         <section className="card-section" aria-labelledby="recover-title">
           <header className="section-head">
@@ -79,6 +98,20 @@ export function FailureView({
           </p>
         </section>
       </article>
+
+      {onSample ? (
+        <div className="failure-sample" role="note" data-live-failure-offer>
+          <p className="failure-sample-title">Live reading didn’t complete</p>
+          <p className="failure-sample-body">
+            Nothing switches automatically. You can play a sample letter instead — it is labeled Sample playback, not
+            a live reading.
+          </p>
+          <button type="button" className="btn btn--secondary" onClick={onSample}>
+            <FileTextIcon /> Play a sample letter
+            <span className="badge">Sample playback · no AI call</span>
+          </button>
+        </div>
+      ) : null}
 
       <div className="actions">
         <button type="button" className="btn btn--primary" onClick={onRestart}>
