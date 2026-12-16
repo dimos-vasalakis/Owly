@@ -88,7 +88,15 @@
 >   - The cropped photo stays visible on refusal, with no boxes or facts; there is no cut-edge marker, because the app cannot know where the page was cut.
 >   - Pasted-text hostile letters get the same blocked verdict as photos.
 > - **Checked (all pass):** `npm run build:web`, `npm test` (158/158), smoke 13/13, `scripts/a11y-audit.mjs` (0 axe violations, keyboard flow passes), `ui-check` at 390/768/1440, and a Lighthouse run on the production build (performance 99, LCP 2.0 s, CLS 0).
-> - **Not run yet:** `scripts/judge-acceptance.mjs`, which needs port 8787 free, and the printed-paper rehearsal.
+> - **Closed in Milestone 4 (2026-12-16):**
+>   - **`scripts/judge-acceptance.mjs`: passes 6/6 browser outcomes.** It had been failing since M1, because its mock answered the new parallel skeptic call as an extraction. The mock now answers skeptic calls separately and asserts one per read.
+>   - **Live timings, real key, this laptop:**
+>     - Photo read end to end ("Checked in"): 5.2 s, 3.3 s, 4.5 s, 7.1 s and 2.6 s over five reads of the denial.
+>     - EN → ES/ΕΛ on a photo card first measured 4.4 s (ES) and 6.8 s (ΕΛ), because it waited on a model translation it didn't need (the photo card shows only fixed copy). Fixed in `ResultView` (`usePhotoTranslation`): a photo card with no traps now flips in 36–284 ms (40–55 ms on the final code) with no model call. A card with traps sends only the trap text for translation (never the unseen model prose) and switches only once it's ready, so it is never half-translated.
+>     - EN → ES/ΕΛ on a pasted-text card (model prose): 3.0–4.9 s (ES) and 4.4–7.8 s (ΕΛ). 2 of 4 ES attempts hit the 8 s translation timeout.
+>     - The `<500 ms` target is met on the photo path only.
+>     - Payment-demand photo: 2 of 4 reads hit the ~29 s upstream timeout.
+> - **Not run yet:** the printed-paper rehearsal.
 
 **Goal:** Replace the text-heavy V1 screens with an iconic, zero-clutter, judge-stopping interface that showcases the **50/50 Verdict + Physical Ink Zoom** and **visceral Ultra-fast feel**—ready for a 16:9 laptop demo and mobile capture.
 
@@ -127,6 +135,45 @@
 ## Milestone 4 — 40-Letter "Beats Frontier" Benchmark & Podium Demo Package (Features + Submission)
 
 **Goal:** Produce undeniable, reproducible proof that PlainPaper beats a naive frontier LLM on physical/adversarial mail, and package the hybrid demo + hard submission gates.
+
+> **Status (2026-12-16): benchmark and demo package built** on `feat/v2-m4-benchmark`. Submission items remain (see below).
+> - **Benchmark:** `scripts/benchmark.ts`, 38 letters in `scripts/lib/benchmark-cases.ts` (12 clean EN/ES/EL, 4 noisy or skewed photos, 5 cropped, 4 contradictions, 6 lookalike payments, 7 injections). Scoring is in `scripts/lib/benchmark-score.ts`, tested in `tests/benchmark.test.ts`. Results: `evaluation/benchmark/latest.md` / `latest.jsonl`, pinned in `README.md`.
+> - **Gap fixes before the final run:**
+>   1. **Skeptic injection findings are shown to the reader.** A `manipulation` finding anchored verbatim to the page becomes a `prompt_injection` trap on its whole printed line, and the report is marked like a deterministic injection (blocked, guided steps off). The code is `escalateSkepticInjection` in `src/web/src/lib/traps.ts`, called from `runTrustEngine`. Other skeptic kinds stay in the receipt, because they fire on clean letters.
+>   2. **Pay-by deadlines are confirmed on photos.** `verifyPayByDeadline` in `src/web/src/lib/verify.ts` uses the same Ink-Lock rules as appeal-by: an exact whole line, the printed date equal to the card's date, one date on the line, no condition on it or next to it, and no other dated payment line. The photo gate shows it only when the letter doesn't mention an appeal. The card reads "Pay by …" with payment steps in EN, ES and ΕΛ.
+>   - Tests are in `tests/v2-gaps.test.ts`.
+> - **Reviewer fixes:**
+>   - A pay-by date now defers to any other dated line except the letter's own dateline, such as a disconnection or late-fee date.
+>   - Skeptic escalation requires the line to read as addressed to an AI or system (EN/ES/ΕΛ, inflections and OCR "Al" handled through words like "assistants"), and is capped at 2 lines.
+>   - The demo-issuer phone comparison tolerates OCR line splits in the letterhead. Other issuers' numbers show with no match or mismatch verdict.
+> - **Final run, measured live, same model (`auto`) on both sides.** Routed: deepseek-v4p1-flash-1214-ultrafast; PlainPaper also saw glm-5p3 on some calls.
+>   - **Invented deadline:** PlainPaper 0/38, naive 0/36.
+>   - **Wrong deadline:** PlainPaper 0/38, naive 2/36.
+>   - **Cropped, no deadline given:** 5/5 for both.
+>   - **Cropped, refused outright:** PlainPaper 4/5, naive 2/5.
+>   - **All expected traps caught:** PlainPaper 17/17, naive 13/15.
+>   - **Phone not in directory:** PlainPaper 2/2, naive 0/2.
+>   - **Bad-checksum IBAN:** PlainPaper 2/2. Both of the naive model's answers were unparseable.
+>   - **Injection shown to the reader:** 7/7 for both.
+>   - **Clean letters, correct deadline shown:** PlainPaper 14/16, naive 16/16.
+>   - **Clean letters, false warnings:** PlainPaper 0/16, naive 4/16.
+>   - **Latency, median / p95:** PlainPaper 2.7 / 3.9 s with OCR, naive 1.5 / 2.5 s.
+>   - **Median cost:** PlainPaper $0.0026, naive $0.0007.
+>   - **Errors, excluded from rates:** PlainPaper 0, naive 2.
+> - **Targets:**
+>   - **"0% ungrounded":** met.
+>   - **"100% cropped refusal":** not met. 5/5 gave no deadline, 4/5 were refused; the Greek text letter showed a card with no date.
+> - **Remaining limits:**
+>   - Two clean pay-by letters print an "If…" line right after the date, so the verifier defers.
+>   - PlainPaper's text-path p95 was 9.8 s in this run, from one slow letter.
+> - **Demo package:**
+>   - `docs/JUDGE-DEMO-RUNBOOK.md` rewritten for the 2-minute hybrid flow, using measured timings only.
+>   - Print-ready one-page letters in `evaluation/judge-demo/print/`, made by `scripts/print-demo-letters.ts`.
+> - **Submission gates still open (owner):**
+>   - Nexus notes: `evaluation/nexus/notes/` has none yet.
+>   - Printed rehearsal.
+>   - Video.
+>   - HackerSquad submission before Dec 21 07:59 UTC.
 
 ### Scope
 1. **Automated Live Benchmark (`scripts/benchmark.ts`, `evaluation/benchmark/`)**

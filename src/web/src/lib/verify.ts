@@ -153,6 +153,68 @@ function hasWholeLine(span: VerifiedSpan, source: SourceDocument): boolean {
  * not just the photo link.
  */
 export function verifyDemoDeadline(card: ActionCard, source: SourceDocument): VerifiedSpan | null {
+  return verifyStatedDeadline(card, source, APPEAL_BY, DEADLINE_WORD, false);
+}
+
+/**
+ * Complete, explicit pay-by statements in English, Spanish and Greek ("Pay by
+ * January 8, 2027.", "Fecha límite de pago: 10 de febrero de 2027.",
+ * "Προθεσμία πληρωμής: 15 Φεβρουαρίου 2027."). A short leading purpose
+ * ("To keep your service on, …") and a trailing one ("… to avoid a late fee")
+ * are allowed; the line must still carry exactly one date and no condition.
+ */
+const PAY_TAIL = `${DATE_TAIL.slice(0, -'\\.?$'.length)}(?: (?:to avoid|para evitar|για να) [^\\n]{1,80}?)?\\.?$`;
+const PAY_BY: RegExp[] = [
+  new RegExp(
+    '^(?:to (?:avoid|keep|stop)[^,]{1,60}, )?(?:please )?(?:' +
+      'pay(?: the (?:full )?(?:balance|amount(?: due)?|bill))?(?: in full)? (?:by|no later than|on or before|before) ' +
+      '|(?:the )?(?:payment|amount|balance|bill)(?: due)? is due (?:by|on) ' +
+      '|(?:payment )?due date(?::| is) ' +
+      '|(?:your )?payment must be (?:received|made) (?:by|no later than|before) )' + PAY_TAIL,
+    'iu',
+  ),
+  new RegExp(
+    '^(?:para evitar[^,]{1,60}, )?(?:' +
+      '(?:usted )?(?:debe )?(?:pague|pagar|abone|abonar)(?: el importe| la factura| el saldo)? (?:antes del?|a mas tardar el|hasta el) ' +
+      '|(?:la )?fecha (?:limite|de vencimiento) (?:de|del|para el) pago(?::| es el?) ?' +
+      '|(?:la )?fecha de vencimiento(?::| es el?) ?)' + PAY_TAIL,
+    'iu',
+  ),
+  new RegExp(
+    '^(?:για να [^,]{1,60}, )?(?:' +
+      '(?:πληρωστε|εξοφληστε)(?: το ποσο| την οφειλη| τον λογαριασμο)? (?:εως|μεχρι)(?: και)?(?: τις| την)? ' +
+      '|(?:η )?προθεσμια (?:πληρωμης|εξοφλησης)(?::| ληγει(?: στις| την)?| ειναι(?: η)?) ?' +
+      '|(?:η )?πληρωμη πρεπει να γινει (?:εως|μεχρι)(?: και)?(?: τις| την)? )' + PAY_TAIL,
+    'iu',
+  ),
+];
+/** Any line about paying or a deadline; another date on one of these defers the pay-by date. */
+const PAY_WORD = /(?<![\p{L}])(?:pay\p{L}*|due|deadline|pago\p{L}*|pagar|pague\p{L}*|abon\p{L}*|vencimiento|vence|plazo|fecha limite|πληρω\p{L}*|εξοφλ\p{L}*|προθεσμι\p{L}*)(?![\p{L}])/iu;
+
+/**
+ * Photo path, payment letters: the same strict Ink-Lock as appeal-by. The card
+ * must cite one complete pay-by line whose printed date equals its ISO date;
+ * no condition on it or next to it; no other dated payment or deadline line;
+ * no relative deadline elsewhere.
+ */
+export function verifyPayByDeadline(card: ActionCard, source: SourceDocument): VerifiedSpan | null {
+  return verifyStatedDeadline(card, source, PAY_BY, PAY_WORD, true);
+}
+
+/** The letter's own date: a bare date, or "Statement date: …" / "Fecha: …" / "Ημερομηνία: …". */
+function isDateline(folded: string): boolean {
+  const rest = folded.trim().replace(/^(?:(?:statement|letter|issue|notice|print) )?date(?: of (?:issue|letter))?:|^fecha(?: de emision)?:|^ημερομηνια(?: εκδοσης)?:/iu, '').trim();
+  const dates = findDatesInText(rest);
+  return dates.length === 1 && rest.replace(dates[0].text, '').replace(/[.,\s]/g, '') === '';
+}
+
+function verifyStatedDeadline(
+  card: ActionCard,
+  source: SourceDocument,
+  patterns: RegExp[],
+  deadlineWord: RegExp,
+  singleDateLine: boolean,
+): VerifiedSpan | null {
   const span = resolveUniqueSpan(source, card.deadline.evidence);
   const claimed = card.deadline.date;
   if (!span || !claimed || !ISO_DATE.test(claimed) || !hasWholeLine(span, source)) return null;
@@ -160,10 +222,11 @@ export function verifyDemoDeadline(card: ActionCard, source: SourceDocument): Ve
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== claimed) return null;
 
   const statement = foldAccents(normalizeWithMap(span.excerpt).norm);
-  const m = APPEAL_BY.map((re) => statement.match(re)).find(Boolean);
+  const m = patterns.map((re) => statement.match(re)).find(Boolean);
   if (!m) return null;
   const printed = ISO_DATE.test(m[1]) ? m[1] : findDatesInText(m[1])[0]?.iso;
   if (printed !== claimed) return null;
+  if (singleDateLine && (CONDITION_WORD.test(statement) || findDatesInText(statement).length !== 1)) return null;
 
   // This is a narrow check, not an interpretation of competing clauses.
   // Defer when the letter qualifies or contradicts the selected line.
@@ -172,7 +235,11 @@ export function verifyDemoDeadline(card: ActionCard, source: SourceDocument): Ve
   if (CONDITION_WORD.test(foldAccents(prior)) || CONDITION_WORD.test(foldAccents(following))) return null;
   for (const line of source.text.split(LINE_BREAK)) {
     const folded = foldAccents(line);
-    if (!DEADLINE_WORD.test(folded)) continue;
+    // Pay-by: any other dated line (a disconnection date, a late-fee date) can
+    // contradict the payment date, so only a plain dateline is exempt.
+    if (singleDateLine && !deadlineWord.test(folded) && !isDateline(folded) &&
+      findDatesInText(line).some((date) => date.iso !== claimed)) return null;
+    if (!deadlineWord.test(folded)) continue;
     if (REVISED_WORD.test(folded)) return null;
     if (findDatesInText(line).some((date) => date.iso !== claimed)) return null;
     if ([...line.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].some((date) => date[0] !== claimed)) return null;

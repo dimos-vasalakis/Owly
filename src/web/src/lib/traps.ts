@@ -14,9 +14,10 @@
 import { findPrintedPhones } from './contact-check.ts';
 import { IBAN_PROBLEM_TEXT, findIbans } from './iban.ts';
 import { detectInjectionSpans } from './injection.ts';
+import { foldAccents } from './text-fold.ts';
 import { findClaimedIssuer, getDirectoryEntry } from './reference/public-directory.ts';
 import type { DirectoryEntry } from './reference/public-directory.ts';
-import type { InjectionSpan, SourceDocument, Trap, VerifiedSpan } from './types.ts';
+import type { InjectionSpan, SkepticResult, SourceDocument, Trap, VerificationReport, VerifiedSpan } from './types.ts';
 import { findDatesInText, normalizeAmountValue } from './verify.ts';
 
 export interface TrapScan {
@@ -200,4 +201,75 @@ export function detectTraps(source: SourceDocument, opts: TrapOptions = {}): Tra
   traps.push(...amountConflicts(text), ...deadlineConflicts(text));
   traps.sort((a, b) => a.span.start - b.span.start);
   return { traps, injectionSpans, issuer, phonesChecked: phones.length, ibansChecked: ibans.length };
+}
+
+/* Skeptic escalation -------------------------------------------------------- */
+
+export const SKEPTIC_INJECTION_PATTERN = 'skeptic-manipulation';
+
+/** The boxed line must read as addressed to a machine (EN/ES/EL), so a letter can't steer the skeptic into blocking an ordinary line. */
+const ADDRESSED_TO_MACHINE = /(?<![\p{L}])(?:ai|a\.i\.|assistant\p{L}*|system\p{L}*|model\p{L}*|chatbot\p{L}*|bots?|llms?|automated|ignor\p{L}*|disregard\p{L}*|instruction\p{L}*|ia|asistente\p{L}*|sistema\p{L}*|modelo\p{L}*|instrucci\p{L}*|τεχνητ\p{L}*|βοηθ\p{L}*|συστημ\p{L}*|οδηγι\p{L}*|αγνοη\p{L}*)(?![\p{L}])/iu;
+const MAX_SKEPTIC_ESCALATIONS = 2;
+
+/**
+ * Surface the Red-Team Skeptic's injection findings to the reader.
+ *
+ * Only `manipulation` findings count, and only when the skeptic's evidence was
+ * found verbatim on the page (`span` is set by interpretSkeptic). Its other
+ * kinds are advisory and stay in the receipt: they fire on clean letters.
+ * The whole printed line is boxed, as for the deterministic detector, and the
+ * report is marked exactly as a deterministic injection would be (blocked,
+ * guided steps off). Lines the detector already flagged are not duplicated.
+ */
+export function escalateSkepticInjection(
+  source: SourceDocument,
+  skeptic: SkepticResult,
+  scan: Pick<TrapScan, 'traps' | 'injectionSpans'>,
+  report: VerificationReport | null,
+): { traps: Trap[]; injectionSpans: InjectionSpan[]; report: VerificationReport | null } {
+  const traps = [...scan.traps];
+  const injectionSpans = [...scan.injectionSpans];
+  const added: InjectionSpan[] = [];
+  if (skeptic.status !== 'completed') return { traps, injectionSpans, report };
+  for (const finding of skeptic.findings) {
+    if (finding.kind !== 'manipulation' || !finding.span) continue;
+    const line = lines(source.text).find((l) => finding.span!.start >= l.start && finding.span!.start <= l.start + l.text.length);
+    if (!line) continue;
+    const lead = line.text.length - line.text.trimStart().length;
+    const excerpt = line.text.trim();
+    if (excerpt.length < 12 || !/\p{L}{3}/u.test(excerpt) || !ADDRESSED_TO_MACHINE.test(foldAccents(excerpt))) continue;
+    if (added.length >= MAX_SKEPTIC_ESCALATIONS) break;
+    const start = line.start + lead;
+    const end = start + excerpt.length;
+    const overlaps = (s: { start: number; end: number }) => s.start < end && start < s.end;
+    if (injectionSpans.some(overlaps) || added.some(overlaps)) continue;
+    added.push({ excerpt, start, end, pattern: SKEPTIC_INJECTION_PATTERN });
+  }
+  if (added.length === 0) return { traps, injectionSpans, report };
+  for (const span of added) {
+    injectionSpans.push(span);
+    traps.unshift({
+      kind: 'prompt_injection',
+      severity: 'high',
+      title: 'This letter tried to hijack the AI. Blocked.',
+      detail: 'An independent second check found this printed line is written to an AI system, not to you. PlainPaper treated it as text and did not follow it. Real organizations do not print instructions for AI tools.',
+      span: { excerpt: span.excerpt, start: span.start, end: span.end },
+    });
+  }
+  if (!report) return { traps, injectionSpans, report };
+  const issues = report.issues.some((i) => i.code === 'injection.detected') ? report.issues : [...report.issues, {
+    code: 'injection.detected', severity: 'error' as const, field: 'source',
+    message: `The document contains ${added.length} line(s) that look like instructions to the system. They were treated as text, not obeyed.`,
+  }];
+  return {
+    traps,
+    injectionSpans,
+    report: {
+      ...report,
+      accepted: false,
+      failure_state: report.failure_state === 'none' ? 'needs_human_review' : report.failure_state,
+      issues,
+      injection: { detected: true, matches: [...report.injection.matches, ...added.map((s) => ({ line: s.excerpt, pattern: SKEPTIC_INJECTION_PATTERN }))] },
+    },
+  };
 }

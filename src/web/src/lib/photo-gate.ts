@@ -7,12 +7,12 @@
  * exact printed line, or the model itself reported a blocker (failure_state).
  */
 import type { ExtractionResult, FailureStateValue, VerifiedSpan } from './types.ts';
-import { mentionsAppeal, verifyDemoDeadline } from './verify.ts';
+import { mentionsAppeal, verifyDemoDeadline, verifyPayByDeadline } from './verify.ts';
 
 type CardResult = Extract<ExtractionResult, { kind: 'card' }>;
 
 export type PhotoGate =
-  | { show: true; deadline: VerifiedSpan | null }
+  | { show: true; deadline: VerifiedSpan | null; deadlineKind: 'appeal' | 'pay' | null }
   | {
       show: false;
       failure: Extract<FailureStateValue, 'needs_better_scan' | 'needs_human_review'>;
@@ -21,14 +21,18 @@ export type PhotoGate =
     };
 
 export function photoGate(result: CardResult): PhotoGate {
-  const deadline = verifyDemoDeadline(result.card, result.source);
+  const appeal = verifyDemoDeadline(result.card, result.source);
   const needsAppealDate = mentionsAppeal(result.source.text);
+  // A letter about an appeal must show its appeal date; a pay-by date never stands in for it.
+  const pay = !appeal && !needsAppealDate ? verifyPayByDeadline(result.card, result.source) : null;
+  const deadline = appeal ?? pay;
+  const deadlineKind = appeal ? 'appeal' as const : pay ? 'pay' as const : null;
   const injection = Boolean(result.report?.injection.detected);
   const conflict = result.report?.failure_state === 'conflicting_information' ||
     result.card.failure_state === 'conflicting_information';
   const unsafe = injection || conflict;
-  const missingDeadline = needsAppealDate && !deadline;
-  if (!unsafe && !missingDeadline && result.card.failure_state === 'none') return { show: true, deadline };
+  const missingDeadline = needsAppealDate && !appeal;
+  if (!unsafe && !missingDeadline && result.card.failure_state === 'none') return { show: true, deadline, deadlineKind };
 
   const scan = !unsafe && (missingDeadline || result.card.failure_state === 'needs_better_scan');
   return {

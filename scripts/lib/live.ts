@@ -30,7 +30,7 @@ import {
 } from '../../src/web/src/lib/card-translation.ts';
 import type { CardLanguage, TranslateCardResponse } from '../../src/web/src/lib/card-translation.ts';
 import { checkPrintedContact } from '../../src/web/src/lib/contact-check.ts';
-import { detectTraps } from '../../src/web/src/lib/traps.ts';
+import { detectTraps, escalateSkepticInjection } from '../../src/web/src/lib/traps.ts';
 import { buildChecks, findInjectionEchoes } from '../../src/web/src/lib/trust.ts';
 import { findEvidence, validateCard, validateSchema } from '../../src/web/src/lib/verify.ts';
 
@@ -473,8 +473,14 @@ export async function runTrustEngine(source: SourceDocument, opts: TrustEngineOp
   ]);
 
   const t0 = performance.now();
-  const live = verifyModelPass(extract.value, source, { today: opts.today, checkContact: opts.checkContact });
-  const scan = detectTraps(source, { issuerKey: opts.issuerKey });
+  const verified = verifyModelPass(extract.value, source, { today: opts.today, checkContact: opts.checkContact });
+  const detected = detectTraps(source, { issuerKey: opts.issuerKey });
+  // Injection lines the skeptic anchored to the page become reader-facing traps.
+  const escalated = escalateSkepticInjection(source, skeptic.value.result, detected, verified.report);
+  const scan = { ...detected, traps: escalated.traps, injectionSpans: escalated.injectionSpans };
+  // Same consequence as a deterministic injection: no contact comparison on a hostile letter.
+  const { checkedContact: _dropped, ...withoutContact } = verified;
+  const live: LiveResult = escalated.report === verified.report ? verified : { ...withoutContact, report: escalated.report };
   const echoes = findInjectionEchoes(live.card, scan.injectionSpans.length > 0);
   const checks = buildChecks({
     ocrLines: opts.ocrLines ?? null,
