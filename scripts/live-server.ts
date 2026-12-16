@@ -10,6 +10,12 @@
  *   POST /api/photo    image/jpeg|image/png bytes (local judge opt-in only)
  *                      → { result: ExtractionResult, photo?: PhotoWire }
  *
+ * V2: both reading endpoints run the 3-pass trust engine (Extractor and
+ * Red-Team Skeptic in parallel, then the deterministic Ink-Lock) and add
+ * `verificationTelemetry`, `traps[]` and `injectionSpans[]` to the result.
+ * Optional header `x-plainpaper-issuer: <directory key>` selects the issuer
+ * outside the letter; otherwise the printed issuer name is used.
+ *
  * Usage:  FIREWORKS_API_KEY=... node scripts/live-server.ts   (port 8787)
  * No key: the server still starts, /api/health reports live=false, and live
  * endpoints return 503 so the UI falls back to an honest refusal.
@@ -23,7 +29,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { intakePastedText } from '../src/web/src/lib/intake.ts';
 import type { ExtractionResult, RunOrigin, SourceDocument } from '../src/web/src/lib/types.ts';
-import { DEFAULT_MODEL, MissingKeyError, extractLive } from './lib/live.ts';
+import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
+import { anchorTrustFields } from '../src/web/src/lib/trust.ts';
+import { DEFAULT_MODEL, MissingKeyError, runTrustEngine } from './lib/live.ts';
 import {
   MAX_PHOTO_BYTES,
   emptyFileFailure,
@@ -135,8 +144,22 @@ function logPhotoReject(code: string): void {
   console.log(JSON.stringify({ at: new Date().toISOString(), event: 'photo', ok: false, outcome: code }));
 }
 
-async function runExtraction(source: SourceDocument, event: 'extract' | 'photo'): Promise<ExtractionResult> {
-  const result = await extractLive(source, { checkContact: event === 'photo' });
+interface RunContext {
+  startedAt: number;
+  issuerKey?: string;
+  ocrMs?: number | null;
+  ocrLines?: PhotoLine[] | null;
+}
+
+async function runExtraction(source: SourceDocument, event: 'extract' | 'photo', ctx: RunContext): Promise<ExtractionResult> {
+  const engine = await runTrustEngine(source, {
+    checkContact: event === 'photo',
+    issuerKey: ctx.issuerKey,
+    ocrMs: ctx.ocrMs ?? null,
+    ocrLines: ctx.ocrLines ? ctx.ocrLines.length : null,
+    startedAt: ctx.startedAt,
+  });
+  const result = engine.live;
   const final = result.attempts[result.attempts.length - 1];
   const origin: RunOrigin = {
     mode: 'live',
@@ -147,6 +170,16 @@ async function runExtraction(source: SourceDocument, event: 'extract' | 'photo')
     retries: Math.max(0, result.attempts.length - 1),
   };
   logExtraction(event, result.ok, result.report, origin);
+  const trust = {
+    verificationTelemetry: engine.telemetry,
+    traps: engine.traps,
+    injectionSpans: engine.injectionSpans,
+  };
+  // Photo boxes come only from deterministic OCR line geometry, never a model.
+  const lines = ctx.ocrLines;
+  if (lines) {
+    anchorTrustFields(trust, (span) => mapSpanToPhotoLines(span, lines, source.text)?.bounds ?? null);
+  }
   if (!result.ok || !result.card || !result.report) {
     return {
       kind: 'failure',
@@ -156,6 +189,7 @@ async function runExtraction(source: SourceDocument, event: 'extract' | 'photo')
       message: result.failure_message ?? 'The reading service did not return a usable answer. Nothing was guessed.',
       recovery: ['Try again in a moment.', 'Or ask a person to read the deadline and amount with you.'],
       origin,
+      ...trust,
     };
   }
   return {
@@ -165,10 +199,21 @@ async function runExtraction(source: SourceDocument, event: 'extract' | 'photo')
     report: result.report,
     origin,
     ...(result.checkedContact ? { checkedContact: result.checkedContact } : {}),
+    ...trust,
   };
 }
 
-export async function handleExtract(text: string): Promise<{ status: number; body: ExtractionResult | { error: string } }> {
+/** Optional issuer chosen outside the letter (judge demo selector). Unknown keys are ignored. */
+function issuerKeyFrom(value: string | string[] | undefined): string | undefined {
+  const key = Array.isArray(value) ? value[0] : value;
+  return key && /^[a-z0-9-]{1,40}$/.test(key) ? key : undefined;
+}
+
+export async function handleExtract(
+  text: string,
+  opts: { issuerKey?: string } = {},
+): Promise<{ status: number; body: ExtractionResult | { error: string } }> {
+  const startedAt = performance.now();
   if (!process.env.FIREWORKS_API_KEY) return { status: 503, body: { error: 'live_disabled' } };
   if (text.length > MAX_CHARS) {
     return {
@@ -191,7 +236,7 @@ export async function handleExtract(text: string): Promise<{ status: number; bod
     };
   }
   const source: SourceDocument = { text, label: 'Your pasted letter', language: detectLanguage(text) };
-  return { status: 200, body: await runExtraction(source, 'extract') };
+  return { status: 200, body: await runExtraction(source, 'extract', { startedAt, issuerKey: opts.issuerKey }) };
 }
 
 export interface HandlePhotoOptions {
@@ -199,6 +244,7 @@ export interface HandlePhotoOptions {
   timeoutMs?: number;
   tmpDir?: string;
   helper?: OcrPhotoOptions['helper'];
+  issuerKey?: string;
 }
 
 export async function handlePhoto(
@@ -208,12 +254,14 @@ export async function handlePhoto(
 ): Promise<{ status: number; body: unknown }> {
   if (!process.env.FIREWORKS_API_KEY) return { status: 503, body: { error: 'live_disabled' } };
 
+  const startedAt = performance.now();
   const ocr = await ocrPhotoBuffer(buffer, contentType, {
     ocr: opts.ocr,
     timeoutMs: opts.timeoutMs,
     tmpDir: opts.tmpDir,
     helper: opts.helper,
   });
+  const ocrMs = Math.round(performance.now() - startedAt);
   if (!ocr.ok) {
     logPhotoReject(ocr.code);
     return { status: ocr.httpStatus, body: { result: photoFailureResult(ocr) } };
@@ -243,7 +291,7 @@ export async function handlePhoto(
     label: 'Your photo of a letter',
     language: detectLanguage(ocr.text),
   };
-  const result = await runExtraction(source, 'photo');
+  const result = await runExtraction(source, 'photo', { startedAt, issuerKey: opts.issuerKey, ocrMs, ocrLines: ocr.lines });
   if (result.kind !== 'card') return { status: 200, body: { result } };
   return {
     status: 200,
@@ -303,7 +351,7 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
           send(res, 400, { error: 'text_required' });
           return;
         }
-        const { status, body } = await handleExtract(text);
+        const { status, body } = await handleExtract(text, { issuerKey: issuerKeyFrom(req.headers['x-plainpaper-issuer']) });
         send(res, status, body);
         return;
       }
@@ -337,6 +385,7 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
           ocr: opts.photoOcr,
           timeoutMs: opts.photoTimeoutMs,
           tmpDir: opts.photoTmpDir,
+          issuerKey: issuerKeyFrom(req.headers['x-plainpaper-issuer']),
         });
         send(res, status, body);
         return;
