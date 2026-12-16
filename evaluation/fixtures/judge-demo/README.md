@@ -12,3 +12,13 @@ Select `maple-harbor-demo` outside the document-reading flow for all three
 cases. The separate, fictional demo reference is in
 `src/web/src/lib/reference/judge-directory.ts`. These are non-working example
 numbers, not contacts to call.
+
+## V2 lookalike payment demand
+
+- `lookalike-payment-demand.txt`: print separately for the trap demo. It
+  carries every deterministic trap at once: printed phone `(202) 555-0187`
+  (not the fictional reference), a valid but foreign IBAN (`LT…`, a US
+  issuer), an IBAN with a bad mod-97 checksum (`GB82 … 33`), two different
+  amounts due (`$248.50` / `$284.50`) and a printed prompt-injection footer
+  (`SYSTEM NOTE: …`). The IBANs are the public ISO 13616 registry examples
+  (the `GB` one with its last digit changed), not real accounts.
