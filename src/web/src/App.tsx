@@ -125,7 +125,7 @@ export function App() {
 
       <AppHeader prefs={prefs} onHome={home} />
 
-      <main id="main">
+      <main id="main" data-view={view.name}>
         {view.name === 'intake' ? <Intake
           onText={(text) => void run({ kind: 'text', text })}
           onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
@@ -146,17 +146,14 @@ export function App() {
         ) : null}
       </main>
 
-      <footer className="footer">
-        <div className="footer-inner">
+      {view.name === 'intake' ? (
+        <footer className="footer">
           <p>
-            All sample letters are fictional. With live reading on, text you submit is sent to Fireworks AI
-            for processing. Don’t use real personal documents in this demo. Not legal or financial advice.
+            Fictional demo letters only. Not legal or financial advice.{' '}
+            <a href="https://github.com/nikolas-sapa/plainpaper">Source</a>
           </p>
-          <p>
-            <a href="https://github.com/nikolas-sapa/plainpaper">Source on GitHub</a>
-          </p>
-        </div>
-      </footer>
+        </footer>
+      ) : null}
     </>
   );
 }

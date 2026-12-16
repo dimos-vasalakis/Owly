@@ -1,140 +1,122 @@
-import { useState } from 'react';
-import type { ExtractionResult, FailureStateValue } from '../lib/types';
+import { useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
+import type { ExtractionResult, FailureStateValue, Trap } from '../lib/types';
+import type { PhotoEvidence } from '../lib/photo';
+import { UI_COPY } from '../lib/ui-copy';
 import { SourceDocument } from './SourceDocument';
+import { VerificationStrip } from './VerificationStrip';
+import { NextSteps, VerdictHead } from './VerdictParts';
+import type { Tone } from './VerdictParts';
+import { Split, TrapList, trapEvidence, useEvidenceSelection } from './result-shared';
 import type { Icon } from './icons';
-import {
-  AlertTriangleIcon,
-  ArrowLeftIcon,
-  CheckCircleIcon,
-  ChevronDownIcon,
-  FileTextIcon,
-  HelpCircleIcon,
-  ShieldCheckIcon,
-} from './icons';
+import { AlertTriangleIcon, ArrowLeftIcon, FileTextIcon, HelpCircleIcon, ShieldCheckIcon } from './icons';
 
-const TONE: Record<FailureStateValue, 'warning' | 'danger' | 'neutral'> = {
-  none: 'neutral',
-  needs_better_scan: 'warning',
-  needs_human_review: 'neutral',
-  conflicting_information: 'danger',
-};
-
-const FAILURE_UI: Record<FailureStateValue, { title: string; badge: string; Icon: Icon }> = {
-  none: { title: '', badge: '', Icon: HelpCircleIcon },
-  needs_better_scan: { title: 'I can’t read this letter safely', badge: 'Needs a better copy', Icon: AlertTriangleIcon },
-  needs_human_review: { title: 'I can’t read this letter yet', badge: 'Needs a person', Icon: HelpCircleIcon },
-  conflicting_information: { title: 'This letter contradicts itself', badge: 'Conflicting information', Icon: AlertTriangleIcon },
+const FAILURE_UI: Record<FailureStateValue, { title: string; pill: string; tone: Tone; Icon: Icon }> = {
+  none: { title: 'I can’t read this letter yet', pill: 'Stopped', tone: 'neutral', Icon: HelpCircleIcon },
+  needs_better_scan: { title: 'I can’t read this letter safely', pill: 'Needs a better copy', tone: 'warning', Icon: AlertTriangleIcon },
+  needs_human_review: { title: 'I can’t read this letter yet', pill: 'Needs a person', tone: 'neutral', Icon: HelpCircleIcon },
+  conflicting_information: { title: 'This letter contradicts itself', pill: 'Contradicts itself', tone: 'danger', Icon: AlertTriangleIcon },
 };
 
 /**
- * Failure states are product states, not error pages: plain copy, concrete
- * next steps, and no invented certainty.
+ * Refusal is a product state, not an error page: one calm bold line, the
+ * page that was read, and one primary way forward. Nothing is guessed.
  */
 export function FailureView({
   failure,
   onRestart,
   onSample,
   photoPath = false,
+  photo,
+  traps = [],
 }: {
   failure: Extract<ExtractionResult, { kind: 'failure' }>;
   onRestart: () => void;
   /** Explicit sample-playback offer for live failures. Never called automatically. */
   onSample?: () => void;
-  /** True when the failure came from photo intake (judge path). */
+  /** True when the failure came from photo intake. */
   photoPath?: boolean;
+  photo?: PhotoEvidence;
+  traps?: Trap[];
 }) {
-  const [showSource, setShowSource] = useState(false);
   const ui = FAILURE_UI[failure.failure];
+  const copy = UI_COPY.en;
+  const evidence = useMemo(() => trapEvidence(traps), [traps]);
+  const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);
+  const retake = photoPath && failure.failure === 'needs_better_scan';
+  const source = failure.source;
+  const [imageFailed, setImageFailed] = useState(false);
 
-  return (
-    <section className="failure enter" data-failure={failure.failure} aria-labelledby="failure-title">
-      <article className="card">
-        <header className="card-head">
-          <h1 id="failure-title" className="card-title" data-view-heading tabIndex={-1}>
-            {ui.title}
-          </h1>
-          <p className="status-line" data-tone={TONE[failure.failure]}>
-            <ui.Icon size={16} />
-            <strong>{ui.badge}</strong>
-            <span className="status-line-sub">PlainPaper stopped instead of guessing.</span>
-          </p>
-          <p className="card-summary">{failure.message}</p>
-        </header>
+  const left = (
+    <article className="verdict" aria-labelledby="failure-title" data-failure={failure.failure}>
+      <VerdictHead
+        id="failure-title"
+        title={photoPath && !failure.readingFailed ? failure.message : ui.title}
+        sub={photoPath && !failure.readingFailed ? 'PlainPaper stopped instead of guessing.' : failure.message}
+        pill={{ tone: ui.tone, Icon: ui.Icon, label: retake ? copy.pill.fullPage : ui.pill }}
+      />
 
-        {failure.failure === 'needs_better_scan' && photoPath ? (
-          <div className="callout callout--warning failure-retake" role="note">
-            <AlertTriangleIcon className="callout-icon" size={18} />
-            <div>
-              <h2 className="callout-title">Take a photo of the full page</h2>
-              <p className="callout-body">
-                Put all four edges in the frame, including the bottom edge. PlainPaper won’t guess a missing date.
-              </p>
-            </div>
-          </div>
-        ) : null}
+      <TrapList traps={traps} activeId={activeId} onEvidence={onEvidence} copy={copy} canShow={!!source} />
 
-        <section className="card-section" aria-labelledby="recover-title">
-          <header className="section-head">
-            <h2 id="recover-title" className="section-heading">
-              <CheckCircleIcon size={16} /> What you can do
-            </h2>
-          </header>
-          <ol className="steps">
-            {failure.recovery.map((step, index) => (
-              <li className="steps-item" key={index}>
-                <p className="steps-text">{step}</p>
-              </li>
-            ))}
-          </ol>
+      {retake ? (
+        <section className="retake" aria-labelledby="retake-title">
+          <h2 id="retake-title" className="retake-title">Take a photo of the full page</h2>
+          <p className="retake-body">Get all four edges in the frame, including the bottom. PlainPaper won’t guess a missing date.</p>
+          <button type="button" className="btn btn--primary btn--lg" onClick={onRestart}>
+            Retake full page
+          </button>
         </section>
-
-        <section className="card-section" aria-labelledby="safe-title">
-          <h2 id="safe-title" className="section-heading" data-tone="success">
-            <ShieldCheckIcon size={16} /> Stopping here is the safe answer
-          </h2>
-          <p className="section-body">
-            A wrong deadline or amount can cost you money or a right you still have. No answer is better than a guess.
+      ) : (
+        <>
+          <NextSteps title="What you can do" steps={failure.recovery} />
+          <p className="safe-note">
+            <ShieldCheckIcon size={16} /> A wrong date or amount can cost you money or a right you still have. No answer is better than a guess.
           </p>
-        </section>
-      </article>
+        </>
+      )}
 
       {onSample ? (
-        <div className="failure-sample" role="note" data-live-failure-offer>
-          <p className="failure-sample-title">Live reading didn’t complete</p>
-          <p className="failure-sample-body">
-            Nothing switches automatically. You can play a sample letter instead — it is labeled Sample playback, not
-            a live reading.
-          </p>
+        <div className="sample-offer" role="note" data-live-failure-offer>
+          <p className="sample-offer-title">Live reading didn’t complete</p>
+          <p className="sample-offer-body">Nothing switches on its own. You can play a sample letter instead; it is labeled as a sample.</p>
           <button type="button" className="btn btn--secondary" onClick={onSample}>
             <FileTextIcon /> Play a sample letter
-            <span className="badge">Sample playback · no AI call</span>
           </button>
         </div>
       ) : null}
 
-      <div className="actions">
-        <button type="button" className="btn btn--primary" onClick={onRestart}>
-          <ArrowLeftIcon /> Try another letter
-        </button>
-        {failure.source ? (
-          <button
-            type="button"
-            className="btn btn--secondary"
-            aria-expanded={showSource}
-            aria-controls="failure-source"
-            onClick={() => setShowSource((v) => !v)}
-          >
-            <FileTextIcon /> {showSource ? 'Hide' : 'Show'} the text I could read
-            <ChevronDownIcon style={{ transform: showSource ? 'rotate(180deg)' : undefined }} />
+      {!retake ? (
+        <div className="actions">
+          <button type="button" className="btn btn--primary" onClick={onRestart}>
+            <ArrowLeftIcon /> Try another letter
           </button>
-        ) : null}
+        </div>
+      ) : null}
+    </article>
+  );
+
+  // A photo refusal withholds what it could not confirm: show the still only.
+  // The OCR text is offered only when traps need to point at exact lines.
+  const showText = source && (!photoPath || traps.length > 0);
+  const right = showText ? (
+    <SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset} />
+  ) : photo && !imageFailed ? (
+    <section className="letter" aria-label="Your photo">
+      <div className="photo-viewer">
+        <div className="photo-frame" style={{ aspectRatio: `${photo.width} / ${photo.height}`, '--ratio': photo.width / photo.height } as CSSProperties}>
+          <img className="photo-still" src={photo.imageUrl} alt={photo.alt ?? 'Photo of the page you sent'} onError={() => setImageFailed(true)} />
+        </div>
       </div>
-
-      {failure.source && showSource ? (
-        <div id="failure-source" className="failure-source enter">
-          <SourceDocument source={failure.source} evidence={[]} activeId={null} compact />
-        </div>
-      ) : null}
     </section>
+  ) : (
+    <div className="letter letter--empty">
+      <FileTextIcon size={28} />
+      <p>No readable text came back from this letter.</p>
+    </div>
+  );
+
+  return (
+    <Split kind="failure" finalCard={false} onRestart={onRestart} announcement={announcement} left={left} right={right}
+      strip={<VerificationStrip origin={failure.origin} telemetry={failure.verificationTelemetry} warnings={traps.length} photoPath={photoPath} />} />
   );
 }

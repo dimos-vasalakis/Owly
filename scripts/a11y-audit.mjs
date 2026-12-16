@@ -178,6 +178,7 @@ async function openDisplay(page, name) {
 }
 
 async function openSample(page, sampleName, headingName) {
+  await page.getByRole('button', { name: 'Try a sample letter' }).click();
   await page.getByRole('button', { name: sampleName }).click();
   await page.getByRole('heading', { name: headingName }).waitFor({ timeout: 12000 });
 }
@@ -222,6 +223,11 @@ const main = async () => {
     keyboard.push({ step: 'brand-reached', focus: await active(page) });
     await page.keyboard.press('Tab');
     keyboard.push({ step: 'display-reached', focus: await active(page) });
+
+    // Open the sample drawer from the keyboard, then choose the clean insurance sample.
+    const drawer = await tabUntil(page, (el) => el.tag === 'button' && /Try a sample letter/.test(el.name), { label: 'sample drawer' });
+    keyboard.push({ step: 'sample-drawer-reached', steps: drawer.steps, focus: drawer.el });
+    await page.keyboard.press('Enter');
 
     // Tab to the clean insurance sample and choose it with Enter.
     const sample = await tabUntil(
@@ -310,7 +316,7 @@ const main = async () => {
     });
     keyboard.push({ step: 'restart-reached', steps: restart.steps, focus: restart.el });
     await page.keyboard.press('Enter');
-    await page.getByRole('heading', { name: /Understand an official letter/ }).waitFor({ timeout: 5000 });
+    await page.getByRole('heading', { name: /(Photograph or drop|Drop or paste) a letter/ }).waitFor({ timeout: 5000 });
     await page.waitForTimeout(200);
     keyboard.push({ step: 'restarted', focus: await active(page), pass: (await active(page))?.heading === true });
 

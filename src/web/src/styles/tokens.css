@@ -24,7 +24,8 @@
   --text-lg: 1.1875rem;  /* 19 */
   --text-xl: 1.375rem;   /* 22 */
   --text-2xl: 1.75rem;   /* 28 */
-  --text-3xl: 2.75rem;   /* 44 */
+  --text-3xl: 2.25rem;   /* 36 — verdict headline */
+  --text-4xl: clamp(2.5rem, 1.6rem + 3.2vw, 3.75rem); /* intake headline */
 
   /* Space (4px grid) */
   --s-1: 0.25rem;
@@ -115,6 +116,13 @@
   --dur-draw: 520ms;
 
   --header-h: 3.75rem;
+  --strip-h: 3rem;
+  --highlight-soft: rgba(255, 212, 59, 0.22);
+  --desk: #ebe9e1;
+  --strip-bg: #16150f;
+  --strip-text: #f5f4ef;
+  --strip-muted: #b9b6aa;
+  --dur-zoom: 640ms;
   --page-max: 78rem;
 }
 
@@ -165,6 +173,11 @@
   --mark-active-text: #000000;
   --highlight: #ffd600;
   --live: #8ff0b4;
+  --highlight-soft: rgba(255, 214, 0, 0.16);
+  --desk: #000000;
+  --strip-bg: #000000;
+  --strip-text: #ffffff;
+  --strip-muted: #e4e4e7;
 
   --shadow-xs: none;
   --shadow-sm: none;
