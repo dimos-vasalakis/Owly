@@ -1,14 +1,29 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5188,
-    // Live reading: forward /api to the local key-holding proxy
-    // (`node scripts/live-server.ts`). The key never reaches the browser.
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:8787', changeOrigin: false },
+export default defineConfig(({ command, isPreview }) => {
+  const judgePhoto = command === 'serve' && !isPreview && process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1';
+  const localProxy = { target: 'http://127.0.0.1:8787', changeOrigin: false };
+  return {
+    plugins: [react(), {
+      name: 'plainpaper-judge-loopback',
+      configResolved(config) {
+        if (judgePhoto && config.server.host !== '127.0.0.1') {
+          throw new Error('Judge photo intake requires a dev server bound to 127.0.0.1.');
+        }
+      },
+    }],
+    define: { __JUDGE_PHOTO_ENABLED__: JSON.stringify(judgePhoto) },
+    server: {
+      port: 5188,
+      ...(judgePhoto ? { host: '127.0.0.1' } : {}),
+      // Live reading: forward /api to the local key-holding proxy
+      // (`node scripts/live-server.ts`). The key never reaches the browser.
+      proxy: {
+        '/api/health': localProxy,
+        '/api/extract': localProxy,
+        ...(judgePhoto ? { '/api/photo': localProxy } : {}),
+      },
     },
-  },
+  };
 });

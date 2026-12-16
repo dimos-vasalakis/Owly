@@ -45,4 +45,6 @@ its loopback macOS host for Vision OCR. The integrated browser check uses
 real OCR and a mocked extraction provider. Desktop upload is the fallback;
 no phone origin or public photo support is approved here. PDF, public demo
 claims, and a live two-pass rehearsal remain outside this exception. The
-public v1 boundary and frozen text export contract are unchanged.
+public v1 boundary and frozen text export contract are unchanged. The dev UI
+and proxy each require `VITE_PLAINPAPER_JUDGE_PHOTO=1`; production browser
+builds never offer photo intake. See the [local test commands](../../evaluation/judge-demo/README.md).

@@ -141,7 +141,7 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
     clearPhoto();
     setPhotoProblem(null);
     setFileMessage(
-      `“${file.name}” isn’t a text file. This copy accepts pasted text and .txt files; photo reading is available when the local demo host is connected.`,
+      `“${file.name}” isn’t a text file. This copy accepts pasted text and .txt files only.`,
     );
   }
 

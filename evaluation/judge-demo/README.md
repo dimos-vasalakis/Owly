@@ -7,12 +7,19 @@ Fill one entry per run and keep only synthetic content.
 `scripts/judge-acceptance.mjs` now runs **real macOS Vision OCR / mocked
 upstream**. It starts the actual loopback proxy on port 8787 with a test-only
 key and sends extraction requests only to a mock Fireworks endpoint it binds
-to loopback. Leave port 8787 free. In separate terminals from the repo root:
+to loopback. Photo intake is off by default in both the dev UI and proxy.
+The production browser build is text-only. Leave port 8787 free; the harness
+opts its own proxy in and does not need a real API key. In separate terminals
+from the repo root:
 
 ```sh
-npm --prefix src/web run dev -- --host 127.0.0.1 --port 5188 --strictPort
+VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix src/web run dev -- --host 127.0.0.1 --port 5188 --strictPort
 node scripts/judge-acceptance.mjs http://127.0.0.1:5188/
 ```
+
+For the default text smoke check, restart Vite on loopback **without** the flag
+and run `node scripts/smoke-web.mjs http://127.0.0.1:5188/`. It checks that photo
+controls are absent. Do not bind either demo server to a public address.
 
 The harness creates synthetic JPEG/PNG uploads from the canonical Maple
 Harbor letters, clips the denial raster above the deadline, and verifies the
@@ -34,7 +41,8 @@ rehearsal and public demo claims are pending separate clearance.
 - **fixture**: which runbook case (full denial, payment demand, cropped denial)
   and the synthetic filename.
 - **mode**: `live-ai`, `sample-playback`, `mock`, or `real OCR / mocked upstream`. Keep these labels distinct
-  in the receipt exactly as the UI keeps them distinct.
+  in the receipt. The mocked harness uses the live extraction path, so the UI
+  may say “Live AI reading”; the receipt identifies the mocked provider.
 - **routed_model**: model reported by the origin badge, when available.
 - **origin_upstream_latency_ms**: latency from the origin badge (upstream model
   call only). Never substitute this for end-to-end time.

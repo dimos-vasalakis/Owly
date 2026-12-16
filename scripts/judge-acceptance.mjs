@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // macOS acceptance: actual browser upload, local /api/photo and Vision OCR.
-// Only Fireworks is mocked. Start Vite on loopback; leave port 8787 unoccupied.
+// Only Fireworks is mocked. Start Vite on loopback with
+// VITE_PLAINPAPER_JUDGE_PHOTO=1; leave port 8787 unoccupied.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -170,7 +171,7 @@ try {
   mock.listen(0, '127.0.0.1');
   await once(mock, 'listening');
   proxy = spawn(process.execPath, ['scripts/live-server.ts'], {
-    env: { ...process.env, PORT: '8787', FIREWORKS_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
+    env: { ...process.env, PORT: '8787', VITE_PLAINPAPER_JUDGE_PHOTO: '1', FIREWORKS_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
       FIREWORKS_API_KEY: 'local-test-key-not-a-credential', FIREWORKS_MODEL: model, FIREWORKS_TIMEOUT_MS: '15000' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });

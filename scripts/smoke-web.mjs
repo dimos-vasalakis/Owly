@@ -35,6 +35,13 @@ await step('intake loads with composer and samples', async () => {
   await page.goto(base, { waitUntil: 'networkidle' });
   expect((await h1().textContent())?.includes('official letter'), 'intake heading missing');
   expect(await page.locator('#letter-text').isVisible(), 'composer textarea missing');
+  expect((await page.getByLabel('Upload photo', { exact: true }).count()) === 0, 'photo upload exposed in the default app');
+  expect((await page.getByLabel('Take photo', { exact: true }).count()) === 0, 'photo capture exposed in the default app');
+  const photo = await page.request.post(new URL('/api/photo', base).href, {
+    headers: { 'content-type': 'image/png' },
+    data: Buffer.alloc(0),
+  });
+  expect(photo.status() === 404, `default app forwarded the photo endpoint (${photo.status()})`);
   expect((await page.locator('.sample-card').count()) >= 10, 'fewer than 10 samples');
 });
 

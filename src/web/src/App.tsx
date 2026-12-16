@@ -129,7 +129,7 @@ export function App() {
         {view.name === 'intake' ? <Intake
           onText={(text) => void run({ kind: 'text', text })}
           onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
-          onPhoto={(file) => void runPhoto(file)}
+          onPhoto={__JUDGE_PHOTO_ENABLED__ ? (file) => void runPhoto(file) : undefined}
         /> : null}
 
         {view.name === 'processing' ? <Processing step={step} /> : null}

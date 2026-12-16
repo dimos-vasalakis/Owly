@@ -517,9 +517,32 @@ test('photo proxy: no key returns 503 before OCR or upstream', async () => {
   }
 });
 
+test('photo route: disabled by default, without changing text proxy health', async () => {
+  let ocrCalls = 0;
+  const server = liveServer.createLiveServer({ photoOcr: async () => {
+    ocrCalls++;
+    return mockOcr();
+  } });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await fetch(`${base}/api/health`)).status, 200);
+    const response = await fetch(`${base}/api/photo`, {
+      method: 'POST', headers: { 'content-type': 'image/png' }, body: pngHeader(),
+    });
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: 'not_found' });
+    assert.equal(ocrCalls, 0);
+    assert.equal(upstreamCalls, 0);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
 test('photo route: loopback server accepts a valid photo and rejects unsupported/oversized requests without upstream', async () => {
   let ocrCalls = 0;
   const server = liveServer.createLiveServer({
+    photoEnabled: true,
     photoOcr: async () => {
       ocrCalls++;
       return mockOcr();

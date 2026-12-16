@@ -7,7 +7,7 @@
  *   GET  /api/health   → { live: boolean, model }
  *   POST /api/extract  { text } → ExtractionResult (same shape as fixtures),
  *                                  labeled origin.mode = 'live'
- *   POST /api/photo    image/jpeg|image/png bytes
+ *   POST /api/photo    image/jpeg|image/png bytes (local judge opt-in only)
  *                      → { result: ExtractionResult, photo?: PhotoWire }
  *
  * Usage:  FIREWORKS_API_KEY=... node scripts/live-server.ts   (port 8787)
@@ -261,6 +261,7 @@ export async function handlePhoto(
 }
 
 export interface LiveServerOptions {
+  photoEnabled?: boolean;
   photoOcr?: PhotoOcrFn;
   photoTimeoutMs?: number;
   photoTmpDir?: string;
@@ -307,6 +308,10 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
         return;
       }
       if (req.method === 'POST' && req.url === '/api/photo') {
+        if (opts.photoEnabled !== true) {
+          sendAndClose(res, 404, { error: 'not_found' });
+          return;
+        }
         const contentLength = Number(req.headers['content-length']);
         if (Number.isFinite(contentLength) && contentLength > MAX_PHOTO_BYTES) {
           sendAndClose(res, 413, { result: photoFailureResult(requestTooLargeFailure()) });
@@ -349,7 +354,7 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  createLiveServer().listen(PORT, LIVE_HOST, () => {
+  createLiveServer({ photoEnabled: process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1' }).listen(PORT, LIVE_HOST, () => {
     const live = Boolean(process.env.FIREWORKS_API_KEY);
     console.log(`PlainPaper live proxy on http://${LIVE_HOST}:${PORT} — live reading ${live ? 'ON' : 'OFF (no FIREWORKS_API_KEY)'}, model=${DEFAULT_MODEL}`);
   });
