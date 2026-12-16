@@ -126,7 +126,7 @@ async function rasterize(page) {
 async function upload(page, file) {
   await page.getByLabel('Upload photo').setInputFiles(file);
   await page.getByRole('heading', { name: 'Check this photo before reading' }).waitFor();
-  const response = page.waitForResponse((r) => r.url() === new URL('/api/photo', base).href && r.request().method() === 'POST');
+  const response = page.waitForResponse((r) => r.url() === new URL('/api/photo', base).href && r.request().method() === 'POST', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Read this photo' }).click();
   return { response };
 }
@@ -196,7 +196,7 @@ try {
     assert.ok(reply.ok());
     const wire = await reply.json();
     assert.equal(wire.result.kind, 'card');
-    await page.locator('[data-final-card]').waitFor();
+    await page.locator('[data-final-card]').waitFor({ timeout: 60_000 });
     const cardText = await page.locator('[data-final-card]').innerText();
     assert.match(cardText, /29 January 2027/);
     assert.equal(await page.locator('[data-contact-status]').getAttribute('data-contact-status'), 'match');
@@ -210,9 +210,10 @@ try {
       helperPrebuiltBefore: false,
       helperBuiltByFirstRequest: true,
       firstPhotoRequestMs,
-      compileCapMs: 30_000,
+      helperPreparationCapMs: 30_000,
+      warmupIncludedInPreparation: true,
       ocrCapMs: 15_000,
-      note: 'First browser photo request in a checkout with no prebuilt helper. Includes bounded compilation (30 s cap) followed by a separate OCR timeout (15 s cap); excluded from warm outcome timings.',
+      note: 'First browser photo request in a checkout with no prebuilt helper. Helper preparation (compile plus a bounded first-run OCR warm-up) shares the 30 s cap; the actual OCR call has a separate 15 s cap. Excluded from warm outcome timings.',
     };
     console.log(`PASS cold start: first browser photo request built the helper and rendered the checked deadline in ${firstPhotoRequestMs} ms`);
     await page.close();

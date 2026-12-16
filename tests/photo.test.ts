@@ -781,6 +781,81 @@ test('intake helper: missing binary compiles asynchronously and OCR timeout star
   }
 });
 
+test('intake helper: fresh build warms the helper once before the first OCR call', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-warm-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    const invocations = join(dir, 'invocations.txt');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const helperSource = [
+      '#!/usr/bin/env node',
+      "import { appendFileSync } from 'node:fs';",
+      `appendFileSync(${JSON.stringify(invocations)}, process.argv.slice(2).join(' ') + '\\n');`,
+      'process.stdout.write(JSON.stringify({ ok: true, text: "warmed" }));',
+    ].join('\n');
+    const swiftc = join(dir, 'fake-swiftc.mjs');
+    await writeExecutable(
+      swiftc,
+      [
+        '#!/usr/bin/env node',
+        "import { writeFileSync, chmodSync } from 'node:fs';",
+        "const out = process.argv[process.argv.indexOf('-o') + 1];",
+        `writeFileSync(out, ${JSON.stringify(helperSource)});`,
+        'chmodSync(out, 0o755);',
+      ].join('\n'),
+    );
+    const reply = await runHelperAsync(['photo', 'real.png'], {
+      timeoutMs: 2000,
+      bin,
+      sourcePath,
+      swiftc,
+      buildTimeoutMs: 3000,
+    });
+    assert.equal(reply.ok, true);
+    assert.equal(reply.text, 'warmed');
+    const calls = (await readFile(invocations, 'utf8')).trim().split('\n');
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /^photo .*warmup\.png$/);
+    assert.equal(calls[1], 'photo real.png');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: warm-up is bounded by the build timeout', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-warm-timeout-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const swiftc = join(dir, 'fake-swiftc.mjs');
+    await writeExecutable(
+      swiftc,
+      [
+        '#!/usr/bin/env node',
+        "import { writeFileSync, chmodSync } from 'node:fs';",
+        "const out = process.argv[process.argv.indexOf('-o') + 1];",
+        "const helper = ['#!/usr/bin/env node', 'setTimeout(() => {}, 5000);'].join('\\n');",
+        'writeFileSync(out, helper); chmodSync(out, 0o755);',
+      ].join('\n'),
+    );
+    await assert.rejects(
+      () =>
+        runHelperAsync(['photo', 'x'], {
+          timeoutMs: 2000,
+          bin,
+          sourcePath,
+          swiftc,
+          buildTimeoutMs: 150,
+        }),
+      (error: unknown) => error instanceof HelperUnavailableError && error.reason === 'build_timeout',
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('intake helper: stale binary is rebuilt before OCR', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'pp-helper-stale-'));
   try {

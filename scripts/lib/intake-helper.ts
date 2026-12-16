@@ -3,12 +3,16 @@
  *
  * CLI paths use the synchronous builder. The live server uses the async
  * builder: compilation is a bounded child process and never blocks the event
- * loop. The OCR timeout starts only after the helper binary is available.
+ * loop. On macOS, the first execution of a freshly built Vision helper can
+ * spend many seconds in one-time framework initialization, so the async
+ * builder warms the new binary once inside the same 30 s preparation cap.
+ * The separate OCR timeout starts only after the helper is ready.
  */
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
-import { access, mkdir, rename, rm, stat } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +23,9 @@ const MAX_BUFFER = 32 * 1024 * 1024;
 const MAX_BUILD_BUFFER = 1024 * 1024;
 
 export const DEFAULT_HELPER_BUILD_TIMEOUT_MS = 30_000;
+
+/** Tiny readable page used to warm a freshly built helper's first OCR call. */
+const WARMUP_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAaQAAABuCAYAAABoSGdTAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAABpKADAAQAAAABAAAAbgAAAABOW/wnAAAXhklEQVR4Ae2dBazlthKGvWVmxi0zM29JZWZUteWqqtqqDNtWKnOr8qpqu2VmZmZmZmbm5s2f95w3dpKTnHPPuTd2/5Gukji2Y38+N2OPx86gRMRQSIAESIAESGCACYw0wM/n40mABEiABEggJUCFxB8CCZAACZBAIwhQITWiGVgIEiABEiABKiT+BkiABEiABBpBgAqpEc3AQpAACZAACVAh8TdAAiRAAiTQCAJUSI1oBhaCBEiABEiACom/ARIgARIggUYQoEJqRDOwECRAAiRAAlRI/A2QAAmQAAk0ggAVUiOagYUgARIgARKgQuJvgARIgARIoBEEqJAa0QwsBAmQAAmQABUSfwMkQAIkQAKNIECF1IhmYCFIgARIgASokPgbIAESIAESaAQBKqRGNAMLQQIkQAIkMEq3EXz66afmrbfeyrKdeOKJzZxzzpldl538+eef5rHHHnNuL7jggmbsscd2woou3n77bfPJJ59kt6aZZhozwwwzZNf+CT6S+/DDDxv9sVzER7p25NFHHzV//fVX7SSjjjqqAY9JJpnETDjhhLXSffTRR+bdd9914iKfxRdf3Amre/Hss8+an376yYk+7bTTmsGDBzthv/32m3nyySezsEknndTMPvvs2XWdky+//NK89tprWdQZZ5zRTD311Nk1Tv7++28DjrotnAgFF1NMMYVBXiOPPHLBXQaRAAkES0BeBF2VY445Bp9Ez/7mnnvuWvnfddddWRqbfsSIEbXSrrzyyk7aHXbYoWW6Bx54wImP56233not0/g35aWey8OWu85xuummS3bZZZfkmWee8bN2rvfcc8/C54iScuLVufjxxx+TMcccM5fftttum0suSsKJN2TIkFycqoBTTjnFyWPffffNJXnnnXecOHXYIc5oo42WSEcnOfroo5M//vgjl283A37//ffk8MMPT/9OOumkjrL+/PPPk3POOScBg6233jrZbLPNkoMPPji5+OKLk6effjrBM+rKP//8k9x///3Jsccem+yxxx7J0KFDkwMPPDAZPnx4gv8jtDOFBEIkgJ5pV+Xxxx93XjCDBg1Kvvnmm8pn7L333k46vHS22GKLynQyQknGHXdcJ+2ll17aMh3+gf0XH15wdcppM+6rQrLPl15+stdeeyV4yRRJmUKC4m9XLrnkkly9UY4QFZLlh+Nss82WyIi3XRy1419//fUZNxmx106HiFBEG264YYJ21mX2z6Fcn3rqqcq8r7zyykRGtC3zkhF4gt8HfqMUEgiJQNfnkBZaaCEz/vjjy//bf0VgpCYZe112vP3223O37rzzzkpTzosvvmikR5ilFQVoVlhhhezaP/n555+N/FP7wUZ62eaKK67Ihfc6ACar448/3kgPt61HXX755W3FR+SBqF/bhewgweuvv27WXXddAxNhL0RGMR1l+8orr5h5553XXHXVValpslUmiAsz7FFHHVUabdiwYWajjTYyH374YWkc3Pjqq6+MjMQM/hd982zLhLxJAgNMoOsKCXZ9Me841cJ8TSvBvNMLL7yQi/LFF18YzHm0Ej9vMRGaySabrDTJ1Vdf7SgwHfHCCy/Ul22dTzXVVOb5558v/XvuuecMlK6YWYyYa3LzH2J6cubeqh4upr624v/www/mtttuq8p2wO/PM888pQxlBGHuuOMOI6ZAs9hiizllhTLaeeednbBuXFx22WWFHZiqvKEINthgAyMjJCcqOkyYi1txxRVzc5aYjzzggAPMfffd56TBxU033WTEbJgLxxzrEkssYcANc4taoKi33357HcRzEmg2gV4M50499VTHpLDsssu2fMz555/vxBdi2fWRRx7ZMu2mm26axUW63XffvWX85ZdfPos/0kgjJeOMM052jfTiINEyvb3pm+zEKcLeqnWUEU4iLxDn2fIyyqUtM9mhrJjXqCuibJ1nacZNMtmJoqlVJXGCSTbffPNcnd5///1a6VtFEoeOdI4Gc5Ew5WpWdU12Mup10iEPzHd9/fXXzqNvuOGGnAkO5jt/Xgxzsbocs846azr/KCPsLL8PPvigkAnmAykkEAKBro+Q5J8m7f3haAXeWvCiKxNtrpMXgIEXlRV9z4bpoz9CWmmllfRt5/y9995zep8YycEEouWiiy7Slz0733jjjc1OO+3k5A/zY5Vor8N2zHbaXDfWWGNVPabx90cZZRSDEe0ss8zilPXll192rtu5EOVvZp555tSzc7nlljPihJCactvJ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';
 
 export interface HelperPhotoLine {
   start: number;
@@ -239,6 +246,53 @@ function runBuildProcess(swiftc: string, args: string[], timeoutMs: number): Pro
   });
 }
 
+function runWarmupProcess(bin: string, imagePath: string, timeoutMs: number): Promise<void> {
+  return new Promise<void>((resolvePromise, reject) => {
+    let settled = false;
+    let timedOut = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const child = execFile(
+      bin,
+      ['photo', imagePath],
+      { maxBuffer: MAX_BUFFER, detached: process.platform !== 'win32' },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (timedOut) {
+          reject(new BuildTimeoutError());
+          return;
+        }
+        if (error) {
+          const err = error as NodeJS.ErrnoException;
+          if (err.code === 'ENOENT' || err.code === 'EACCES') {
+            reject(new HelperUnavailableError('build_failed'));
+            return;
+          }
+          // A non-zero OCR exit (for example ocr_empty) still means the
+          // binary ran and initialized; only spawn/timeout failures matter.
+        }
+        resolvePromise();
+      },
+    );
+    timer = setTimeout(() => {
+      timedOut = true;
+      killBuildProcess(child);
+    }, timeoutMs);
+  });
+}
+
+async function warmUpHelper(bin: string, timeoutMs: number): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'plainpaper-helper-warmup-'));
+  const imagePath = join(dir, 'warmup.png');
+  try {
+    await writeFile(imagePath, Buffer.from(WARMUP_PNG_BASE64, 'base64'), { mode: 0o600 });
+    await runWarmupProcess(bin, imagePath, timeoutMs);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 const pendingBuilds = new Map<string, Promise<void>>();
 
 /**
@@ -257,13 +311,17 @@ export function ensureIntakeBinaryAsync(opts: HelperBuildOptions = {}): Promise<
   const pending = (async () => {
     if (await binaryFreshAsync(bin, sourcePath)) return;
     const tempBin = tempOutputPath(bin);
+    const deadline = Date.now() + buildTimeoutMs;
     try {
       await mkdir(dirname(bin), { recursive: true });
-      await runBuildProcess(swiftc, buildArgs(sourcePath, tempBin), buildTimeoutMs);
+      await runBuildProcess(swiftc, buildArgs(sourcePath, tempBin), Math.max(1, deadline - Date.now()));
       await rename(tempBin, bin);
       const built = await stat(bin).catch(() => null);
       if (!built || !built.isFile()) throw new HelperUnavailableError('build_failed');
       await access(bin, constants.X_OK);
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new BuildTimeoutError();
+      await warmUpHelper(bin, remaining);
     } catch (error) {
       if (error instanceof HelperUnavailableError) throw error;
       if (error instanceof BuildTimeoutError) throw new HelperUnavailableError('build_timeout');
