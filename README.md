@@ -1,1 +1,201 @@
-# plainpaper
+# PlainPaper Access
+
+Public build repository for the **Fireworks Ultra-fast Buildathon**, Indie track, open-weight-only category.
+
+**One line:** print mail and bureaucratic documents become a verified action card for people who cannot afford to misread them.
+
+Users: seniors, immigrants, low-literacy readers, blind and low-vision users, people with cognitive disabilities, and ordinary people facing official documents written in defensive jargon.
+
+This is not another generic document summarizer. The product must show:
+
+1. what the document is,
+2. what it means,
+3. exactly what to do next,
+4. what evidence supports each extracted fact,
+5. what the system cannot verify.
+
+## Why this is not another document summarizer
+
+Three things separate it from every tool that reads your mail for you:
+
+1. **It shows its work.** Tap a deadline, amount, or sender and the exact source line highlights in the original document. You are not trusting a machine's opinion; you are looking at the source.
+2. **It says "I don't know."** A blurry or cropped scan (shown with synthetic samples in v1) produces "I cannot confirm the deadline — the bottom of the page is missing. Take another photo, or ask a person." It never invents certainty.
+3. **It is built for people who cannot see the screen.** Keyboard-only operation, linear screen-reader output, large-text and high-contrast states, and no meaning carried by color alone.
+
+Under the hood the document is treated as untrusted input: text inside the letter is data, never instructions, and every displayed fact is either anchored to source text or labeled uncertain.
+
+> Most AI explains your documents. This one tells you what to do, shows you why, and tells you when it can't.
+
+Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH.md).
+
+## Current phase
+
+**Direction locked:** PlainPaper core plus one scoped action workflow ([decision 0002](docs/decisions/0002-plainpaper-plus-action.md)). `docs/IDEAS.md` remains the comparison record; build issues are active.
+
+## Current status
+
+- Phase 1 research: complete.
+- Concept direction: decided in [decision 0002](docs/decisions/0002-plainpaper-plus-action.md).
+- Product build: core demo implemented in `src/web/` — accessible action card,
+  deterministic validators, hostile-document defenses, 11 synthetic fixtures.
+- Local intake: PDF text and image OCR proven on macOS via PDFKit + Vision
+  (`evaluation/intake/`).
+- Evaluation runner: `node scripts/evaluate.ts` writes JSONL + Markdown
+  receipts and fails on regressions.
+- Live Fireworks/Nexus runtime: works with `model=auto` (first live receipt:
+  `evaluation/nexus/fireworks-receipt.json`). Evidence spans are matched
+  whitespace-tolerantly and mapped back to exact source text; one repair
+  retry on empty/truncated/invalid output, then a safe failure.
+- Live reading in the web demo: a local proxy (`scripts/live-server.ts`)
+  keeps the key server-side. Every result is labeled **Live AI reading** or
+  **Sample playback · no AI call**.
+- Submission deadline: **Dec 21, 2026 07:59 UTC / 09:59 Athens**.
+- Demo: we choose human-recorded; the event does not require it. See
+  [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md). Final length/presenter/caption
+  rules are still pending official confirmation
+  ([research note](docs/research/VIDEO-REQUIREMENTS-2026-12-15.md)).
+
+## Run locally
+
+Requirements: Node.js **22.18 or newer** (native TypeScript), npm. macOS only
+for the intake self-test. No API key is needed for the demo, tests, or
+evaluation. Verified from a fresh clone: [`docs/FRESH-CLONE.md`](docs/FRESH-CLONE.md).
+
+```sh
+# Web demo (sample letters work without any key)
+npm --prefix src/web ci
+npm --prefix src/web run dev        # http://localhost:5188
+
+# Tests (Node 22.18+; uses native TypeScript stripping)
+npm test
+
+# Evaluation receipts (rewrites evaluation/results/, timestamps change)
+node scripts/evaluate.ts
+node scripts/workflow-run.ts
+
+# Intake self-test (macOS; writes evaluation/intake/)
+node scripts/intake.ts self-test --receipt evaluation/intake
+
+# Fireworks harness
+node scripts/fireworks-extract.ts --mock-malformed   # offline negative control
+node scripts/fireworks-extract.ts --replay           # re-validate last live response offline
+FIREWORKS_API_KEY=... node scripts/fireworks-extract.ts --fixture en-insurance-denial-clean
+```
+
+### Live reading
+
+Without a key, the demo plays back synthetic samples and refuses to guess
+pasted letters. To read pasted text with a live model:
+
+```sh
+FIREWORKS_API_KEY=... node scripts/live-server.ts   # terminal 1, 127.0.0.1:8787
+npm --prefix src/web run dev                        # terminal 2, proxies /api
+```
+
+The key stays in the proxy process. Pasted text goes to the Fireworks API for
+one answer and is not stored; logs hold metadata and a hash only. See
+[`docs/LIVE-RUNTIME.md`](docs/LIVE-RUNTIME.md).
+
+
+## Team reading order
+
+1. [Idea catalog and decision matrix](docs/IDEAS.md)
+2. [Team onboarding](docs/TEAM-ONBOARDING.md)
+3. [Product spec](docs/PRODUCT-SPEC.md)
+4. [Data safety](docs/DATA-SAFETY.md)
+5. [Accessibility commitments](docs/ACCESSIBILITY.md)
+6. [Nexus evidence requirements](docs/NEXUS-EVIDENCE.md)
+7. [Nexus implementation plan](docs/NEXUS-IMPLEMENTATION.md)
+8. [Demo plan](docs/DEMO-PLAN.md)
+9. [One-take demo script](docs/DEMO-SCRIPT.md)
+10. [Research synthesis](docs/research/INTEL-2026-12-15.md)
+11. [Arcy adaptation analysis](docs/research/ARCY-ADAPTATION-ANALYSIS.md)
+12. [Hostile-document defenses](docs/SECURITY-HOSTILE-DOCUMENTS.md)
+13. [Runtime data path review](docs/DATA-PATH-REVIEW.md)
+14. [Fixture pack](samples/FIXTURES.md)
+15. [Team workflow](docs/TEAM-WORKFLOW.md)
+16. [Execution queue](docs/EXECUTION-QUEUE.md)
+
+## Hard collaboration rules
+
+- Do not commit real personal documents, medical records, government IDs, account numbers, addresses, or secrets.
+- Use synthetic or clearly fictional documents only. See `samples/README.md`.
+- Every builder must generate real Fireworks Nexus usage from their own registered account. Signup alone is insufficient.
+- Every material claim in the final submission needs a receipt: command output, screenshot, test result, benchmark artifact, or source document reference.
+- Keep the repository public and reproducible. Documentation is a scored criterion.
+
+## Product shape
+
+```text
+document/photo/PDF/text
+        ↓
+document intake + OCR/extraction
+        ↓
+open-weight Fireworks model: structured extraction + plain-language explanation
+        ↓
+deterministic validators: dates, amounts, evidence spans, missing fields, conflicts
+        ↓
+accessible action card + uncertainty/failure state
+        ↓
+one scoped action workflow (permissioned or mock portal)
+        - draft only user-approved values
+        - stop before submit, human approves
+        - receipt of what happened
+```
+
+The trust boundary matters: models extract and explain; deterministic code verifies. Humans approve anything that will be sent.
+
+## What is in scope for v1
+
+- Paste text or upload a `.txt` file in the browser. PDF and photo reading is
+  **not** in the v1 browser demo; it is proven only by the local macOS intake
+  CLI (`evaluation/intake/`) and is roadmap for the product
+  ([decision 0003](docs/decisions/0003-v1-text-only-browser-intake.md)).
+- English and Greek official/bureaucratic documents.
+- Action card with deadline, sender, amount, required actions, consequence, evidence links.
+- Plain-language explanation at roughly grade 6 reading level.
+- Explicit uncertainty and retake/manual-review states.
+- Accessible output: semantic HTML, keyboard-only operation, high contrast, large text, screen-reader-friendly order.
+- One guided action workflow on a permissioned or mock portal, stopping before submission.
+- Evaluation receipts on a small fixed fixture set.
+
+## What is out of scope for v1
+
+- Legal, medical, or financial advice presented as professional advice.
+- Automatic or silent submission, payment, or filing anywhere.
+- Arbitrary third-party websites or general browser automation.
+- Accounts, cloud document storage, family sharing, or reminder infrastructure unless the core is finished early.
+- A general-purpose chatbot.
+- Claims of blindness-community validation that we have not actually performed.
+
+## Architecture evidence strategy
+
+The build uses Fireworks Nexus in two ways:
+
+1. **Build-time:** coding agents connected to Nexus implement the project.
+2. **Runtime:** product inference calls Fireworks-hosted open-weight models.
+
+This gives the required Nexus proof and aligns the product story with open-weight infrastructure. Routing, latency, token/cost metadata, and failures must be captured in `evaluation/` artifacts.
+
+## Development workflow
+
+- Small PRs. One concern per PR.
+- Every PR states user-facing effect, verification performed, and known limits.
+- Tests and evaluation fixtures are product assets, not afterthoughts.
+- Dogfood the public [`provenance-gate`](https://github.com/nikolas-sapa/provenance-gate) workflow where practical: declare intended scope before material agent-generated changes, then check drift before merge.
+
+## Repository map
+
+```text
+docs/             team, product, research, safety, demo, evidence docs
+docs/research/    forensic research and competitive intelligence
+docs/decisions/   architecture and campaign decisions
+samples/          synthetic fixture guidance and safe sample documents
+evaluation/       benchmark fixtures, results, screenshots, receipts
+src/              application implementation
+scripts/          reproducible local verification and evaluation scripts
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
