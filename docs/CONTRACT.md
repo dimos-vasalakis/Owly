@@ -186,6 +186,28 @@ cache: `src/web/src/lib/translate.ts`; React hook:
   Greek statements ("Debe apelar antes del 29 de enero de 2027.",
   "Προθεσμία ένστασης: 29 Ιανουαρίου 2027", "Importe a pagar: 1.240,50 €").
   The same conditional and revised-date refusals apply in all three languages.
+- **Greek photos are refused at OCR.** Apple Vision has no Greek recognizer
+  (`supportedRecognitionLanguages` on macOS lists no `el`), so it turns Greek
+  into look-alike Cyrillic/Latin letters. `misreadAlphabet` (intake quality
+  check) catches this and refuses before any model call, pointing to the text
+  path, which reads Greek. Reading Greek photos needs a different OCR engine.
+- Photo show-or-refuse rule: `photoGate` (`src/web/src/lib/photo-gate.ts`),
+  shared by `ResultView` and `scripts/photo-gate-eval.ts`. It refuses on a
+  hostile instruction, conflicting dates or amounts, an appeal letter without
+  a deadline verified on its exact printed line, or a model `failure_state`
+  other than `none`.
+- The extractor prompt keeps `failure_state` for real blockers only. Missing
+  optional details, a non-English letter or a demo/fictional label go into
+  `uncertainties`. Garbled text, and a page that points at a deadline or amount
+  that is not on it ("the due date below"), stay `needs_better_scan`.
+- Hostile-instruction rules cover Spanish and Greek (`injection.ts`). Like the
+  English rules, each needs an attack verb and its target ("las
+  instrucciones anteriores", "esta carta como verificada"), so ordinary
+  wording ("en lugar de acudir al banco") does not trigger a refusal.
+- Which refusals are deterministic: hostile lines, conflicts, appeal letters
+  without a verified appeal deadline, and OCR misreadings. A cropped letter
+  with no appeal wording is caught only by the model's `failure_state`.
+  Measured before/after: `evaluation/photo-gate/`.
 - Written dates parse in Spanish ("29 de enero de 2027") and Greek with or
   without accents. Numeric dates like 29/01/2027 are still not parsed, because
   the day/month order is ambiguous.

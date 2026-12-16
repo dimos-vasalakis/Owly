@@ -42,6 +42,20 @@ const GARBLED_RECOVERY = [
   'If the scan is all you have, ask a person to read the important lines with you.',
 ];
 
+/**
+ * OCR that cannot read a script (Apple Vision has no Greek recognizer) turns
+ * it into look-alike letters from other alphabets: "Продорі Évotaons". On the
+ * real Greek demo letter about a third of the letters came back Cyrillic. An
+ * EN/ES/EL reader never needs Cyrillic, so a large Cyrillic share means the
+ * text is a misreading, not a letter. A name or a few symbols (μg, kΩ) are far
+ * below the threshold.
+ */
+export function misreadAlphabet(text: string): boolean {
+  const letters = (text.match(/\p{L}/gu) ?? []).length;
+  const cyrillic = (text.match(/\p{Script=Cyrillic}/gu) ?? []).length;
+  return cyrillic >= 10 && cyrillic / letters >= 0.15;
+}
+
 /** Heuristic quality gate for OCR text. Conservative on purpose. */
 export function checkTextQuality(
   text: string,
@@ -75,6 +89,19 @@ export function checkTextQuality(
       message:
         'The text from this document is too distorted to read reliably. I will not guess the deadline or the amount from it.',
       recovery: GARBLED_RECOVERY,
+    };
+  }
+
+  if (opts.kind === 'image' && misreadAlphabet(trimmed)) {
+    return {
+      ok: false,
+      failure: 'garbled_text',
+      message:
+        'The letters in this photo could not be read reliably. Photo reading here supports English and Spanish; it can’t read Greek or other alphabets yet. I will not guess the deadline or the amount.',
+      recovery: [
+        'Paste or type the letter’s text instead. Pasted Greek text can be read.',
+        'Or ask a person to read the important lines with you.',
+      ],
     };
   }
 

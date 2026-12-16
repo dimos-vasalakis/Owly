@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExtractionResult, RunOrigin, VerifiedSpan } from '../lib/types';
 import type { PhotoEvidence } from '../lib/photo';
-import { findEvidence, formatDeadlineDate, mentionsAppeal, resolveUniqueSpan, verifyDemoAmount, verifyDemoDeadline } from '../lib/verify';
+import { findEvidence, formatDeadlineDate, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify';
+import { photoGate } from '../lib/photo-gate';
 import { checkPrintedContact } from '../lib/contact-check';
 import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
 import { toEnvelope } from '../lib/contract';
@@ -35,23 +36,18 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, onSample 
   }
   if (!photoPath) return <TextResult result={result} onRestart={onRestart} />;
 
-  const deadline = verifyDemoDeadline(result.card, result.source);
-  const needsAppealDate = mentionsAppeal(result.source.text);
-  const conflict = result.report?.failure_state === 'conflicting_information';
-  const unsafe = result.report?.injection.detected || conflict || result.card.failure_state === 'conflicting_information';
-  if (unsafe || (needsAppealDate && !deadline) || result.card.failure_state !== 'none') {
-    const scan = !unsafe && ((needsAppealDate && !deadline) || result.card.failure_state === 'needs_better_scan');
+  const gate = photoGate(result);
+  if (!gate.show) {
     return <RefusalResult photoPath onRestart={onRestart} failure={{
       kind: 'failure',
-      failure: scan ? 'needs_better_scan' : 'needs_human_review',
+      failure: gate.failure,
       origin: result.origin,
       source: result.source,
-      message: scan && needsAppealDate ? 'Couldn’t confirm the appeal deadline from this photo.' :
-        'Couldn’t confirm enough from this photo to show a card.',
+      message: gate.message,
       recovery: ['If you can’t make out the important lines, ask a person to read the original with you.'],
     }} />;
   }
-  return <PhotoResult result={result} photo={photo} deadline={deadline} startedAt={photoStartedAt} onRestart={onRestart} />;
+  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} startedAt={photoStartedAt} onRestart={onRestart} />;
 }
 
 function RefusalResult({ failure, photoPath, onRestart, onSample }: {
