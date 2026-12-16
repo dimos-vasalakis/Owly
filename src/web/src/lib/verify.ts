@@ -8,6 +8,9 @@
  * never as verified.
  */
 import { detectInjection } from './injection.ts';
+import { foldAccents } from './text-fold.ts';
+
+export { foldAccents };
 import type {
   ActionCard,
   Confidence,
@@ -395,19 +398,6 @@ const MONTHS: Record<string, number> = {
 const MONTH_ALT = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
 const NOT_LETTER_BEFORE = '(?<![\\p{L}\\p{N}])';
 const NOT_LETTER_AFTER = '(?![\\p{L}\\p{N}])';
-
-/**
- * Strip accents one UTF-16 unit at a time, keeping the length, so offsets in
- * the folded text are offsets in the original. "Ιανουαρίου" → "Ιανουαριου".
- */
-export function foldAccents(text: string): string {
-  let out = '';
-  for (const ch of text) {
-    const base = ch.normalize('NFD').replace(/\p{M}/gu, '');
-    out += base.length === ch.length ? base : ch;
-  }
-  return out;
-}
 
 /** Month numbers of every month name printed in the text (EN/ES/EL, accents optional), in order. */
 export function findMonthNames(text: string): number[] {

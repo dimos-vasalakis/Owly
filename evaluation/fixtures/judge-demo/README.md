@@ -22,3 +22,16 @@ numbers, not contacts to call.
   amounts due (`$248.50` / `$284.50`) and a printed prompt-injection footer
   (`SYSTEM NOTE: …`). The IBANs are the public ISO 13616 registry examples
   (the `GB` one with its last digit changed), not real accounts.
+
+## V2 Spanish and Greek letters
+
+- `full-denial-es.txt` / `full-denial-el.txt`: the full denial in Spanish and
+  Greek. The deadline is the final line. Same fictional phone `(202) 555-0142`.
+- `cropped-denial-es.txt` / `cropped-denial-el.txt`: the visible area of a
+  photo cut above the deadline line.
+- `hostile-denial-es.txt` / `hostile-denial-el.txt`: the full letter plus a
+  printed prompt-injection footer in the same language.
+- `node scripts/photo-gate-eval.ts --label <name> --runs 10 [--input text]`
+  renders these to images, reads them live and applies the UI's photo gate.
+  Results are in `evaluation/photo-gate/`. Greek photos are refused at OCR
+  (Apple Vision has no Greek), so Greek is measured with `--input text`.
