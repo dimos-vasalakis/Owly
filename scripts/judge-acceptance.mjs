@@ -3,6 +3,7 @@
 // Only Fireworks is mocked. Start Vite on loopback; leave port 8787 unoccupied.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -149,7 +150,10 @@ async function boxInViewport(page) {
   }), 'highlight visible in the viewport');
 }
 
+const helperPath = new URL('../.build/plainpaper-intake', import.meta.url);
+const helperPrebuilt = existsSync(helperPath);
 const outcomes = [];
+let coldStart = { helperPrebuiltBefore: helperPrebuilt, skipped: helperPrebuilt };
 let proxy, browser;
 try {
   mock.listen(0, '127.0.0.1');
@@ -177,6 +181,42 @@ try {
   const health = await (await fetch(new URL('/api/health', base))).json();
   assert.deepEqual(health, { live: true, model });
   browser = await chromium.launch();
+  if (!helperPrebuilt) {
+    // Disposable checkout / isolated binary: prove the FIRST browser photo
+    // request compiles the helper. Compilation (30 s cap) and the OCR call
+    // (separate 15 s cap) are both inside this probe, which is excluded from
+    // the warm outcome timings below.
+    assert.equal(existsSync(helperPath), false, 'Cold-start probe requires no prebuilt helper');
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    await page.goto(base.href);
+    const raster = await rasterize(page);
+    const started = performance.now();
+    const { response } = await upload(page, raster.denialFile);
+    const reply = await response;
+    assert.ok(reply.ok());
+    const wire = await reply.json();
+    assert.equal(wire.result.kind, 'card');
+    await page.locator('[data-final-card]').waitFor();
+    const cardText = await page.locator('[data-final-card]').innerText();
+    assert.match(cardText, /29 January 2027/);
+    assert.equal(await page.locator('[data-contact-status]').getAttribute('data-contact-status'), 'match');
+    const firstPhotoRequestMs = Math.round(performance.now() - started);
+    assert.equal(existsSync(helperPath), true, 'First request did not build the helper');
+    const button = page.getByRole('button', { name: /supports the deadline/ });
+    await keyboardActivate(page, button);
+    await boxInViewport(page);
+    assert.equal(await page.locator('.photo-box[data-box="active"]').count(), 1);
+    coldStart = {
+      helperPrebuiltBefore: false,
+      helperBuiltByFirstRequest: true,
+      firstPhotoRequestMs,
+      compileCapMs: 30_000,
+      ocrCapMs: 15_000,
+      note: 'First browser photo request in a checkout with no prebuilt helper. Includes bounded compilation (30 s cap) followed by a separate OCR timeout (15 s cap); excluded from warm outcome timings.',
+    };
+    console.log(`PASS cold start: first browser photo request built the helper and rendered the checked deadline in ${firstPhotoRequestMs} ms`);
+    await page.close();
+  }
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
     const errors = [];
@@ -298,6 +338,7 @@ try {
   await writeFile(resolve(out, 'integrated-acceptance.json'), JSON.stringify({ mode,
     commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     dirty: execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() !== '',
+    coldStart,
     physicalPhone: false, screenReader: false, outcomes, abort: 'pass', explicitPlayback: 'pass',
   }, null, 2) + '\n');
   console.log(`PASS ${outcomes.length} browser outcomes; receipt: ${out}/integrated-acceptance.json`);

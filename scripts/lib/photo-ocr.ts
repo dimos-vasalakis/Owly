@@ -12,8 +12,8 @@ import { join } from 'node:path';
 import { checkTextQuality } from '../../src/web/src/lib/intake.ts';
 import { sanitizePhotoLines } from '../../src/web/src/lib/photo-geometry.ts';
 import type { PhotoLine } from '../../src/web/src/lib/photo-geometry.ts';
-import { HelperTimeoutError, HelperUnavailableError, runHelperAsync } from './intake-helper.ts';
-import type { HelperReply } from './intake-helper.ts';
+import { HelperTimeoutError, HelperUnavailableError, ensureIntakeBinaryAsync, runHelperAsync } from './intake-helper.ts';
+import type { HelperBuildOptions, HelperReply } from './intake-helper.ts';
 
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_PHOTO_PIXELS = 24_000_000;
@@ -67,6 +67,8 @@ export interface OcrPhotoOptions {
   tmpDir?: string;
   ocr?: PhotoOcrFn;
   helper?: (args: string[]) => Promise<HelperReply>;
+  /** Optional internal seam for cold-start tests and alternate helper paths. */
+  helperBuild?: HelperBuildOptions;
 }
 
 const BETTER_PHOTO = [
@@ -153,7 +155,14 @@ function ocrFailedFailure(): PhotoOcrFailure {
   );
 }
 
-function toolUnavailableFailure(): PhotoOcrFailure {
+function toolUnavailableFailure(reason?: HelperUnavailableError['reason']): PhotoOcrFailure {
+  if (reason === 'build_timeout') {
+    return failure(
+      'tool_unavailable',
+      'Local OCR could not start in time. Nothing was sent for live extraction.',
+      ['Try again once the demo host finishes preparing OCR.', 'Or paste the text instead.'],
+    );
+  }
   return failure(
     'tool_unavailable',
     'Local OCR is not available on this host. Nothing was sent for live extraction.',
@@ -337,11 +346,16 @@ async function defaultVisionOcr(
 ): Promise<PhotoOcrResult> {
   let dir: string | null = null;
   try {
+    // Wait for the helper before creating a temporary input. Compilation has
+    // its own bounded timeout; the OCR timeout starts once the helper is ready.
+    if (!opts.helper) await ensureIntakeBinaryAsync(opts.helperBuild);
     const baseTmp = opts.tmpDir ?? tmpdir();
     dir = await mkdtemp(join(baseTmp, 'plainpaper-photo-'));
     const file = join(dir, `upload.${mime === 'image/png' ? 'png' : 'jpg'}`);
     await writeFile(file, buffer, { mode: 0o600 });
-    const helper = opts.helper ?? ((args: string[]) => runHelperAsync(args, { timeoutMs }));
+    const helper =
+      opts.helper ??
+      ((args: string[]) => runHelperAsync(args, { timeoutMs, ...opts.helperBuild }));
     const reply = opts.helper
       ? await withTimeout(helper(['photo', file]), timeoutMs)
       : await helper(['photo', file]);
@@ -358,7 +372,7 @@ async function defaultVisionOcr(
     });
   } catch (error) {
     if (error instanceof HelperTimeoutError || error instanceof OcrTimeoutError) return timeoutFailure();
-    if (error instanceof HelperUnavailableError) return toolUnavailableFailure();
+    if (error instanceof HelperUnavailableError) return toolUnavailableFailure(error.reason);
     return ocrFailedFailure();
   } finally {
     if (dir) await rm(dir, { recursive: true, force: true });
@@ -383,6 +397,7 @@ export async function ocrPhotoBuffer(
       return finalizePhotoOcr(result);
     } catch (error) {
       if (error instanceof OcrTimeoutError || error instanceof HelperTimeoutError) return timeoutFailure();
+      if (error instanceof HelperUnavailableError) return toolUnavailableFailure(error.reason);
       return toolUnavailableFailure();
     }
   }

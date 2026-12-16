@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { chmod, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
@@ -13,7 +14,12 @@ import type { ExtractionResult } from '../src/web/src/lib/types.ts';
 import { mapSpanToPhotoLines, sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
 import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
 import { MAX_PHOTO_BYTES, readPhoto, releasePhoto, validatePhotoFile } from '../src/web/src/lib/photo.ts';
-import { HelperTimeoutError, runHelperAsync, runHelperSync } from '../scripts/lib/intake-helper.ts';
+import {
+  HelperTimeoutError,
+  HelperUnavailableError,
+  runHelperAsync,
+  runHelperSync,
+} from '../scripts/lib/intake-helper.ts';
 import {
   MAX_PHOTO_PIXELS,
   inspectImageHeader,
@@ -689,6 +695,265 @@ test('photo route: loopback server accepts a valid photo and rejects unsupported
 
 /* Cleanup and macOS Vision integration */
 
+async function writeExecutable(path: string, body: string): Promise<void> {
+  await writeFile(path, body);
+  await chmod(path, 0o755);
+}
+
+async function writeFakeHelper(path: string, text: string): Promise<void> {
+  const payload = JSON.stringify({ ok: true, text });
+  await writeExecutable(path, `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(payload)});\n`);
+}
+
+async function makeFakeSwiftc(
+  dir: string,
+  opts: {
+    text?: string;
+    buildDelayMs?: number;
+    runDelayMs?: number;
+    sleepOnly?: boolean;
+    failAfterWrite?: boolean;
+    counterPath?: string;
+  } = {},
+): Promise<string> {
+  const path = join(dir, `fake-swiftc-${Math.random().toString(36).slice(2)}.mjs`);
+  if (opts.sleepOnly) {
+    await writeExecutable(path, '#!/usr/bin/env node\nsetTimeout(() => {}, 10000);\n');
+    return path;
+  }
+  if (opts.failAfterWrite) {
+    const script = [
+      '#!/usr/bin/env node',
+      "import { writeFileSync } from 'node:fs';",
+      "const out = process.argv[process.argv.indexOf('-o') + 1];",
+      "writeFileSync(out, 'partial');",
+      'process.exit(1);',
+    ].join('\n');
+    await writeExecutable(path, script);
+    return path;
+  }
+  const payload = JSON.stringify({ ok: true, text: opts.text ?? 'compiled' });
+  const buildDelayMs = opts.buildDelayMs ?? 20;
+  const runDelayMs = opts.runDelayMs ?? 0;
+  const counterLine = opts.counterPath
+    ? `appendFileSync(${JSON.stringify(opts.counterPath)}, 'x\\n');`
+    : '';
+  const script = [
+    '#!/usr/bin/env node',
+    "import { appendFileSync, writeFileSync, chmodSync } from 'node:fs';",
+    counterLine,
+    "const out = process.argv[process.argv.indexOf('-o') + 1];",
+    `const payload = ${JSON.stringify(payload)};`,
+    `const helper = ['#!/usr/bin/env node', 'setTimeout(() => process.stdout.write(' + JSON.stringify(payload) + '), ${runDelayMs});'].join('\\n');`,
+    `setTimeout(() => { writeFileSync(out, helper); chmodSync(out, 0o755); }, ${buildDelayMs});`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  await writeExecutable(path, script);
+  return path;
+}
+
+test('intake helper: missing binary compiles asynchronously and OCR timeout starts after build', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-cold-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const swiftc = await makeFakeSwiftc(dir, { text: 'cold-start', buildDelayMs: 700, runDelayMs: 0 });
+    let sawBinaryDuringBuild = false;
+    const timer = setTimeout(() => {
+      sawBinaryDuringBuild = existsSync(bin);
+    }, 20);
+    const reply = await runHelperAsync(['photo', 'x'], {
+      timeoutMs: 500,
+      bin,
+      sourcePath,
+      swiftc,
+      buildTimeoutMs: 3000,
+    });
+    clearTimeout(timer);
+    assert.equal(sawBinaryDuringBuild, false);
+    assert.equal(reply.ok, true);
+    assert.equal(reply.text, 'cold-start');
+    assert.equal(existsSync(bin), true);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: stale binary is rebuilt before OCR', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-stale-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFakeHelper(bin, 'stale');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const old = new Date(Date.now() - 10_000);
+    await utimes(bin, old, old);
+    const swiftc = await makeFakeSwiftc(dir, { text: 'rebuilt', buildDelayMs: 10 });
+    const reply = await runHelperAsync(['photo', 'x'], {
+      timeoutMs: 2000,
+      bin,
+      sourcePath,
+      swiftc,
+      buildTimeoutMs: 2000,
+    });
+    assert.equal(reply.ok, true);
+    assert.equal(reply.text, 'rebuilt');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: fresh binary skips compilation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-fresh-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFakeHelper(bin, 'fresh');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const old = new Date(Date.now() - 10_000);
+    await utimes(sourcePath, old, old);
+    const reply = await runHelperAsync(['photo', 'x'], {
+      timeoutMs: 2000,
+      bin,
+      sourcePath,
+      swiftc: join(dir, 'must-not-run'),
+      buildTimeoutMs: 2000,
+    });
+    assert.equal(reply.ok, true);
+    assert.equal(reply.text, 'fresh');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: concurrent cold starts share one build', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-coalesce-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    const counterPath = join(dir, 'builds.txt');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const swiftc = await makeFakeSwiftc(dir, { text: 'shared', buildDelayMs: 200, counterPath });
+    const opts = { timeoutMs: 2000, bin, sourcePath, swiftc, buildTimeoutMs: 2000 };
+    const [a, b] = await Promise.all([
+      runHelperAsync(['photo', 'a'], opts),
+      runHelperAsync(['photo', 'b'], opts),
+    ]);
+    assert.equal(a.ok, true);
+    assert.equal(a.text, 'shared');
+    assert.equal(b.ok, true);
+    assert.equal(b.text, 'shared');
+    const builds = (await readFile(counterPath, 'utf8')).trim().split('\n').filter(Boolean);
+    assert.equal(builds.length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: non-zero compile exit fails safely and removes the partial temp output', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-build-failed-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const swiftc = await makeFakeSwiftc(dir, { failAfterWrite: true });
+    await assert.rejects(
+      () =>
+        runHelperAsync(['photo', 'x'], {
+          timeoutMs: 2000,
+          bin,
+          sourcePath,
+          swiftc,
+          buildTimeoutMs: 2000,
+        }),
+      (error: unknown) => error instanceof HelperUnavailableError && error.reason === 'build_failed',
+    );
+    assert.equal(existsSync(bin), false);
+    const leftovers = (await readdir(dir)).filter((name) => name.endsWith('.tmp'));
+    assert.deepEqual(leftovers, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: build timeout kills compiler child processes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-orphan-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    const markerPath = join(dir, 'child-survived.txt');
+    const childScript = join(dir, 'child.mjs');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    await writeExecutable(
+      childScript,
+      [
+        '#!/usr/bin/env node',
+        "import { writeFileSync } from 'node:fs';",
+        `setTimeout(() => writeFileSync(${JSON.stringify(markerPath)}, 'alive'), 300);`,
+      ].join('\n'),
+    );
+    const swiftc = join(dir, 'spawn-swiftc.mjs');
+    await writeExecutable(
+      swiftc,
+      [
+        '#!/usr/bin/env node',
+        "import { spawn } from 'node:child_process';",
+        `spawn(process.execPath, [${JSON.stringify(childScript)}], { stdio: 'ignore' });`,
+        'setTimeout(() => {}, 10000);',
+      ].join('\n'),
+    );
+    await assert.rejects(
+      () =>
+        runHelperAsync(['photo', 'x'], {
+          timeoutMs: 2000,
+          bin,
+          sourcePath,
+          swiftc,
+          buildTimeoutMs: 80,
+        }),
+      (error: unknown) => error instanceof HelperUnavailableError && error.reason === 'build_timeout',
+    );
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    assert.equal(existsSync(markerPath), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: helper build timeout is bounded and reported as tool_unavailable', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-build-timeout-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const swiftc = await makeFakeSwiftc(dir, { sleepOnly: true });
+    const started = Date.now();
+    let timerFired = false;
+    const timer = setTimeout(() => {
+      timerFired = true;
+    }, 10);
+    await assert.rejects(
+      () =>
+        runHelperAsync(['photo', 'x'], {
+          timeoutMs: 2000,
+          bin,
+          sourcePath,
+          swiftc,
+          buildTimeoutMs: 60,
+        }),
+      (error: unknown) => error instanceof HelperUnavailableError && error.reason === 'build_timeout',
+    );
+    clearTimeout(timer);
+    assert.equal(timerFired, true);
+    assert.ok(Date.now() - started < 2000);
+    assert.equal(existsSync(bin), false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('intake helper: a slow child process is killed on timeout', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'pp-helper-timeout-'));
   try {
@@ -718,6 +983,55 @@ test('photo cleanup: temporary OCR input is removed on timeout', async () => {
     assert.deepEqual(await readdir(root), []);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('photo cleanup: build timeout maps to tool_unavailable and leaves no temporary input', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pp-photo-build-timeout-'));
+  try {
+    const result = await ocrPhotoBuffer(pngHeader(10, 10), 'image/png', {
+      tmpDir: root,
+      timeoutMs: 1000,
+      helper: async () => {
+        throw new HelperUnavailableError('build_timeout');
+      },
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, 'tool_unavailable');
+      assert.match(result.message, /could not start in time/);
+      assert.ok(result.recovery.length > 0);
+    }
+    assert.deepEqual(await readdir(root), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('photo OCR: helper build timeout returns tool_unavailable before creating temp input', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-photo-helper-build-'));
+  const tmpRoot = await mkdtemp(join(tmpdir(), 'pp-photo-helper-build-tmp-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const swiftc = await makeFakeSwiftc(dir, { sleepOnly: true });
+    const result = await ocrPhotoBuffer(pngHeader(10, 10), 'image/png', {
+      tmpDir: tmpRoot,
+      timeoutMs: 1000,
+      helperBuild: { bin, sourcePath, swiftc, buildTimeoutMs: 60 },
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, 'tool_unavailable');
+      assert.match(result.message, /could not start in time/);
+      assert.ok(result.recovery.length > 0);
+    }
+    assert.equal(existsSync(bin), false);
+    assert.deepEqual(await readdir(tmpRoot), []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(tmpRoot, { recursive: true, force: true });
   }
 });
 
