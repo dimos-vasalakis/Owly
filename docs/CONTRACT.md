@@ -73,3 +73,47 @@ always `false`.
 Demo path: choose "Insurance denial, clean scan" → "Start a guided appeal
 draft" → write the reason → tick each approval → "Check my draft" → read the
 stop message and receipt. "Cancel and keep the card" returns to the card.
+
+## V2 trust fields (Milestone 1)
+
+`POST /api/extract` and `POST /api/photo` add three optional fields to the
+`ExtractionResult` (card *and* failure variants). They are not part of the
+frozen v1 envelope (`toEnvelope` does not export them). Types live in
+`src/web/src/lib/types.ts` (`TrustFields`).
+
+```ts
+verificationTelemetry: {
+  ocr_ms: number | null;      // null on the pasted-text path
+  extract_ms: number | null;  // Extractor pass, wall-clock
+  skeptic_ms: number | null;  // Red-Team Skeptic pass; null when switched off
+  verify_ms: number | null;   // deterministic Ink-Lock + trap scan
+  total_ms: number;           // request start → result
+  extract_model: string | null; skeptic_model: string | null;  // as routed
+  cost_usd: number | null;    // sum of provider-reported costs; null if any answered call did not report one
+  skeptic: { status: 'completed'|'timeout'|'error'|'invalid'|'skipped'; findings: SkepticFinding[]; detail? };
+  checks: { id; label; status: 'pass'|'warn'|'fail'; detail }[];  // Verification Strip
+}
+traps: { kind; severity: 'high'|'medium'; title; detail; span; related?; sourceMeta? }[]
+injectionSpans: { excerpt; start; end; pattern; bounds? }[]
+```
+
+- `kind`: `contact_mismatch | iban_invalid | iban_country_mismatch | amount_conflict | deadline_conflict | prompt_injection`.
+  (`deadline_conflict` extends the plan's list for conflicting dates.)
+- Every span is exact UTF-16 offsets into `source.text`. On the photo path
+  `bounds` is the union of the OCR line rectangles covering the span
+  (`mapSpanToPhotoLines`), or `null` when the geometry does not fully cover
+  it. Model output never supplies coordinates.
+- Traps are computed by plain code from the source text only
+  (`src/web/src/lib/traps.ts`); the model's card cannot suppress them.
+- Skeptic findings are kept only when their quoted evidence is found in the
+  source. A skeptic that times out, errors or is switched off is a `warn`
+  check, never a `pass`.
+- The client (`withSanitizedTrust`) drops any span whose offsets do not match
+  the source text exactly, and drops malformed telemetry whole.
+- Optional request header `x-plainpaper-issuer: <directory key>` picks the
+  issuer outside the letter; otherwise a directory name printed in the letterhead (first two non-empty lines) of
+  `src/web/src/lib/reference/public-directory.ts` is used. A match never
+  authenticates a letter.
+- Env: `FIREWORKS_SKEPTIC_MODEL` (default: extractor model),
+  `FIREWORKS_SKEPTIC_TIMEOUT_MS` (default 20000), `PLAINPAPER_SKEPTIC=0` to
+  switch the skeptic off (reported as `skipped`).

@@ -37,10 +37,27 @@ test('evidence: committed live response is accepted by current validators', () =
 
 let replies: { status: number; body: unknown }[] = [];
 let calls = 0;
+let skepticCalls = 0;
+type Reply = { status: number; body: unknown };
+const skepticDefault: Reply = {
+  status: 200,
+  body: { id: 'chatcmpl-skeptic', model: 'stub-skeptic', choices: [{ message: { content: '{"findings":[]}' }, finish_reason: 'stop' }], usage: { cost: 0.00002 } },
+};
+let skepticReplies: (Reply | 'hang')[] = [];
 const server = createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
   req.on('end', () => {
+    // The Red-Team Skeptic runs in parallel; answer it from its own queue so
+    // extractor call counts stay exact.
+    if (body.includes('RED-TEAM SKEPTIC')) {
+      skepticCalls++;
+      const reply = skepticReplies.shift() ?? skepticDefault;
+      if (reply === 'hang') return;
+      res.writeHead(reply.status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(reply.body));
+      return;
+    }
     calls++;
     const reply = replies.shift() ?? { status: 500, body: { error: 'no reply queued' } };
     res.writeHead(reply.status, { 'content-type': 'application/json' });

@@ -353,6 +353,11 @@ const upstream = createServer((req, res) => {
   let body = '';
   req.on('data', (chunk) => (body += chunk));
   req.on('end', () => {
+    if (body.includes('RED-TEAM SKEPTIC')) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ id: 'chatcmpl-skeptic', model: 'stub-skeptic', choices: [{ message: { content: '{"findings":[]}' }, finish_reason: 'stop' }] }));
+      return;
+    }
     upstreamCalls++;
     lastUpstreamBody = body;
     res.writeHead(200, { 'content-type': 'application/json' });

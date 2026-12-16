@@ -1,5 +1,5 @@
 import { getDemoReference } from './reference/judge-directory.ts';
-import type { CheckedContact, SourceDocument } from './types.ts';
+import type { CheckedContact, SourceDocument, VerifiedSpan } from './types.ts';
 import { resolveUniqueSpan } from './verify.ts';
 
 const US_PHONE = /^(?:\+?1[ .\-]?)?(?:\([2-9]\d{2}\)[ .\-]?|[2-9]\d{2}[ .\-]?)[2-9]\d{2}[ .\-]?\d{4}$/;
@@ -72,4 +72,71 @@ export function compareDemoContact(contact: CheckedContact | undefined, issuerKe
   }
   const status = printed === referencePhone ? 'match' : 'mismatch';
   return { status, ...COPY[status], reference, printed: contact.display };
+}
+
+/* ------------------------------------------------------------------------- */
+/* V2: printed phones vs. the sourced public directory                        */
+/* ------------------------------------------------------------------------- */
+
+export interface PrintedPhone {
+  span: VerifiedSpan;
+  /** Canonical comparison form: E.164 for full numbers, bare digits for short codes. */
+  canonical: string | null;
+}
+
+const PHONE_TOKEN = /(?<![\p{L}\p{N}\-/])\+?\(?\d[\d().\t –—-]*\d\)?(?![\p{N}])/gu;
+const SHORT_CODE = /\b(?:call|dial|phone|tel\.?|telephone|τηλ\.?|τηλέφωνο|καλέστε)\b[^\d\n]{0,12}?(?<![\p{N}])(\d{3,4})(?![\p{N}.,])/giu;
+const ID_LABEL = /(?:account|acct|claim|policy|member|reference|ref|invoice|case|iban|bic|swift|ΑΦΜ|ΑΜΚΑ|αρ\.)\b[^\n\d]{0,15}$/iu;
+
+/** Canonical form for comparison, using the issuer's country for national formats. */
+export function canonicalPhone(display: string, country: 'US' | 'GB' | 'GR' | null): string | null {
+  const digits = display.replace(/\D/g, '');
+  if (display.trim().startsWith('+')) return `+${digits}`;
+  if (digits.startsWith('00') && digits.length > 9) return `+${digits.slice(2)}`;
+  if (country === 'US' || country === null) {
+    if (digits.length === 11 && digits.startsWith('1') && /^[2-9]/.test(digits.slice(1))) return `+${digits}`;
+    if (digits.length === 10 && /^[2-9]/.test(digits)) return `+1${digits}`;
+  }
+  if (country === 'GR' && digits.length === 10 && /^[26]/.test(digits)) return `+30${digits}`;
+  if (country === 'GB' && digits.startsWith('0') && (digits.length === 10 || digits.length === 11)) return `+44${digits.slice(1)}`;
+  return null;
+}
+
+/**
+ * Every phone-like sequence printed on the page, with exact offsets.
+ * Excludes dates, amounts, IBAN groups and labeled reference numbers.
+ */
+export function findPrintedPhones(
+  text: string,
+  country: 'US' | 'GB' | 'GR' | null,
+  exclude: { start: number; end: number }[] = [],
+): PrintedPhone[] {
+  const out: PrintedPhone[] = [];
+  const overlaps = (s: number, e: number) => exclude.some((x) => s < x.end && e > x.start) ||
+    out.some((p) => s < p.span.end && e > p.span.start);
+  for (const m of text.matchAll(PHONE_TOKEN)) {
+    let display = m[0];
+    const start = m.index;
+    // A trailing ")" belongs to the number only when it closes an area code.
+    if (display.endsWith(')') && !/\(\d{3}\)$/.test(display)) display = display.slice(0, -1);
+    display = display.replace(/[\t .–—-]+$/u, '');
+    const end = start + display.length;
+    const digits = display.replace(/\D/g, '');
+    if (digits.length < 7 || digits.length > 15) continue;
+    // Printed dates (2026-12-31, 31-12-2026, 31.12.2026, 31/12/2026, 31 12 2026) are not phones.
+    if (/^\d{4}[ .\-/]\d{1,2}[ .\-/]\d{1,2}$/.test(display) || /^\d{1,2}[ .\-/]\d{1,2}[ .\-/]\d{2,4}$/.test(display)) continue;
+    const before = text.slice(Math.max(0, start - 3), start);
+    if (/[$€£]\s*$/.test(before) || /^\s*(?:€|eur|ευρώ)/i.test(text.slice(end, end + 6))) continue;
+    const lineBefore = text.slice(text.lastIndexOf('\n', start - 1) + 1, start);
+    if (ID_LABEL.test(lineBefore)) continue;
+    if (overlaps(start, end)) continue;
+    out.push({ span: { excerpt: display, start, end }, canonical: canonicalPhone(display, country) });
+  }
+  for (const m of text.matchAll(SHORT_CODE)) {
+    const start = m.index + m[0].length - m[1].length;
+    const end = start + m[1].length;
+    if (overlaps(start, end)) continue;
+    out.push({ span: { excerpt: m[1], start, end }, canonical: m[1] });
+  }
+  return out.sort((a, b) => a.span.start - b.span.start);
 }
