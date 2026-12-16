@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExtractionResult, RunOrigin, VerifiedSpan } from '../lib/types';
 import type { PhotoEvidence } from '../lib/photo';
-import { findEvidence, formatDeadlineDate, resolveUniqueSpan, verifyDemoAmount, verifyDemoDeadline } from '../lib/verify';
+import { findEvidence, formatDeadlineDate, mentionsAppeal, resolveUniqueSpan, verifyDemoAmount, verifyDemoDeadline } from '../lib/verify';
 import { checkPrintedContact } from '../lib/contact-check';
 import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
 import { toEnvelope } from '../lib/contract';
@@ -35,15 +35,8 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, onSample 
   }
   if (!photoPath) return <TextResult result={result} onRestart={onRestart} />;
 
-  if (result.source.language === 'el') {
-    return <RefusalResult photoPath onRestart={onRestart} failure={{
-      kind: 'failure', failure: 'needs_human_review', source: result.source, origin: result.origin,
-      message: 'The fictional photo demo checks English US letters only.',
-      recovery: ['Use the text intake for your synthetic Greek letter.'],
-    }} />;
-  }
   const deadline = verifyDemoDeadline(result.card, result.source);
-  const needsAppealDate = /\bappeal\b/i.test(result.source.text);
+  const needsAppealDate = mentionsAppeal(result.source.text);
   const conflict = result.report?.failure_state === 'conflicting_information';
   const unsafe = result.report?.injection.detected || conflict || result.card.failure_state === 'conflicting_information';
   if (unsafe || (needsAppealDate && !deadline) || result.card.failure_state !== 'none') {

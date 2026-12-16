@@ -104,7 +104,37 @@ export function resolveUniqueSpan(source: SourceDocument, excerpt: string | null
 
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const APPEAL_BY = /^(?:(?:you must )?(?:appeal|(?:file|submit|send) (?:an?|your) (?:written )?appeal) (?:by|no later than) |(?:your )?appeal deadline(?::| is) )([a-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})\.?$/i;
+const DATE_TAIL = '([\\p{L}]+ \\d{1,2},? \\d{4}|\\d{1,2} de [\\p{L}]+ del? \\d{4}|\\d{1,2} [\\p{L}]+ \\d{4}|\\d{4}-\\d{2}-\\d{2})\\.?$';
+
+/**
+ * Complete, explicit appeal-by statements in English, Spanish and Greek.
+ * Matched against whitespace-normalized, accent-folded text.
+ */
+const APPEAL_BY: RegExp[] = [
+  new RegExp(`^(?:(?:you must )?(?:appeal|(?:file|submit|send) (?:an?|your) (?:written )?appeal) (?:by|no later than) |(?:your )?appeal deadline(?::| is) )${DATE_TAIL}`, 'iu'),
+  new RegExp(
+    '^(?:(?:usted )?debe (?:apelar|recurrir|presentar (?:su |una )?(?:apelacion|recurso)(?: por escrito)?) (?:antes del?|a mas tardar el|hasta el) ' +
+      '|(?:el )?plazo para (?:apelar|recurrir|presentar (?:su |una )?(?:apelacion|recurso))(?::| (?:vence|termina|finaliza) el| es el?) ?' +
+      '|(?:la )?fecha limite (?:para|de) (?:apelar|la apelacion|apelacion|recurrir|presentar (?:su |una )?(?:apelacion|recurso))(?::| es el?) ?)' +
+      DATE_TAIL,
+    'iu',
+  ),
+  new RegExp(
+    '^(?:(?:η )?προθεσμια (?:υποβολης )?(?:ενστασης|προσφυγης)(?::| ληγει(?: στις| την)?| ειναι(?: η)?) ?' +
+      '|(?:πρεπει να )?(?:υποβαλετε|καταθεσετε) (?:την )?(?:ενσταση|προσφυγη)(?: σας)? (?:εως|μεχρι)(?: και)?(?: τις| την)? )' +
+      DATE_TAIL,
+    'iu',
+  ),
+];
+const APPEAL_WORD = /(?<![\p{L}])(?:appeal\p{L}*|apela\p{L}*|recurs\p{L}*|recurrir|reclamaci\p{L}*|impugn\p{L}*|ενστασ\p{L}*|προσφυγ\p{L}*)(?![\p{L}])/iu;
+const DEADLINE_WORD = /(?<![\p{L}])(?:appeal\p{L}*|deadline|apela\p{L}*|recurs\p{L}*|recurrir|plazo|fecha limite|ενστασ\p{L}*|προσφυγ\p{L}*|προθεσμι\p{L}*)(?![\p{L}])/iu;
+const CONDITION_WORD = /(?<![\p{L}])(?:if|unless|except|provided|subject to|only when|depending on|si|salvo|excepto|a menos que|siempre que|solo si|sujeto a|αν|εαν|εφοσον|εκτος αν|μονο αν|υπο την προυποθεση)(?![\p{L}])/iu;
+const REVISED_WORD = /(?<![\p{L}])(?:old|original|previous|revised|corrected|extended|updated|superseded|anterior|original|revisad[oa]|corregid[oa]|prorrogad[oa]|ampliad[oa]|actualizad[oa]|sustituid[oa]|παλαι\p{L}*|αρχικ\p{L}*|προηγουμεν\p{L}*|αναθεωρημεν\p{L}*|διορθωμεν\p{L}*|παρατ\p{L}*|επικαιροποιημεν\p{L}*)(?![\p{L}])/iu;
+
+/** True when the letter talks about an appeal (English, Spanish or Greek). */
+export function mentionsAppeal(text: string): boolean {
+  return APPEAL_WORD.test(foldAccents(text));
+}
 
 /** Don't confirm a quote cut out of an unrelated/conditional line or token. */
 function hasWholeLine(span: VerifiedSpan, source: SourceDocument): boolean {
@@ -114,9 +144,10 @@ function hasWholeLine(span: VerifiedSpan, source: SourceDocument): boolean {
 }
 
 /**
- * Photo demo only: require a complete, explicit appeal-by statement in the
- * cited span. Do not infer a deadline from a header, negation or relative date.
- * A null result means withhold the date itself, not just the photo link.
+ * Photo path: require a complete, explicit appeal-by statement in the cited
+ * span (English, Spanish or Greek). Do not infer a deadline from a header,
+ * negation or relative date. A null result means withhold the date itself,
+ * not just the photo link.
  */
 export function verifyDemoDeadline(card: ActionCard, source: SourceDocument): VerifiedSpan | null {
   const span = resolveUniqueSpan(source, card.deadline.evidence);
@@ -125,41 +156,69 @@ export function verifyDemoDeadline(card: ActionCard, source: SourceDocument): Ve
   const parsed = new Date(`${claimed}T00:00:00Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== claimed) return null;
 
-  const m = normalizeWithMap(span.excerpt).norm.match(APPEAL_BY);
+  const statement = foldAccents(normalizeWithMap(span.excerpt).norm);
+  const m = APPEAL_BY.map((re) => statement.match(re)).find(Boolean);
   if (!m) return null;
   const printed = ISO_DATE.test(m[1]) ? m[1] : findDatesInText(m[1])[0]?.iso;
   if (printed !== claimed) return null;
 
-  // This is a narrow demo check, not an interpretation of competing clauses.
+  // This is a narrow check, not an interpretation of competing clauses.
   // Defer when the letter qualifies or contradicts the selected line.
   const prior = source.text.slice(0, span.start).trimEnd().split(LINE_BREAK).at(-1) ?? '';
   const following = source.text.slice(span.end).replace(/^\./, '').trimStart().split(LINE_BREAK, 1)[0];
-  const condition = /\b(?:if|unless|except|provided|subject to|only when|depending on)\b/i;
-  if (condition.test(prior) || condition.test(following)) return null;
+  if (CONDITION_WORD.test(foldAccents(prior)) || CONDITION_WORD.test(foldAccents(following))) return null;
   for (const line of source.text.split(LINE_BREAK)) {
-    if (!/\b(?:appeal|deadline)\b/i.test(line)) continue;
-    if (/\b(?:old|original|previous|revised|corrected|extended|updated|superseded)\b/i.test(line)) return null;
+    const folded = foldAccents(line);
+    if (!DEADLINE_WORD.test(folded)) continue;
+    if (REVISED_WORD.test(folded)) return null;
     if (findDatesInText(line).some((date) => date.iso !== claimed)) return null;
     if ([...line.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].some((date) => date[0] !== claimed)) return null;
   }
   return findRelativeDeadlines(source.text).some((date) => date.iso !== claimed) ? null : span;
 }
 
-const DEMO_USD_DIGITS = /^(?:\$[ \t]*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?$/;
-const PAYABLE_LABEL = /^(?:(?:total )?(?:amount|balance|payment) due|total due|due|amount owed|amount to pay)$/i;
+/** A printed money value: `$` or euro, grouped thousands, optional two decimals. */
+const MONEY = /^(?:([$€]) *)?(\d{1,3}(?:([.,])\d{3})+|\d+)(?:([.,])(\d{2}))?(?: *(€|eur|euros?|ευρω))?$/iu;
+const PAYABLE_LABEL = new RegExp(
+  '^(?:(?:(?:total )?(?:amount|balance|payment) due|total due|due|amount owed|amount to pay)' +
+    '|(?:importe|monto|cantidad|saldo|total) (?:a pagar|adeudad[oa]|pendiente|total)|total adeudado' +
+    '|ποσο (?:πληρωμης|προς πληρωμη|οφειλης)|πληρωτεο ποσο|οφειλομενο ποσο|συνολικ(?:ο|η) (?:ποσο|οφειλη|πληρωτεο(?: ποσο)?))$',
+  'iu',
+);
 
-function demoUsdCents(display: string): string | null {
-  const m = display.match(DEMO_USD_DIGITS);
-  return m ? (m[1].replace(/,/g, '') + (m[2] ?? '00')).replace(/^0+(?=\d)/, '') : null;
+/** Cents and currency of a money display; null when it is not a clean amount. */
+function moneyCents(display: string): { cents: string; currency: 'USD' | 'EUR' | null } | null {
+  const m = foldAccents(display.trim()).match(MONEY);
+  if (!m) return null;
+  const [, prefix, int, group, decimal, frac, suffix] = m;
+  if (group && decimal && group === decimal) return null;
+  if (prefix && suffix) return null;
+  if (int.includes('.') && int.includes(',')) return null;
+  const currency = prefix === '$' ? 'USD' : prefix || suffix ? 'EUR' : null;
+  // Dollars keep the strict US format: "," groups, "." decimals.
+  if (currency === 'USD' && ((group && group !== ',') || (decimal && decimal !== '.'))) return null;
+  // Outside the US format a single separator before three digits ("1.500", "1,500")
+  // could be thousands or a typo for decimals: refuse rather than guess.
+  if (currency !== 'USD' && group && !decimal && int.split(group).length === 2) return null;
+  const cents = (int.replace(/[.,]/g, '') + (frac ?? '00')).replace(/^0+(?=\d)/, '');
+  return { cents, currency };
 }
 
-/** Photo demo only: a complete payable line with one explicit, unsigned US dollar amount. */
+/**
+ * Photo path: a complete payable line with one explicit, unsigned amount in
+ * dollars or euros ("Amount due: $1,240.00", "Importe a pagar: 1.240,00 €",
+ * "Ποσό πληρωμής: 148,60 €").
+ */
 export function verifyDemoAmount(amount: ActionCard['amounts'][number], source: SourceDocument): VerifiedSpan | null {
   const span = resolveUniqueSpan(source, amount.evidence);
-  const claimed = amount.value === null ? null : demoUsdCents(amount.value.trim());
-  if (!span || claimed === null || !PAYABLE_LABEL.test(amount.label.trim()) || !hasWholeLine(span, source)) return null;
-  const m = normalizeWithMap(span.excerpt).norm.match(/^(.+?)(?:: *| is )(\$ *[\d,.]+?)\.?$/i);
-  return m && PAYABLE_LABEL.test(m[1]) && demoUsdCents(m[2]) === claimed ? span : null;
+  const claimed = amount.value === null ? null : moneyCents(amount.value);
+  if (!span || claimed === null || !PAYABLE_LABEL.test(foldAccents(amount.label.trim())) || !hasWholeLine(span, source)) return null;
+  const m = foldAccents(normalizeWithMap(span.excerpt).norm).match(/^(.+?)(?:: *| is | es | ειναι )([$€]? *\d[\d.,]*?(?: *(?:€|eur|euros?|ευρω))?)\.?$/iu);
+  if (!m || !PAYABLE_LABEL.test(m[1])) return null;
+  const printed = moneyCents(m[2]);
+  // The printed line must name its currency; the card may not change it.
+  if (!printed || printed.currency === null) return null;
+  return printed.cents === claimed.cents && (claimed.currency === null || claimed.currency === printed.currency) ? span : null;
 }
 
 export interface VerifiedDeadline {
@@ -323,32 +382,81 @@ export function validateSchema(
 /* Cross-checks                                                               */
 /* ------------------------------------------------------------------------- */
 
+/** Month names, accent-folded and lower-case (see `foldAccents`). */
 const MONTHS: Record<string, number> = {
   january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
   july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
-  ιανουαρίου: 1, φεβρουαρίου: 2, μαρτίου: 3, απριλίου: 4, μαΐου: 5, ιουνίου: 6,
-  ιουλίου: 7, αυγούστου: 8, σεπτεμβρίου: 9, οκτωβρίου: 10, νοεμβρίου: 11, δεκεμβρίου: 12,
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
+  julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+  ιανουαριου: 1, φεβρουαριου: 2, μαρτιου: 3, απριλιου: 4, μαιου: 5, ιουνιου: 6,
+  ιουλιου: 7, αυγουστου: 8, σεπτεμβριου: 9, οκτωβριου: 10, νοεμβριου: 11, δεκεμβριου: 12,
 };
+// Longest first so "mayo" is tried before "may".
+const MONTH_ALT = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
+const NOT_LETTER_BEFORE = '(?<![\\p{L}\\p{N}])';
+const NOT_LETTER_AFTER = '(?![\\p{L}\\p{N}])';
+
+/**
+ * Strip accents one UTF-16 unit at a time, keeping the length, so offsets in
+ * the folded text are offsets in the original. "Ιανουαρίου" → "Ιανουαριου".
+ */
+export function foldAccents(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const base = ch.normalize('NFD').replace(/\p{M}/gu, '');
+    out += base.length === ch.length ? base : ch;
+  }
+  return out;
+}
+
+/** Month numbers of every month name printed in the text (EN/ES/EL, accents optional), in order. */
+export function findMonthNames(text: string): number[] {
+  const re = new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})${NOT_LETTER_AFTER}`, 'giu');
+  return [...foldAccents(text).matchAll(re)].map((m) => monthNumber(m[1])!).filter(Boolean);
+}
+
+/** Day–month pairs ("March 5", "5 de marzo", "5 Μαρτίου"), with or without a year, as "M-D". */
+export function findDayMonths(text: string): string[] {
+  const folded = foldAccents(text);
+  const out: string[] = [];
+  const re1 = new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})\\s+(\\d{1,2})${NOT_LETTER_AFTER}`, 'giu');
+  const re2 = new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+(?:de\\s+)?(${MONTH_ALT})${NOT_LETTER_AFTER}`, 'giu');
+  for (const m of folded.matchAll(re1)) out.push(`${monthNumber(m[1])}-${Number(m[2])}`);
+  for (const m of folded.matchAll(re2)) out.push(`${monthNumber(m[2])}-${Number(m[1])}`);
+  return out;
+}
+
+function monthNumber(name: string): number | undefined {
+  return MONTHS[foldAccents(name).toLowerCase()];
+}
 
 function iso(y: number, m: number, d: number): string {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-/** Absolute dates written as "January 14, 2027" or "14 Ιανουαρίου 2027". */
+const DATE_PATTERNS: { re: RegExp; day: number; month: number; year: number }[] = [
+  // January 14, 2027
+  { re: new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})\\s+(\\d{1,2}),?\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), month: 1, day: 2, year: 3 },
+  // 14 de enero de 2027 / 14 de mayo del 2027
+  { re: new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+de\\s+(${MONTH_ALT})\\s+(?:de|del)\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), day: 1, month: 2, year: 3 },
+  // 14 January 2027 / 14 Ιανουαρίου 2027
+  { re: new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+(${MONTH_ALT})\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), day: 1, month: 2, year: 3 },
+];
+
+/**
+ * Absolute dates written as "January 14, 2027", "14 de enero de 2027" or
+ * "14 Ιανουαρίου 2027". Accents are optional; `text` is the original ink.
+ */
 export function findDatesInText(text: string): { iso: string; text: string }[] {
-  const out: { iso: string; text: string }[] = [];
-  const monthNames = Object.keys(MONTHS).join('|');
-  const re1 = new RegExp(`\\b(${monthNames})\\s+(\\d{1,2}),?\\s+(\\d{4})\\b`, 'gi');
-  const re2 = new RegExp(`\\b(\\d{1,2})\\s+(${monthNames})\\s+(\\d{4})\\b`, 'gi');
-  for (const m of text.matchAll(re1)) {
-    const month = MONTHS[m[1].toLowerCase()];
-    if (month) out.push({ iso: iso(Number(m[3]), month, Number(m[2])), text: m[0] });
+  const folded = foldAccents(text);
+  const out: { iso: string; text: string; at: number }[] = [];
+  for (const p of DATE_PATTERNS) {
+    for (const m of folded.matchAll(p.re)) {
+      const month = monthNumber(m[p.month]);
+      if (month) out.push({ iso: iso(Number(m[p.year]), month, Number(m[p.day])), text: text.slice(m.index, m.index + m[0].length), at: m.index });
+    }
   }
-  for (const m of text.matchAll(re2)) {
-    const month = MONTHS[m[2].toLowerCase()];
-    if (month) out.push({ iso: iso(Number(m[3]), month, Number(m[1])), text: m[0] });
-  }
-  return out;
+  return out.sort((a, b) => a.at - b.at).map(({ iso: d, text: t }) => ({ iso: d, text: t }));
 }
 
 /**
@@ -358,15 +466,21 @@ export function findDatesInText(text: string): { iso: string; text: string }[] {
  */
 export function findRelativeDeadlines(text: string): { iso: string; text: string }[] {
   const out: { iso: string; text: string }[] = [];
-  const re =
-    /within\s+(\d{1,3})\s+days?\s+of\b[^.\n]{0,80}?((?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+(?:ιανουαρίου|φεβρουαρίου|μαρτίου|απριλίου|μαΐου|ιουνίου|ιουλίου|αυγούστου|σεπτεμβρίου|οκτωβρίου|νοεμβρίου|δεκεμβρίου)\s+\d{4})/gi;
-  for (const m of text.matchAll(re)) {
+  const folded = foldAccents(text);
+  // Calendar days only: business-day windows ("días hábiles") are not computed.
+  const re = new RegExp(
+    `${NOT_LETTER_BEFORE}(?:within|dentro\\s+de(?:\\s+los)?|en\\s+un\\s+plazo\\s+de|εντος|μεσα\\s+σε)\\s+(\\d{1,3})\\s+` +
+      `(?:days?|dias(?:\\s+naturales)?|ημερων|ημερες)\\s+(?:of|from|a\\s+partir\\s+de|desde|de|απο)${NOT_LETTER_AFTER}` +
+      `[^.\\n]{0,80}?((?:${MONTH_ALT})\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+de\\s+(?:${MONTH_ALT})\\s+(?:de|del)\\s+\\d{4}|\\d{1,2}\\s+(?:${MONTH_ALT})\\s+\\d{4})`,
+    'giu',
+  );
+  for (const m of folded.matchAll(re)) {
     const days = Number(m[1]);
     const base = findDatesInText(m[2])[0];
     if (!base) continue;
     const d = new Date(`${base.iso}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() + days);
-    out.push({ iso: d.toISOString().slice(0, 10), text: m[0] });
+    out.push({ iso: d.toISOString().slice(0, 10), text: text.slice(m.index, m.index + m[0].length) });
   }
   return out;
 }

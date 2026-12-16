@@ -75,7 +75,7 @@ export interface SourceDocument {
   text: string;
   /** Human label, e.g. "Insurance letter — one page". */
   label: string;
-  language: 'en' | 'el' | 'other';
+  language: 'en' | 'es' | 'el' | 'other';
 }
 
 /**

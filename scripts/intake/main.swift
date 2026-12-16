@@ -94,7 +94,7 @@ func imageText(_ path: String) {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = true
-    request.recognitionLanguages = ["en-US", "el-GR"]
+    request.recognitionLanguages = ["en-US", "es-ES", "el-GR"]
     let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
     do {
         try handler.perform([request])
@@ -135,7 +135,7 @@ func photoText(_ path: String) {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = true
-    request.recognitionLanguages = ["en-US", "el-GR"]
+    request.recognitionLanguages = ["en-US", "es-ES", "el-GR"]
     let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
     do {
         try handler.perform([request])

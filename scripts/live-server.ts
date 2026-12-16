@@ -9,6 +9,10 @@
  *                                  labeled origin.mode = 'live'
  *   POST /api/photo    image/jpeg|image/png bytes (local judge opt-in only)
  *                      → { result: ExtractionResult, photo?: PhotoWire }
+ *   POST /api/translate-card  { card, targetLanguage: 'en'|'es'|'el', traps? }
+ *                      → TranslateCardResponse (V2 Milestone 2). Only the
+ *                        human-readable copy changes; dates, amounts, evidence
+ *                        and spans are locked by a deterministic guard.
  *
  * V2: both reading endpoints run the 3-pass trust engine (Extractor and
  * Red-Team Skeptic in parallel, then the deterministic Ink-Lock) and add
@@ -28,11 +32,15 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { intakePastedText } from '../src/web/src/lib/intake.ts';
+import { detectLanguage } from '../src/web/src/lib/language.ts';
 import type { ExtractionResult, RunOrigin, SourceDocument } from '../src/web/src/lib/types.ts';
 import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
 import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
 import { anchorTrustFields } from '../src/web/src/lib/trust.ts';
-import { DEFAULT_MODEL, MissingKeyError, runTrustEngine } from './lib/live.ts';
+import { isCardLanguage, isTrapList } from '../src/web/src/lib/card-translation.ts';
+import type { TranslateCardResponse } from '../src/web/src/lib/card-translation.ts';
+import { validateSchema } from '../src/web/src/lib/verify.ts';
+import { DEFAULT_MODEL, MissingKeyError, runTrustEngine, translateCardLive } from './lib/live.ts';
 import {
   MAX_PHOTO_BYTES,
   emptyFileFailure,
@@ -98,14 +106,6 @@ function readBuffer(req: IncomingMessage, limit: number): Promise<Buffer> {
       reject(error);
     });
   });
-}
-
-function detectLanguage(text: string): SourceDocument['language'] {
-  const greek = (text.match(/[Ͱ-Ͽ]/g) ?? []).length;
-  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
-  if (greek > latin) return 'el';
-  if (latin > 0) return 'en';
-  return 'other';
 }
 
 export function photoFailureResult(failure: PhotoOcrFailure): ExtractionResult {
@@ -239,6 +239,47 @@ export async function handleExtract(
   return { status: 200, body: await runExtraction(source, 'extract', { startedAt, issuerKey: opts.issuerKey }) };
 }
 
+const TRANSLATE_LIMIT = 256 * 1024;
+
+/**
+ * POST /api/translate-card. The card comes from the client, so it is
+ * schema-checked again here; the response is rebuilt from it and passes the
+ * Ink Lock before it leaves the server.
+ */
+export async function handleTranslateCard(
+  body: unknown,
+): Promise<{ status: number; body: TranslateCardResponse | { error: string; reason?: string; latency_ms?: number } }> {
+  const req = body as { card?: unknown; targetLanguage?: unknown; traps?: unknown } | null;
+  if (!req || typeof req !== 'object') return { status: 400, body: { error: 'bad_request' } };
+  if (!isCardLanguage(req.targetLanguage)) return { status: 400, body: { error: 'unsupported_language' } };
+  const schema = validateSchema(req.card);
+  if (!schema.ok) return { status: 400, body: { error: 'invalid_card' } };
+  const traps = req.traps ?? [];
+  if (!isTrapList(traps)) return { status: 400, body: { error: 'invalid_traps' } };
+  if (req.targetLanguage !== 'en' && !process.env.FIREWORKS_API_KEY) return { status: 503, body: { error: 'live_disabled' } };
+
+  const outcome = await translateCardLive(schema.card, traps, req.targetLanguage);
+  console.log(JSON.stringify({
+    at: new Date().toISOString(),
+    event: 'translate',
+    language: outcome.language,
+    ok: outcome.ok,
+    outcome: outcome.ok ? 'ok' : outcome.error,
+    routed_model: outcome.routed_model,
+    latency_ms: outcome.latency_ms,
+    cost_usd: outcome.cost_usd,
+    kept_original: outcome.ok ? outcome.kept_original.length : null,
+  }));
+  if (!outcome.ok) {
+    return {
+      status: outcome.error === 'timeout' ? 504 : 502,
+      body: { error: 'translation_failed', reason: outcome.error, latency_ms: outcome.latency_ms },
+    };
+  }
+  const { ok: _ok, ...response } = outcome;
+  return { status: 200, body: response };
+}
+
 export interface HandlePhotoOptions {
   ocr?: PhotoOcrFn;
   timeoutMs?: number;
@@ -352,6 +393,27 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
           return;
         }
         const { status, body } = await handleExtract(text, { issuerKey: issuerKeyFrom(req.headers['x-plainpaper-issuer']) });
+        send(res, status, body);
+        return;
+      }
+      if (req.method === 'POST' && req.url === '/api/translate-card') {
+        const contentLength = Number(req.headers['content-length']);
+        if (Number.isFinite(contentLength) && contentLength > TRANSLATE_LIMIT) {
+          sendAndClose(res, 413, { error: 'too_large' });
+          return;
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse((await readBuffer(req, TRANSLATE_LIMIT)).toString('utf8'));
+        } catch (error) {
+          if (error instanceof RequestTooLargeError) {
+            sendAndClose(res, 413, { error: 'too_large' });
+            return;
+          }
+          send(res, 400, { error: 'bad_json' });
+          return;
+        }
+        const { status, body } = await handleTranslateCard(parsed);
         send(res, status, body);
         return;
       }

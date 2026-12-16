@@ -62,7 +62,7 @@ function buildSegments(textLen: number, subtle: Interval[], active: Interval | n
   return segments;
 }
 
-const LANG = { en: 'English', el: 'Greek', other: 'Unknown language' } as const;
+const LANG = { en: 'English', es: 'Spanish', el: 'Greek', other: 'Unknown language' } as const;
 
 function PhotoBox({ rect }: { rect: PhotoRect }) {
   return (
