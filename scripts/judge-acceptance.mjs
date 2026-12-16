@@ -10,6 +10,8 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
+import { DEFAULT_HELPER_BUILD_TIMEOUT_MS } from './lib/intake-helper.ts';
+import { DEFAULT_OCR_TIMEOUT_MS } from './lib/photo-ocr.ts';
 
 const require = createRequire(new URL('../src/web/package.json', import.meta.url));
 const { chromium } = require('playwright');
@@ -160,6 +162,9 @@ const helperPath = new URL('../.build/plainpaper-intake', import.meta.url);
 const helperPrebuilt = existsSync(helperPath);
 const outcomes = [];
 let coldStart = { helperPrebuiltBefore: helperPrebuilt, skipped: helperPrebuilt };
+if (helperPrebuilt) {
+  console.log('NOTE cold-start proof skipped: .build/plainpaper-intake already exists; use a clean checkout or remove it to exercise cold start.');
+}
 let proxy, browser;
 try {
   mock.listen(0, '127.0.0.1');
@@ -206,7 +211,11 @@ try {
     const cardText = await page.locator('[data-final-card]').innerText();
     assert.match(cardText, /29 January 2027/);
     assert.equal(await page.locator('[data-contact-status]').getAttribute('data-contact-status'), 'match');
-    const firstPhotoRequestMs = Math.round(performance.now() - started);
+    const firstPhotoRequestEndToEndMs = Math.round(performance.now() - started);
+    assert.ok(
+      firstPhotoRequestEndToEndMs < DEFAULT_HELPER_BUILD_TIMEOUT_MS + DEFAULT_OCR_TIMEOUT_MS + 10_000,
+      `Cold start exceeded the documented preparation + OCR caps: ${firstPhotoRequestEndToEndMs} ms`,
+    );
     assert.equal(existsSync(helperPath), true, 'First request did not build the helper');
     const button = page.getByRole('button', { name: /supports the deadline/ });
     await keyboardActivate(page, button);
@@ -215,13 +224,13 @@ try {
     coldStart = {
       helperPrebuiltBefore: false,
       helperBuiltByFirstRequest: true,
-      firstPhotoRequestMs,
-      helperPreparationCapMs: 30_000,
+      firstPhotoRequestEndToEndMs,
+      helperPreparationCapMs: DEFAULT_HELPER_BUILD_TIMEOUT_MS,
       warmupIncludedInPreparation: true,
-      ocrCapMs: 15_000,
-      note: 'First browser photo request in a checkout with no prebuilt helper. Helper preparation (compile plus a bounded first-run OCR warm-up) shares the 30 s cap; the actual OCR call has a separate 15 s cap. Excluded from warm outcome timings.',
+      ocrCapMs: DEFAULT_OCR_TIMEOUT_MS,
+      note: 'First browser photo request in a checkout with no prebuilt helper. End-to-end from upload confirmation to the rendered checked deadline: includes helper preparation (compile plus a bounded first-run OCR warm-up, 30 s cap), the separate 15 s OCR cap, mocked upstream, and rendering. Excluded from warm outcome timings.',
     };
-    console.log(`PASS cold start: first browser photo request built the helper and rendered the checked deadline in ${firstPhotoRequestMs} ms`);
+    console.log(`PASS cold start: first browser photo request built the helper and rendered the checked deadline in ${firstPhotoRequestEndToEndMs} ms`);
     await page.close();
   }
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {

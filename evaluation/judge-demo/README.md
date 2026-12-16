@@ -50,11 +50,14 @@ rehearsal and public demo claims are pending separate clearance.
 
 ### Integration follow-up
 
-- **Photo/OCR lane:** the request OCR timeout starts after a cold helper build.
-  Repro in a fresh checkout without `.build/plainpaper-intake`: the first photo
-  request runs `swiftc` before the timed OCR child starts. Prebuild the helper
-  before rehearsal; before widening deployment, bound compilation separately
-  or move it outside the request path.
+- **Photo/OCR lane:** the async builder now compiles the helper and warms a
+  freshly built or not-yet-warmed binary once per process inside the 30 s
+  helper-preparation cap; the separate OCR call has a 15 s cap. Prebuilding is
+  not required for the cold-start proof (the acceptance harness records
+  `coldStart` separately from warm outcomes). On this host the first Vision
+  call of a cold helper can take ~23 s; if the OS Vision cache expires later in
+  a long-lived process, the 15 s OCR cap can still time out and a retry
+  succeeds.
 - Restart aborts the browser upload/read and discards stale results. It does not
   guarantee the local host cancels work after the request has already reached
   OCR or upstream. The browser acceptance explicitly lets a mock request finish

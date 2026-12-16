@@ -8,7 +8,7 @@
  * builder warms the new binary once inside the same 30 s preparation cap.
  * The separate OCR timeout starts only after the helper is ready.
  */
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { accessSync, constants, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { access, mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -182,16 +182,16 @@ export function runHelperSync(args: string[]): HelperReply {
 
 class BuildTimeoutError extends Error {}
 
-async function binaryFreshAsync(bin: string, sourcePath: string): Promise<boolean> {
+async function freshBinaryMtime(bin: string, sourcePath: string): Promise<number | null> {
   try {
     const binStat = await stat(bin);
-    if (!binStat.isFile()) return false;
+    if (!binStat.isFile()) return null;
     await access(bin, constants.X_OK);
     const srcStat = await stat(sourcePath).catch(() => null);
-    if (!srcStat) return true;
-    return binStat.mtimeMs >= srcStat.mtimeMs;
+    if (srcStat && binStat.mtimeMs < srcStat.mtimeMs) return null;
+    return binStat.mtimeMs;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -215,33 +215,27 @@ function killBuildProcess(child: ChildProcess): void {
 function runBuildProcess(swiftc: string, args: string[], timeoutMs: number): Promise<void> {
   return new Promise<void>((resolvePromise, reject) => {
     let settled = false;
-    let timedOut = false;
     let timer: ReturnType<typeof setTimeout>;
-    const child = execFile(
-      swiftc,
-      args,
-      {
-        maxBuffer: MAX_BUILD_BUFFER,
-        detached: process.platform !== 'win32',
-      },
-      (error) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (!error) {
-          resolvePromise();
-          return;
-        }
-        if (timedOut) {
-          reject(new BuildTimeoutError());
-          return;
-        }
-        reject(error);
-      },
-    );
+    // spawn (not execFile) so detached creates a real process group; swiftc
+    // spawns swift-frontend/ld, and the timeout must kill the whole group.
+    const child = spawn(swiftc, args, { stdio: 'ignore', detached: process.platform !== 'win32' });
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolvePromise();
+    };
+    child.once('error', (error) => finish(error));
+    child.once('exit', (code, signal) => {
+      if (code === 0) finish();
+      else finish(new Error(`intake helper build failed (code=${code ?? 'null'}, signal=${signal ?? 'null'})`));
+    });
     timer = setTimeout(() => {
-      timedOut = true;
+      if (settled) return;
+      settled = true;
       killBuildProcess(child);
+      reject(new BuildTimeoutError());
     }, timeoutMs);
   });
 }
@@ -249,35 +243,42 @@ function runBuildProcess(swiftc: string, args: string[], timeoutMs: number): Pro
 function runWarmupProcess(bin: string, imagePath: string, timeoutMs: number): Promise<void> {
   return new Promise<void>((resolvePromise, reject) => {
     let settled = false;
-    let timedOut = false;
     let timer: ReturnType<typeof setTimeout>;
-    const child = execFile(
-      bin,
-      ['photo', imagePath],
-      { maxBuffer: MAX_BUFFER, detached: process.platform !== 'win32' },
-      (error) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (timedOut) {
-          reject(new BuildTimeoutError());
-          return;
-        }
-        if (error) {
-          const err = error as NodeJS.ErrnoException;
-          if (err.code === 'ENOENT' || err.code === 'EACCES') {
-            reject(new HelperUnavailableError('build_failed'));
-            return;
-          }
-          // A non-zero OCR exit (for example ocr_empty) still means the
-          // binary ran and initialized; only spawn/timeout failures matter.
-        }
-        resolvePromise();
-      },
-    );
+    let stdout = '';
+    const child = spawn(bin, ['photo', imagePath], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+      detached: process.platform !== 'win32',
+    });
+    child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (chunk: string) => {
+      if (stdout.length < MAX_BUFFER) stdout += chunk;
+    });
+    child.once('error', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new HelperUnavailableError('build_failed'));
+    });
+    child.once('close', () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      let parsed: HelperReply | null = null;
+      try {
+        parsed = JSON.parse(stdout) as HelperReply;
+      } catch {
+        // not a helper reply
+      }
+      // Accept only outcomes that prove Vision actually ran. A non-zero
+      // exit is fine only when it is the expected ocr_empty result.
+      if (parsed && (parsed.ok === true || parsed.error === 'ocr_empty')) resolvePromise();
+      else reject(new HelperUnavailableError('build_failed'));
+    });
     timer = setTimeout(() => {
-      timedOut = true;
+      if (settled) return;
+      settled = true;
       killBuildProcess(child);
+      reject(new BuildTimeoutError());
     }, timeoutMs);
   });
 }
@@ -294,10 +295,12 @@ async function warmUpHelper(bin: string, timeoutMs: number): Promise<void> {
 }
 
 const pendingBuilds = new Map<string, Promise<void>>();
+const warmedBinaries = new Map<string, number>();
 
 /**
- * Build the helper asynchronously when missing or stale. Concurrent callers
- * for the same paths share one bounded child process.
+ * Build the helper asynchronously when missing or stale, then warm it once
+ * per process (keyed by binary mtime) before the separate OCR timeout starts.
+ * Concurrent callers for the same paths share one bounded child process.
  */
 export function ensureIntakeBinaryAsync(opts: HelperBuildOptions = {}): Promise<void> {
   const bin = opts.bin ?? BIN;
@@ -309,25 +312,38 @@ export function ensureIntakeBinaryAsync(opts: HelperBuildOptions = {}): Promise<
   if (existing) return existing;
 
   const pending = (async () => {
-    if (await binaryFreshAsync(bin, sourcePath)) return;
-    const tempBin = tempOutputPath(bin);
     const deadline = Date.now() + buildTimeoutMs;
+    let mtime = await freshBinaryMtime(bin, sourcePath);
+    if (mtime === null) {
+      const tempBin = tempOutputPath(bin);
+      try {
+        await mkdir(dirname(bin), { recursive: true });
+        await runBuildProcess(swiftc, buildArgs(sourcePath, tempBin), Math.max(1, deadline - Date.now()));
+        await rename(tempBin, bin);
+        const built = await stat(bin).catch(() => null);
+        if (!built || !built.isFile()) throw new HelperUnavailableError('build_failed');
+        await access(bin, constants.X_OK);
+        mtime = built.mtimeMs;
+      } catch (error) {
+        if (error instanceof HelperUnavailableError) throw error;
+        if (error instanceof BuildTimeoutError) throw new HelperUnavailableError('build_timeout');
+        throw new HelperUnavailableError('build_failed');
+      } finally {
+        await rm(tempBin, { force: true });
+      }
+    }
+    // A prebuilt or sync-built fresh binary has not been warmed in this
+    // process yet; warm it before the OCR timeout starts.
+    if (warmedBinaries.get(bin) === mtime) return;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new HelperUnavailableError('build_timeout');
     try {
-      await mkdir(dirname(bin), { recursive: true });
-      await runBuildProcess(swiftc, buildArgs(sourcePath, tempBin), Math.max(1, deadline - Date.now()));
-      await rename(tempBin, bin);
-      const built = await stat(bin).catch(() => null);
-      if (!built || !built.isFile()) throw new HelperUnavailableError('build_failed');
-      await access(bin, constants.X_OK);
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) throw new BuildTimeoutError();
       await warmUpHelper(bin, remaining);
+      warmedBinaries.set(bin, mtime);
     } catch (error) {
       if (error instanceof HelperUnavailableError) throw error;
       if (error instanceof BuildTimeoutError) throw new HelperUnavailableError('build_timeout');
       throw new HelperUnavailableError('build_failed');
-    } finally {
-      await rm(tempBin, { force: true });
     }
   })().finally(() => {
     pendingBuilds.delete(key);

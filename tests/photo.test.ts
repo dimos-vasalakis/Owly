@@ -122,6 +122,14 @@ test('photo geometry: out-of-range and non-normalized boxes are dropped', () => 
       [4, 7],
     ],
   );
+  // An overlapping OCR line is ambiguous: keep checked text, draw no boxes.
+  assert.deepEqual(
+    sanitizePhotoLines(text, [
+      { start: 0, end: 3, rect: { x: 0.1, y: 0.1, width: 0.2, height: 0.1 } },
+      { start: 2, end: 4, rect: { x: 0.1, y: 0.3, width: 0.2, height: 0.1 } },
+    ]),
+    [],
+  );
 });
 
 test('photo selection covers all UTF-16 lines and falls back for missing or conflicting geometry', () => {
@@ -828,7 +836,14 @@ test('intake helper: warm-up is bounded by the build timeout', async () => {
   try {
     const bin = join(dir, 'helper');
     const sourcePath = join(dir, 'main.swift');
+    const marker = join(dir, 'warmup-started.txt');
     await writeFile(sourcePath, '// synthetic helper source\n');
+    const helperSource = [
+      '#!/usr/bin/env node',
+      "import { writeFileSync } from 'node:fs';",
+      `writeFileSync(${JSON.stringify(marker)}, 'started');`,
+      'setTimeout(() => {}, 5000);',
+    ].join('\n');
     const swiftc = join(dir, 'fake-swiftc.mjs');
     await writeExecutable(
       swiftc,
@@ -836,10 +851,11 @@ test('intake helper: warm-up is bounded by the build timeout', async () => {
         '#!/usr/bin/env node',
         "import { writeFileSync, chmodSync } from 'node:fs';",
         "const out = process.argv[process.argv.indexOf('-o') + 1];",
-        "const helper = ['#!/usr/bin/env node', 'setTimeout(() => {}, 5000);'].join('\\n');",
-        'writeFileSync(out, helper); chmodSync(out, 0o755);',
+        `writeFileSync(out, ${JSON.stringify(helperSource)});`,
+        'chmodSync(out, 0o755);',
       ].join('\n'),
     );
+    const warmupDirsBefore = (await readdir(tmpdir())).filter((name) => name.startsWith('plainpaper-helper-warmup-'));
     await assert.rejects(
       () =>
         runHelperAsync(['photo', 'x'], {
@@ -847,10 +863,51 @@ test('intake helper: warm-up is bounded by the build timeout', async () => {
           bin,
           sourcePath,
           swiftc,
-          buildTimeoutMs: 150,
+          buildTimeoutMs: 1200,
         }),
       (error: unknown) => error instanceof HelperUnavailableError && error.reason === 'build_timeout',
     );
+    assert.equal(existsSync(marker), true, 'warm-up did not start');
+    const warmupDirsAfter = (await readdir(tmpdir())).filter((name) => name.startsWith('plainpaper-helper-warmup-'));
+    assert.deepEqual(
+      warmupDirsAfter.filter((name) => !warmupDirsBefore.includes(name)),
+      [],
+      'warm-up temporary directory was not cleaned up',
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('intake helper: a fresh prebuilt binary is warmed once before OCR', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pp-helper-prewarmed-'));
+  try {
+    const bin = join(dir, 'helper');
+    const sourcePath = join(dir, 'main.swift');
+    const invocations = join(dir, 'invocations.txt');
+    const helperSource = [
+      '#!/usr/bin/env node',
+      "import { appendFileSync } from 'node:fs';",
+      `appendFileSync(${JSON.stringify(invocations)}, process.argv.slice(2).join(' ') + '\\n');`,
+      'process.stdout.write(JSON.stringify({ ok: true, text: "prebuilt" }));',
+    ].join('\n');
+    await writeExecutable(bin, helperSource);
+    await writeFile(sourcePath, '// synthetic helper source\n');
+    const old = new Date(Date.now() - 10_000);
+    await utimes(sourcePath, old, old);
+    const reply = await runHelperAsync(['photo', 'real.png'], {
+      timeoutMs: 2000,
+      bin,
+      sourcePath,
+      swiftc: join(dir, 'must-not-run'),
+      buildTimeoutMs: 2000,
+    });
+    assert.equal(reply.ok, true);
+    assert.equal(reply.text, 'prebuilt');
+    const calls = (await readFile(invocations, 'utf8')).trim().split('\n');
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /^photo .*warmup\.png$/);
+    assert.equal(calls[1], 'photo real.png');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -959,6 +1016,7 @@ test('intake helper: build timeout kills compiler child processes', async () => 
     const bin = join(dir, 'helper');
     const sourcePath = join(dir, 'main.swift');
     const markerPath = join(dir, 'child-survived.txt');
+    const spawnedPath = join(dir, 'child-spawned.txt');
     const childScript = join(dir, 'child.mjs');
     await writeFile(sourcePath, '// synthetic helper source\n');
     await writeExecutable(
@@ -966,7 +1024,7 @@ test('intake helper: build timeout kills compiler child processes', async () => 
       [
         '#!/usr/bin/env node',
         "import { writeFileSync } from 'node:fs';",
-        `setTimeout(() => writeFileSync(${JSON.stringify(markerPath)}, 'alive'), 300);`,
+        `setTimeout(() => writeFileSync(${JSON.stringify(markerPath)}, 'alive'), 3000);`,
       ].join('\n'),
     );
     const swiftc = join(dir, 'spawn-swiftc.mjs');
@@ -975,7 +1033,9 @@ test('intake helper: build timeout kills compiler child processes', async () => 
       [
         '#!/usr/bin/env node',
         "import { spawn } from 'node:child_process';",
+        "import { writeFileSync } from 'node:fs';",
         `spawn(process.execPath, [${JSON.stringify(childScript)}], { stdio: 'ignore' });`,
+        `writeFileSync(${JSON.stringify(spawnedPath)}, 'spawned');`,
         'setTimeout(() => {}, 10000);',
       ].join('\n'),
     );
@@ -986,11 +1046,12 @@ test('intake helper: build timeout kills compiler child processes', async () => 
           bin,
           sourcePath,
           swiftc,
-          buildTimeoutMs: 80,
+          buildTimeoutMs: 1500,
         }),
       (error: unknown) => error instanceof HelperUnavailableError && error.reason === 'build_timeout',
     );
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    assert.equal(existsSync(spawnedPath), true, 'fake compiler did not spawn its child');
+    await new Promise((resolve) => setTimeout(resolve, 3200));
     assert.equal(existsSync(markerPath), false);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -1114,9 +1175,6 @@ test(
   'macOS Vision: valid JPEG/PNG and EXIF-rotated photos keep corrected preview geometry and blank stays empty',
   { skip: process.platform !== 'darwin' },
   async () => {
-    // The host's first Vision call after a cold cache can take >15 s; the
-    // production 15 s cap is exercised elsewhere. Keep this geometry test robust.
-    const visionTimeoutMs = 60_000;
     const fixtures = await mkdtemp(join(tmpdir(), 'pp-photo-fixtures-'));
     const tmpRoot = await mkdtemp(join(tmpdir(), 'pp-photo-ocr-'));
     try {
@@ -1132,7 +1190,7 @@ test(
       const rotatedBuffer = await readFile(made.rotated!);
       const blankBuffer = await readFile(made.blank!);
 
-      const png = await ocrPhotoBuffer(pngBuffer, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
+      const png = await ocrPhotoBuffer(pngBuffer, 'image/png', { tmpDir: tmpRoot });
       assert.equal(png.ok, true);
       if (!png.ok) return;
       assert.match(png.text, /January 14, 2027/);
@@ -1148,14 +1206,14 @@ test(
       const preview = Buffer.from(png.imageBase64, 'base64');
       assert.deepEqual(inspectImageHeader(preview), { mime: 'image/png', width: 1000, height: 1400 });
 
-      const jpg = await ocrPhotoBuffer(jpgBuffer, 'image/jpeg', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
+      const jpg = await ocrPhotoBuffer(jpgBuffer, 'image/jpeg', { tmpDir: tmpRoot });
       assert.equal(jpg.ok, true);
       if (!jpg.ok) return;
       assert.match(jpg.text, /January 14, 2027/);
       assert.equal(jpg.width, 1000);
       assert.equal(jpg.height, 1400);
 
-      const rotated = await ocrPhotoBuffer(rotatedBuffer, 'image/jpeg', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
+      const rotated = await ocrPhotoBuffer(rotatedBuffer, 'image/jpeg', { tmpDir: tmpRoot });
       assert.equal(rotated.ok, true);
       if (!rotated.ok) return;
       assert.match(rotated.text, /January 14, 2027/);
@@ -1163,12 +1221,12 @@ test(
       assert.equal(rotated.height, 1400);
       const rotatedPreview = Buffer.from(rotated.imageBase64, 'base64');
       assert.deepEqual(inspectImageHeader(rotatedPreview), { mime: 'image/png', width: 1000, height: 1400 });
-      const previewOcr = await ocrPhotoBuffer(rotatedPreview, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
+      const previewOcr = await ocrPhotoBuffer(rotatedPreview, 'image/png', { tmpDir: tmpRoot });
       assert.equal(previewOcr.ok, true);
       if (previewOcr.ok) assert.match(previewOcr.text, /January 14, 2027/);
 
       upstreamCalls = 0;
-      const full = await liveServer.handlePhoto(pngBuffer, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
+      const full = await liveServer.handlePhoto(pngBuffer, 'image/png', { tmpDir: tmpRoot });
       assert.equal(full.status, 200);
       const fullBody = full.body as { result: ExtractionResult; photo?: { width: number; height: number } };
       assert.equal(fullBody.result.kind, 'card');
@@ -1177,7 +1235,7 @@ test(
       assert.equal(upstreamCalls, 1);
 
       upstreamCalls = 0;
-      const blank = await liveServer.handlePhoto(blankBuffer, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
+      const blank = await liveServer.handlePhoto(blankBuffer, 'image/png', { tmpDir: tmpRoot });
       assert.equal(blank.status, 200);
       const blankBody = blank.body as { result: ExtractionResult };
       assert.equal(blankBody.result.kind, 'failure');
