@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ExtractStep } from './lib/extract';
+import { extract, resolveExtraction } from './lib/extract';
+import { FIXTURES } from './lib/fixtures';
+import type { ExtractionResult, IntakeInput } from './lib/types';
+import { AppHeader } from './components/AppHeader';
+import { Intake } from './components/Intake';
+import { Processing } from './components/Processing';
+import { ResultView } from './components/ResultView';
+import { useDisplayPrefs } from './hooks/useDisplayPrefs';
+
+type View =
+  | { name: 'intake' }
+  | { name: 'processing'; input: IntakeInput }
+  | { name: 'result'; result: ExtractionResult };
+
+/**
+ * App shell. One linear flow: intake → processing → result.
+ * Focus moves to the new view's heading on each transition so keyboard and
+ * screen-reader users hear where they are.
+ */
+export function App() {
+  const [view, setView] = useState<View>({ name: 'intake' });
+  const [step, setStep] = useState<ExtractStep['id']>('reading');
+  const prefs = useDisplayPrefs();
+  const previousView = useRef<View['name'] | null>(null);
+
+  useEffect(() => {
+    // Keep the browser's natural tab order on first load: the skip link and
+    // header controls must come before the intake heading. Only move focus
+    // when the view actually changes.
+    if (previousView.current === null || previousView.current === view.name) {
+      previousView.current = view.name;
+      return;
+    }
+    previousView.current = view.name;
+    const id = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-view-heading]')?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0 });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [view.name]);
+
+  async function run(input: IntakeInput) {
+    setView({ name: 'processing', input });
+    setStep('reading');
+    const result = await extract(input, { onStep: setStep });
+    setView({ name: 'result', result });
+  }
+
+  // Deep link: ?sample=<fixture-id> opens a sample letter directly (demo links, UI checks).
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (deepLinked.current) return;
+    deepLinked.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('sample');
+    if (!id || !FIXTURES.some((f) => f.id === id)) return;
+    // &fast=1 skips the simulated latency; same validator path as the UI.
+    if (params.get('fast') === '1') setView({ name: 'result', result: resolveExtraction({ kind: 'fixture', fixtureId: id }) });
+    else void run({ kind: 'fixture', fixtureId: id });
+    // Run once on load only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const home = () => {
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
+    setView({ name: 'intake' });
+  };
+
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to main content
+      </a>
+
+      <AppHeader prefs={prefs} onHome={home} />
+
+      <main id="main">
+        {view.name === 'intake' ? (
+          <Intake
+            onText={(text) => run({ kind: 'text', text })}
+            onFixture={(fixtureId) => run({ kind: 'fixture', fixtureId })}
+          />
+        ) : null}
+
+        {view.name === 'processing' ? <Processing step={step} /> : null}
+
+        {view.name === 'result' ? <ResultView result={view.result} onRestart={home} /> : null}
+      </main>
+
+      <footer className="footer">
+        <div className="footer-inner">
+          <p>
+            All sample letters are fictional. With live reading on, text you submit is sent to Fireworks AI
+            for processing. Don’t use real personal documents in this demo. Not legal or financial advice.
+          </p>
+          <p>
+            <a href="https://github.com/nikolas-sapa/plainpaper">Source on GitHub</a>
+          </p>
+        </div>
+      </footer>
+    </>
+  );
+}
