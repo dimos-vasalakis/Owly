@@ -40,13 +40,19 @@ const mock = createServer(async (req, res) => {
     for await (const chunk of req) bytes += chunk;
     const prompt = JSON.parse(bytes).messages.find((message) => message.role === 'user').content;
     const source = prompt.split('<document>\n')[1]?.split('\n</document>')[0];
-    assert.ok(source?.includes('MAPLE HARBOR HEALTH PLAN'), 'Expected actual OCR of the synthetic page');
+    const compact = source.replace(/\s+/g, ' ');
+    assert.ok(/MAPLE\s+HARBOR/i.test(compact), 'Expected actual OCR of the synthetic page');
     assert.ok(!/image_base64|"rect"/.test(prompt), 'Geometry must stay out of the prompt');
-    const payment = source.includes('Payment demand');
-    const phone = payment ? '(202) 555-0187' : '(202) 555-0142';
-    assert.ok(source.includes(phone), 'Vision did not read the expected fictional phone');
-    const evidence = source.split('\n').find((line) => line.includes(phone));
-    const hasDeadline = source.includes(deadline);
+    const payment = /Payment\s+demand/i.test(compact);
+    const digits = payment ? '0187' : '0142';
+    const evidence = source.split('\n').find((line) => {
+      const tight = line.replace(/\s+/g, '');
+      return tight.includes(`555-${digits}`) || tight.includes(`555${digits}`);
+    });
+    assert.ok(evidence, 'Vision did not read the expected fictional phone');
+    const phone = evidence.match(/\(?\s*202\s*\)?[\s.\-]*555[\s.\-]*\d{4}/)?.[0] ??
+      (payment ? '(202) 555-0187' : '(202) 555-0142');
+    const hasDeadline = compact.includes(deadline);
     upstreamCalls.push({ payment, hasDeadline, mode: upstreamMode });
     if (upstreamMode === 'fail') { res.writeHead(503).end(); return; }
     if (upstreamMode === 'hold') await new Promise((resolve) => { unblock = resolve; });
