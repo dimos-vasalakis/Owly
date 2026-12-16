@@ -89,6 +89,79 @@ function findNormalized(text: string, excerpt: string): VerifiedSpan | null {
   return { excerpt: text.slice(start, end), start, end };
 }
 
+/** Resolve exactly one occurrence, including normalized alternatives to an exact match. */
+export function resolveUniqueSpan(source: SourceDocument, excerpt: string | null): VerifiedSpan | null {
+  if (!excerpt) return null;
+  const { norm: needle } = normalizeWithMap(excerpt);
+  if (!needle) return null;
+  const { norm, map } = normalizeWithMap(source.text);
+  const at = norm.indexOf(needle);
+  if (at === -1 || norm.indexOf(needle, at + 1) !== -1) return null;
+  const start = map[at];
+  const end = map[at + needle.length - 1] + 1;
+  return { excerpt: source.text.slice(start, end), start, end };
+}
+
+const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const APPEAL_BY = /^(?:(?:you must )?(?:appeal|(?:file|submit|send) (?:an?|your) (?:written )?appeal) (?:by|no later than) |(?:your )?appeal deadline(?::| is) )([a-z]+ \d{1,2},? \d{4}|\d{4}-\d{2}-\d{2})\.?$/i;
+
+/** Don't confirm a quote cut out of an unrelated/conditional line or token. */
+function hasWholeLine(span: VerifiedSpan, source: SourceDocument): boolean {
+  const before = source.text.slice(0, span.start).split(LINE_BREAK).at(-1)?.trim() ?? '';
+  const after = source.text.slice(span.end).split(LINE_BREAK, 1)[0].trim();
+  return !before && (!after || after === '.');
+}
+
+/**
+ * Photo demo only: require a complete, explicit appeal-by statement in the
+ * cited span. Do not infer a deadline from a header, negation or relative date.
+ * A null result means withhold the date itself, not just the photo link.
+ */
+export function verifyDemoDeadline(card: ActionCard, source: SourceDocument): VerifiedSpan | null {
+  const span = resolveUniqueSpan(source, card.deadline.evidence);
+  const claimed = card.deadline.date;
+  if (!span || !claimed || !ISO_DATE.test(claimed) || !hasWholeLine(span, source)) return null;
+  const parsed = new Date(`${claimed}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== claimed) return null;
+
+  const m = normalizeWithMap(span.excerpt).norm.match(APPEAL_BY);
+  if (!m) return null;
+  const printed = ISO_DATE.test(m[1]) ? m[1] : findDatesInText(m[1])[0]?.iso;
+  if (printed !== claimed) return null;
+
+  // This is a narrow demo check, not an interpretation of competing clauses.
+  // Defer when the letter qualifies or contradicts the selected line.
+  const prior = source.text.slice(0, span.start).trimEnd().split(LINE_BREAK).at(-1) ?? '';
+  const following = source.text.slice(span.end).replace(/^\./, '').trimStart().split(LINE_BREAK, 1)[0];
+  const condition = /\b(?:if|unless|except|provided|subject to|only when|depending on)\b/i;
+  if (condition.test(prior) || condition.test(following)) return null;
+  for (const line of source.text.split(LINE_BREAK)) {
+    if (!/\b(?:appeal|deadline)\b/i.test(line)) continue;
+    if (/\b(?:old|original|previous|revised|corrected|extended|updated|superseded)\b/i.test(line)) return null;
+    if (findDatesInText(line).some((date) => date.iso !== claimed)) return null;
+    if ([...line.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].some((date) => date[0] !== claimed)) return null;
+  }
+  return findRelativeDeadlines(source.text).some((date) => date.iso !== claimed) ? null : span;
+}
+
+const DEMO_USD_DIGITS = /^(?:\$[ \t]*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?$/;
+const PAYABLE_LABEL = /^(?:(?:total )?(?:amount|balance|payment) due|total due|due|amount owed|amount to pay)$/i;
+
+function demoUsdCents(display: string): string | null {
+  const m = display.match(DEMO_USD_DIGITS);
+  return m ? (m[1].replace(/,/g, '') + (m[2] ?? '00')).replace(/^0+(?=\d)/, '') : null;
+}
+
+/** Photo demo only: a complete payable line with one explicit, unsigned US dollar amount. */
+export function verifyDemoAmount(amount: ActionCard['amounts'][number], source: SourceDocument): VerifiedSpan | null {
+  const span = resolveUniqueSpan(source, amount.evidence);
+  const claimed = amount.value === null ? null : demoUsdCents(amount.value.trim());
+  if (!span || claimed === null || !PAYABLE_LABEL.test(amount.label.trim()) || !hasWholeLine(span, source)) return null;
+  const m = normalizeWithMap(span.excerpt).norm.match(/^(.+?)(?:: *| is )(\$ *[\d,.]+?)\.?$/i);
+  return m && PAYABLE_LABEL.test(m[1]) && demoUsdCents(m[2]) === claimed ? span : null;
+}
+
 export interface VerifiedDeadline {
   iso: string | null;
   status: FactStatus;
