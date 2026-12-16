@@ -32,6 +32,7 @@ import {
 } from '../icons.tsx';
 import { CaseEvidenceCompare } from './CaseEvidenceCompare.tsx';
 import { CaseSlotCard } from './CaseSlotCard.tsx';
+import { PaperLab } from './PaperLab.tsx';
 import { ResponseReview } from './ResponseReview.tsx';
 
 export interface CaseWorkspaceProps {
@@ -192,11 +193,17 @@ export function CaseWorkspace({
 
       // 4. Synchronously invalidate draft/approval & bump slot generation BEFORE awaiting network.
       const sourceLabel =
-        'name' in file && typeof file.name === 'string' && file.name.trim().length > 0
+        file instanceof File && file.name.trim().length > 0
           ? file.name
-          : role === 'bill'
-            ? 'Bill photo'
-            : 'Receipt photo';
+          : 'name' in file && typeof file.name === 'string' && file.name.trim().length > 0
+            ? file.name
+            : intake === 'paper_lab'
+              ? role === 'bill'
+                ? 'Generated bill PNG'
+                : 'Generated receipt PNG'
+              : role === 'bill'
+                ? 'Bill photo'
+                : 'Receipt photo';
       const nextState = dispatchSync({
         type: mode === 'retry' ? 'RETRY_SLOT' : 'START_READ',
         role,
@@ -582,6 +589,21 @@ export function CaseWorkspace({
                 Hostile receipt
               </button>
             </div>
+          </div>
+        </details>
+
+        <details className="case-paper-lab">
+          <summary>
+            <span>Paper Lab — generate test sheets with your own numbers</span>
+            <span className="disclosure-meta">
+              <span className={livePhotoEnabled ? 'badge badge--info' : 'badge'}>
+                {livePhotoEnabled ? 'Live reading' : 'PNG export only'}
+              </span>
+              <ChevronDownIcon size={16} className="chev" />
+            </span>
+          </summary>
+          <div className="case-paper-lab-body">
+            <PaperLab livePhotoEnabled={livePhotoEnabled} onSubmitPhoto={handleSubmitPhoto} />
           </div>
         </details>
 

@@ -1063,6 +1063,332 @@
 }
 
 /* =========================================================================
+   Paper Lab (M5 — Judge Challenge Generator)
+   ========================================================================= */
+
+.case-paper-lab {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.case-paper-lab > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.case-paper-lab > summary::-webkit-details-marker {
+  display: none;
+}
+
+.case-paper-lab > summary:hover {
+  background: var(--surface-sunken);
+}
+
+.case-paper-lab > summary:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--brand);
+  border-radius: var(--radius);
+}
+
+.case-paper-lab[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.case-paper-lab-body {
+  padding: var(--s-4);
+}
+
+.case-paper-lab-inner {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.case-paper-lab-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.case-paper-lab-head-copy {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.case-paper-lab-controls {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.case-paper-lab-group {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.case-paper-lab-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.case-paper-lab-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.case-paper-lab-input {
+  flex: 1 1 11rem;
+  min-width: 8rem;
+  max-width: 18rem;
+  min-height: 2.25rem;
+}
+
+.case-paper-lab-input--compact {
+  flex: 0 1 11rem;
+  max-width: 12rem;
+}
+
+.case-paper-lab-digits-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.case-paper-lab-digits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.case-paper-lab-digit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.35rem;
+  height: 2.5rem;
+  padding: 0 var(--s-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .case-paper-lab-digit:hover {
+    border-color: var(--brand);
+    background: var(--surface-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.case-paper-lab-digit:active {
+  transform: scale(0.96);
+}
+
+.case-paper-lab-digit:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.case-paper-lab-digit[data-diff='true'] {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.case-paper-lab-amounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+
+@media (min-width: 44rem) {
+  .case-paper-lab-amounts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.case-paper-lab-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  padding: var(--s-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.case-paper-lab-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
+}
+
+.case-paper-lab-seg-btn:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.case-paper-lab-seg-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.case-paper-lab-seg-btn[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.case-paper-lab-previews {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-4);
+}
+
+@media (min-width: 48rem) {
+  .case-paper-lab-previews {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.case-paper-lab-preview-card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.case-paper-lab-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.case-paper-lab-canvas-wrap {
+  padding: var(--s-3);
+  background: var(--desk);
+  display: grid;
+  place-items: center;
+}
+
+.case-paper-lab-canvas {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  aspect-ratio: 1000 / 1320;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-paper);
+  background: #ffffff;
+}
+
+.case-paper-lab-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.case-paper-lab-status {
+  margin: 0;
+}
+
+@media (pointer: coarse) {
+  .case-paper-lab-digit,
+  .case-paper-lab-seg-btn {
+    min-height: 2.75rem;
+  }
+  .case-paper-lab-digit {
+    min-width: 2.75rem;
+  }
+}
+
+[data-contrast='high'] .case-paper-lab,
+[data-contrast='high'] .case-paper-lab-controls,
+[data-contrast='high'] .case-paper-lab-preview-card,
+[data-contrast='high'] .case-paper-lab-segmented {
+  border-color: var(--border-strong);
+}
+
+[data-contrast='high'] .case-paper-lab-digit[data-diff='true'] {
+  background: var(--danger);
+  color: #000000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case-paper-lab > summary,
+  .case-paper-lab-digit,
+  .case-paper-lab-seg-btn {
+    transition: none;
+  }
+  .case-paper-lab-digit:hover,
+  .case-paper-lab-digit:active {
+    transform: none;
+  }
+}
+
+/* =========================================================================
    Print layout — print ONLY the approved .case-print-sheet cleanly on paper
    ========================================================================= */
 

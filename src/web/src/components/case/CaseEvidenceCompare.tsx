@@ -657,9 +657,7 @@ export function CaseEvidenceCompare({
     const roleToRestore = expandedRole;
     setExpandedRole(null);
     if (roleToRestore) {
-      requestAnimationFrame(() => {
-        expandTriggerRefs.current[roleToRestore]?.focus();
-      });
+      expandTriggerRefs.current[roleToRestore]?.focus();
     }
   }, [expandedRole]);
 
