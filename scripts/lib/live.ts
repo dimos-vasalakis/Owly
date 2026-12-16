@@ -11,7 +11,8 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { ActionCard, SourceDocument, VerificationReport } from '../../src/web/src/lib/types.ts';
+import type { ActionCard, CheckedContact, SourceDocument, VerificationReport } from '../../src/web/src/lib/types.ts';
+import { checkPrintedContact } from '../../src/web/src/lib/contact-check.ts';
 import { validateCard, validateSchema } from '../../src/web/src/lib/verify.ts';
 
 export const BASE_URL = process.env.FIREWORKS_BASE_URL ?? 'https://api.fireworks.ai/inference/v1';
@@ -53,6 +54,16 @@ Return JSON only, matching this shape exactly:
 
 Plain-language summary target: about grade 6.`;
 
+const PHOTO_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+  '  "document_type":',
+  '  "printed_contact": {"evidence": string|null, "phone": string|null},\n  "document_type":',
+) + `
+
+For printed_contact.evidence, quote one complete line with the single printed US phone number.
+If you can't copy the line exactly or more than one number is plausible, set both fields to null. Do not infer a contact from the sender.
+For an appeal deadline, quote the complete line that explicitly links the date to the appeal. A header date or an incomplete line is not enough.
+For an amount, include the complete printed value and currency in the evidence line.`;
+
 interface ChatResponse {
   id?: string;
   model?: string;
@@ -75,6 +86,7 @@ export interface LiveResult {
   ok: boolean;
   model_requested: string;
   card: ActionCard | null;
+  checkedContact?: CheckedContact;
   report: VerificationReport | null;
   attempts: LiveAttempt[];
   response_text: string | null;
@@ -159,7 +171,7 @@ async function callOnce(apiKey: string, messages: Message[], attempt: number): P
 }
 
 /** Classify a response; returns a card when it parses and passes the schema. */
-export function interpret(content: string, finishReason: string | null): { outcome: LiveAttempt['outcome']; card: ActionCard | null; detail?: string } {
+export function interpret(content: string, finishReason: string | null): { outcome: LiveAttempt['outcome']; card: ActionCard | null; contactProposal?: unknown; detail?: string } {
   if (content.trim() === '') return { outcome: 'empty', card: null };
   let raw: unknown;
   try {
@@ -171,19 +183,22 @@ export function interpret(content: string, finishReason: string | null): { outco
   if (!schema.ok) {
     return { outcome: 'schema_invalid', card: null, detail: schema.issues.map((i) => i.code).join(', ') };
   }
-  return { outcome: 'ok', card: schema.card };
+  // This optional proposal is never part of the legacy ActionCard or v1 envelope.
+  const { printed_contact: contactProposal, ...card } = schema.card as ActionCard & { printed_contact?: unknown };
+  return { outcome: 'ok', card, contactProposal };
 }
 
-export async function extractLive(source: SourceDocument, opts: { today?: Date } = {}): Promise<LiveResult> {
+export async function extractLive(source: SourceDocument, opts: { today?: Date; checkContact?: boolean } = {}): Promise<LiveResult> {
   const apiKey = process.env.FIREWORKS_API_KEY;
   if (!apiKey) throw new MissingKeyError('FIREWORKS_API_KEY is not set');
 
   const messages: Message[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: opts.checkContact ? PHOTO_SYSTEM_PROMPT : SYSTEM_PROMPT },
     { role: 'user', content: `<document>\n${source.text}\n</document>\n\nExtract the action card as JSON.` },
   ];
   const attempts: LiveAttempt[] = [];
   let card: ActionCard | null = null;
+  let contactProposal: unknown;
   let lastContent: string | null = null;
 
   for (let attempt = 1; attempt <= 2 && !card; attempt++) {
@@ -194,6 +209,7 @@ export async function extractLive(source: SourceDocument, opts: { today?: Date }
       a.outcome = parsed.outcome;
       if (parsed.detail) a.detail = parsed.detail;
       card = parsed.card;
+      contactProposal = parsed.contactProposal;
     }
     attempts.push(a);
     if (card || a.outcome === 'http_error' || a.outcome === 'timeout') break;
@@ -208,6 +224,13 @@ export async function extractLive(source: SourceDocument, opts: { today?: Date }
   }
 
   const report = card ? validateCard(card, source, { today: opts.today }) : null;
+  let checkedContact: CheckedContact | null = null;
+  if (opts.checkContact && card?.failure_state === 'none' && report && !report.injection.detected &&
+    contactProposal !== null && typeof contactProposal === 'object' && 'evidence' in contactProposal &&
+    typeof contactProposal.evidence === 'string') {
+    const phone = 'phone' in contactProposal ? contactProposal.phone : null;
+    checkedContact = checkPrintedContact(source, contactProposal.evidence, phone);
+  }
   const last = attempts[attempts.length - 1];
   let failure: string | null = null;
   if (!card) {
@@ -222,6 +245,7 @@ export async function extractLive(source: SourceDocument, opts: { today?: Date }
     ok: card !== null,
     model_requested: DEFAULT_MODEL,
     card,
+    ...(checkedContact ? { checkedContact } : {}),
     report,
     attempts,
     response_text: lastContent,
