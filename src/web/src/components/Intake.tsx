@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from 'react';
 import { FIXTURES } from '../lib/fixtures';
 import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
+import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
+import type { PhotoFileProblem } from '../lib/photo';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -16,6 +18,8 @@ import {
 interface IntakeProps {
   onText: (text: string) => void;
   onFixture: (fixtureId: string) => void;
+  /** Optional so the existing text-only app shell keeps working until wired. */
+  onPhoto?: (file: File) => void;
 }
 
 type Fixture = (typeof FIXTURES)[number];
@@ -46,15 +50,20 @@ const GROUP_ICON = { success: ShieldCheckIcon, warning: AlertTriangleIcon, dange
 const LANG_LABEL = { en: 'English', el: 'Greek', other: 'Unknown' } as const;
 
 /**
- * Intake: one composer (paste or drop a text file) and a grid of synthetic
- * sample letters. PDF and photo intake arrive with the live pipeline; this
- * build says so instead of pretending.
+ * Intake: pasted text, .txt upload, one frozen JPEG/PNG photo with a
+ * disclosure before confirmation, and the synthetic sample grid.
  */
-export function Intake({ onText, onFixture }: IntakeProps) {
+export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
   const [text, setText] = useState('');
   const [drag, setDrag] = useState(false);
   const [fileMessage, setFileMessage] = useState<string | null>(null);
   const [live, setLive] = useState<LiveStatus | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [photoProblem, setPhotoProblem] = useState<PhotoFileProblem | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     let alive = true;
     void liveStatus().then((s) => alive && setLive(s));
@@ -62,6 +71,16 @@ export function Intake({ onText, onFixture }: IntakeProps) {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
+
   const canSubmit = text.trim().length > 0;
 
   function submit(event: FormEvent) {
@@ -76,20 +95,54 @@ export function Intake({ onText, onFixture }: IntakeProps) {
     }
   }
 
+  function clearPhoto() {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPhotoPreviewUrl(null);
+    setPhotoFile(null);
+  }
+
+  function selectPhotoFile(file: File) {
+    const problem = validatePhotoFile(file);
+    if (problem) {
+      clearPhoto();
+      setPhotoProblem(problem);
+      setFileMessage(null);
+      return;
+    }
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    const url = URL.createObjectURL(file);
+    previewUrlRef.current = url;
+    setPhotoPreviewUrl(url);
+    setPhotoFile(file);
+    setPhotoProblem(null);
+    setFileMessage(null);
+  }
+
   function readFile(file: File | undefined) {
     if (!file) return;
     setFileMessage(null);
     const isText = file.type.startsWith('text/') || /\.(txt|md)$/i.test(file.name);
-    if (!isText) {
-      setFileMessage(
-        `“${file.name}” isn’t a text file. This demo reads pasted text and .txt files; PDF and photo reading is proven separately in evaluation/intake/.`,
-      );
+    if (isText) {
+      clearPhoto();
+      setPhotoProblem(null);
+      file.text().then((content) => {
+        setText(content);
+        setFileMessage(null);
+      });
       return;
     }
-    file.text().then((content) => {
-      setText(content);
-      setFileMessage(null);
-    });
+    if (onPhoto) {
+      selectPhotoFile(file);
+      return;
+    }
+    clearPhoto();
+    setPhotoProblem(null);
+    setFileMessage(
+      `“${file.name}” isn’t a text file. This copy accepts pasted text and .txt files only.`,
+    );
   }
 
   function onFile(event: ChangeEvent<HTMLInputElement>) {
@@ -97,10 +150,42 @@ export function Intake({ onText, onFixture }: IntakeProps) {
     event.target.value = '';
   }
 
+  function onPhotoInput(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) selectPhotoFile(file);
+  }
+
   function onDrop(event: DragEvent) {
     event.preventDefault();
     setDrag(false);
     readFile(event.dataTransfer.files?.[0]);
+  }
+
+  function confirmPhoto() {
+    if (!photoFile) return;
+    if (!onPhoto) {
+      setPhotoProblem({
+        code: 'unsupported_type',
+        message: 'Photo reading is not connected in this build.',
+        recovery: ['Use pasted text or a .txt file.'],
+      });
+      return;
+    }
+    onPhoto(photoFile);
+  }
+
+  function retakePhoto() {
+    clearPhoto();
+    setPhotoProblem(null);
+    setFileMessage(null);
+    cameraInputRef.current?.click();
+  }
+
+  function cancelPhoto() {
+    clearPhoto();
+    setPhotoProblem(null);
+    setFileMessage(null);
   }
 
   return (
@@ -145,14 +230,20 @@ export function Intake({ onText, onFixture }: IntakeProps) {
               <label htmlFor="letter-text" className="label">
                 Your letter
               </label>
-              <span className="subtle">Plain text · English or Greek</span>
+              <span className="subtle">
+                {onPhoto ? 'Text or .txt · English or Greek; photo demo · US English' : 'Plain text · English or Greek'}
+              </span>
             </div>
             <textarea
               id="letter-text"
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Paste the full text of the letter here, or drop a .txt file…"
+              placeholder={
+                onPhoto
+                  ? 'Paste the full text of the letter here, drop a .txt file, or add a JPEG/PNG photo…'
+                  : 'Paste the full text of the letter here, or drop a .txt file…'
+              }
               aria-describedby="letter-privacy"
             />
             <div className="composer-footer">
@@ -163,6 +254,24 @@ export function Intake({ onText, onFixture }: IntakeProps) {
                   : 'Live reading off: pasted letters stay on this device and cannot be read — try a sample'}
               </div>
               <div className="composer-actions">
+                {onPhoto ? (
+                  <>
+                    <label className="btn btn--ghost file-trigger">
+                      Take photo
+                      <input
+                        ref={cameraInputRef}
+                        type="file"
+                        accept={PHOTO_ACCEPT}
+                        capture="environment"
+                        onChange={onPhotoInput}
+                      />
+                    </label>
+                    <label className="btn btn--ghost file-trigger">
+                      <UploadIcon /> Upload photo
+                      <input type="file" accept={PHOTO_ACCEPT} onChange={onPhotoInput} />
+                    </label>
+                  </>
+                ) : null}
                 <label className="btn btn--ghost file-trigger">
                   <UploadIcon /> Upload .txt
                   <input type="file" accept=".txt,.md,text/plain" onChange={onFile} />
@@ -176,6 +285,56 @@ export function Intake({ onText, onFixture }: IntakeProps) {
               </div>
             </div>
           </div>
+
+          {photoFile && photoPreviewUrl ? (
+            <section className="panel photo-confirm" aria-labelledby="photo-confirm-title">
+              <div className="photo-confirm-head">
+                <h2 id="photo-confirm-title" className="photo-confirm-title">
+                  Check this photo before reading
+                </h2>
+                <p className="photo-confirm-note">Make sure the whole page is visible and upright.</p>
+              </div>
+              <div className="photo-preview-frame">
+                <img className="photo-preview" src={photoPreviewUrl} alt="Frozen preview of the page you chose" />
+              </div>
+              <p className="photo-disclosure" id="photo-disclosure">
+                <LockIcon size={14} /> The photo goes to this demo host for OCR. The OCR text can then go to
+                Fireworks AI for live extraction. Upload only the fictional US-English demo letters. The separate
+                contact reference is preset to fictional Maple Harbor Health Plan.
+              </p>
+              <div className="photo-actions">
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={confirmPhoto}
+                  aria-describedby="photo-disclosure"
+                >
+                  Read this photo
+                </button>
+                <button type="button" className="btn btn--secondary" onClick={retakePhoto}>
+                  Retake
+                </button>
+                <button type="button" className="btn btn--ghost" onClick={cancelPhoto}>
+                  Cancel
+                </button>
+              </div>
+            </section>
+          ) : null}
+
+          {photoProblem ? (
+            <div className="photo-problem" role="alert">
+              <AlertTriangleIcon size={16} />
+              <div>
+                <p className="photo-problem-title">{photoProblem.message}</p>
+                <ul className="photo-recovery">
+                  {photoProblem.recovery.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          ) : null}
+
           {fileMessage ? (
             <p className="notice" role="status">
               <AlertTriangleIcon size={14} /> {fileMessage}

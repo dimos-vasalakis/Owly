@@ -1,6 +1,6 @@
 import type { ActionCard, Urgency, VerificationReport } from '../lib/types';
 import { formatDeadlineDate } from '../lib/verify';
-import { CONFIDENCE_COPY, URGENCY_COPY } from '../lib/urgency';
+import { URGENCY_COPY } from '../lib/urgency';
 import type { EvidenceItem } from './SourceDocument';
 import type { Icon } from './icons';
 import {
@@ -55,6 +55,7 @@ function daysTone(days: number, urgency: Urgency): Tone {
   return 'neutral';
 }
 
+
 /** Compact evidence control. Verified → toggle that highlights the line; unverified → static label. */
 export function SourceControl({
   evidenceId,
@@ -72,7 +73,7 @@ export function SourceControl({
   if (!evidence?.span) {
     return (
       <span className="badge badge--warning">
-        <AlertTriangleIcon size={12} /> Not confirmed in letter
+        <AlertTriangleIcon size={12} /> Couldn't confirm
       </span>
     );
   }
@@ -80,7 +81,7 @@ export function SourceControl({
   return (
     <button type="button" className="source-btn" aria-pressed={active} onClick={() => onEvidence(evidenceId)}>
       <HighlighterIcon size={14} />
-      {active ? 'Showing in letter' : 'Show in letter'}
+      {active ? 'Showing in letter' : 'Found in letter'}
       <span className="sr-only"> — the line that supports {label}</span>
     </button>
   );
@@ -115,9 +116,11 @@ export function ActionCardView({
     <SourceControl evidenceId={id} label={label} evidence={byId.get(id)} activeId={activeId} onEvidence={onEvidence} />
   );
   const stepCount = card.required_actions.length;
+  const shownFacts = report?.facts ?? [];
+  const allFound = report?.accepted === true;
 
   return (
-    <article className="card enter" aria-labelledby="card-title">
+    <article className="card enter" aria-labelledby="card-title" data-final-card>
       {/* Summary */}
       <header className="card-head">
         <h1 id="card-title" className="card-title" data-view-heading tabIndex={-1}>
@@ -179,7 +182,7 @@ export function ActionCardView({
           Key facts
         </h2>
         <div className="keyfacts">
-          <div className="keyfact">
+          <div className="keyfact" data-checked-fact>
             <div className="keyfact-label">
               <CalendarIcon size={14} /> {card.urgency === 'file_only' ? 'Date' : 'Deadline'}
             </div>
@@ -189,9 +192,6 @@ export function ActionCardView({
                 <span className="countdown" data-tone={daysTone(days, card.urgency)}>
                   <ClockIcon size={14} /> {relativeDays(days)}
                 </span>
-                {card.deadline.confidence !== 'high' ? (
-                  <span className="keyfact-note">{CONFIDENCE_COPY[card.deadline.confidence]}</span>
-                ) : null}
               </div>
             ) : (
               <p className="keyfact-none">This letter gives no date to act by.</p>
@@ -202,7 +202,7 @@ export function ActionCardView({
           </div>
 
           {card.amounts.map((amount, i) => (
-            <div className="keyfact" key={`amount-${i}`}>
+            <div className="keyfact" key={`amount-${i}`} data-checked-fact>
               <div className="keyfact-label">{amount.label}</div>
               <p className="keyfact-value">{amount.value ?? 'Not readable'}</p>
               <div className="keyfact-foot">{control(`amount-${i}`, amount.label.toLowerCase())}</div>
@@ -210,6 +210,7 @@ export function ActionCardView({
           ))}
         </div>
       </section>
+
 
       {/* Steps */}
       <section className="card-section" aria-labelledby="todo-title">
@@ -304,10 +305,10 @@ export function ActionCardView({
               <li>
                 <strong>
                   {unverified.length === 1
-                    ? 'One fact has no matching line in the letter.'
-                    : `${unverified.length} facts have no matching line in the letter.`}
+                    ? "One fact couldn't be confirmed in the letter."
+                    : `${unverified.length} facts couldn't be confirmed in the letter.`}
                 </strong>{' '}
-                They are marked “Not confirmed in letter”. Check them against the paper copy.
+                They are marked “Couldn't confirm”. Check them against the paper copy.
               </li>
             ) : null}
           </ul>
@@ -331,13 +332,13 @@ export function ActionCardView({
       {report ? (
         <details className="disclosure card-checks">
           <summary>
-            <span className="section-heading" data-tone={report.accepted ? 'success' : 'danger'}>
-              {report.accepted ? <ShieldCheckIcon size={16} /> : <ShieldAlertIcon size={16} />}
+            <span className="section-heading" data-tone={allFound ? 'success' : 'danger'}>
+              {allFound ? <ShieldCheckIcon size={16} /> : <ShieldAlertIcon size={16} />}
               How this card was checked
             </span>
             <span className="disclosure-meta">
               <span className="section-meta">
-                {report.facts.filter((f) => f.status === 'verified').length}/{report.facts.length} facts matched
+                {shownFacts.filter((f) => f.status === 'verified').length}/{shownFacts.length} facts found in letter
               </span>
               <ChevronDownIcon className="chev" />
             </span>
@@ -349,7 +350,7 @@ export function ActionCardView({
               and embedded instructions. Anything it could not confirm is labeled — never shown as certain.
             </p>
             <ul className="check-list">
-              {report.facts.map((f, i) => (
+              {shownFacts.map((f, i) => (
                 <li key={i}>
                   {f.status === 'verified' ? (
                     <CheckCircleIcon className="check-ok" size={16} />
@@ -357,7 +358,7 @@ export function ActionCardView({
                     <XCircleIcon className="check-bad" size={16} />
                   )}
                   <span>
-                    {f.label} — {f.status === 'verified' ? 'found word-for-word in the letter' : 'not found in the letter'}
+                    {f.label} — {f.status === 'verified' ? 'Found in letter' : "Couldn't confirm"}
                   </span>
                 </li>
               ))}

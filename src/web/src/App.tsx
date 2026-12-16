@@ -7,23 +7,42 @@ import { AppHeader } from './components/AppHeader';
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
 import { ResultView } from './components/ResultView';
+import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
 
 type View =
   | { name: 'intake' }
-  | { name: 'processing'; input: IntakeInput }
-  | { name: 'result'; result: ExtractionResult };
+  | { name: 'processing' }
+  | { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number };
 
 /**
  * App shell. One linear flow: intake → processing → result.
  * Focus moves to the new view's heading on each transition so keyboard and
- * screen-reader users hear where they are.
+ * screen-reader users hear where they are. A run token invalidates in-flight
+ * work on restart so a late response cannot repopulate the old result, image,
+ * highlight, or timer.
  */
 export function App() {
   const [view, setView] = useState<View>({ name: 'intake' });
   const [step, setStep] = useState<ExtractStep['id']>('reading');
   const prefs = useDisplayPrefs();
   const previousView = useRef<View['name'] | null>(null);
+  const runIdRef = useRef(0);
+  const currentPhotoRef = useRef<PhotoEvidence | null>(null);
+
+  const photoRequest = useRef<AbortController | null>(null);
+
+  function clearPhoto() {
+    photoRequest.current?.abort();
+    photoRequest.current = null;
+    releasePhoto(currentPhotoRef.current);
+    currentPhotoRef.current = null;
+  }
+
+  useEffect(() => () => {
+    runIdRef.current++;
+    clearPhoto();
+  }, []);
 
   useEffect(() => {
     // Keep the browser's natural tab order on first load: the skip link and
@@ -41,31 +60,61 @@ export function App() {
     return () => cancelAnimationFrame(id);
   }, [view.name]);
 
-  async function run(input: IntakeInput) {
-    setView({ name: 'processing', input });
+  function beginRun() {
+    const runId = ++runIdRef.current;
+    clearPhoto();
+    setView({ name: 'processing' });
     setStep('reading');
-    const result = await extract(input, { onStep: setStep });
-    setView({ name: 'result', result });
+    return { runId, onStep: (next: ExtractStep['id']) => {
+      if (runIdRef.current === runId) setStep(next);
+    } };
   }
 
-  // Deep link: ?sample=<fixture-id> opens a sample letter directly (demo links, UI checks).
-  const deepLinked = useRef(false);
+  async function run(input: IntakeInput) {
+    const { runId, onStep } = beginRun();
+    const result = await extract(input, { onStep });
+    if (runIdRef.current === runId) setView({ name: 'result', runId, result });
+  }
+
+  async function runPhoto(file: File) {
+    const photoStartedAt = performance.now();
+    const { runId, onStep } = beginRun();
+    const controller = new AbortController();
+    photoRequest.current = controller;
+    const { result, photo } = await readPhoto(file, { onStep, signal: controller.signal });
+    if (runIdRef.current !== runId) {
+      releasePhoto(photo);
+      return;
+    }
+    photoRequest.current = null;
+    currentPhotoRef.current = photo ?? null;
+    setView({ name: 'result', runId, result, photo, photoStartedAt });
+  }
+
+  // Deep links are text sample playback, never photo reads.
   useEffect(() => {
-    if (deepLinked.current) return;
-    deepLinked.current = true;
     const params = new URLSearchParams(window.location.search);
     const id = params.get('sample');
     if (!id || !FIXTURES.some((f) => f.id === id)) return;
     // &fast=1 skips the simulated latency; same validator path as the UI.
-    if (params.get('fast') === '1') setView({ name: 'result', result: resolveExtraction({ kind: 'fixture', fixtureId: id }) });
-    else void run({ kind: 'fixture', fixtureId: id });
+    const input = { kind: 'fixture', fixtureId: id } as const;
+    if (params.get('fast') === '1') {
+      setView({ name: 'result', runId: 0, result: resolveExtraction(input) });
+      return;
+    }
+    // StrictMode tears down the first effect before the queued read begins.
+    const start = window.setTimeout(() => void run(input), 0);
+    return () => window.clearTimeout(start);
     // Run once on load only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const home = () => {
+    runIdRef.current++;
+    clearPhoto();
     if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
     setView({ name: 'intake' });
+    setStep('reading');
   };
 
   return (
@@ -77,16 +126,24 @@ export function App() {
       <AppHeader prefs={prefs} onHome={home} />
 
       <main id="main">
-        {view.name === 'intake' ? (
-          <Intake
-            onText={(text) => run({ kind: 'text', text })}
-            onFixture={(fixtureId) => run({ kind: 'fixture', fixtureId })}
-          />
-        ) : null}
+        {view.name === 'intake' ? <Intake
+          onText={(text) => void run({ kind: 'text', text })}
+          onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
+          onPhoto={__JUDGE_PHOTO_ENABLED__ ? (file) => void runPhoto(file) : undefined}
+        /> : null}
 
         {view.name === 'processing' ? <Processing step={step} /> : null}
 
-        {view.name === 'result' ? <ResultView result={view.result} onRestart={home} /> : null}
+        {view.name === 'result' ? (
+          <ResultView
+            key={view.runId}
+            result={view.result}
+            photo={view.photo}
+            photoStartedAt={view.photoStartedAt}
+            onRestart={home}
+            onSample={() => void run({ kind: 'fixture', fixtureId: 'en-insurance-denial-clean' })}
+          />
+        ) : null}
       </main>
 
       <footer className="footer">

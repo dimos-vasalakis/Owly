@@ -1,8 +1,9 @@
-// Browser smoke test for the web demo: the full judge path in one run.
+// Browser smoke test for the legacy text path (photos: judge-acceptance.mjs).
 // Usage: start the app (`npm --prefix src/web run dev`), then
 //   node scripts/smoke-web.mjs [baseUrl]        (default http://localhost:5188/)
 // Exit 0 = every step passed. Uses src/web's Playwright; no network beyond the app.
 import { createRequire } from 'node:module';
+import { getFixture } from '../src/web/src/lib/fixtures.ts';
 
 const require = createRequire(new URL('../src/web/package.json', import.meta.url));
 const { chromium } = require('playwright');
@@ -34,6 +35,13 @@ await step('intake loads with composer and samples', async () => {
   await page.goto(base, { waitUntil: 'networkidle' });
   expect((await h1().textContent())?.includes('official letter'), 'intake heading missing');
   expect(await page.locator('#letter-text').isVisible(), 'composer textarea missing');
+  expect((await page.getByLabel('Upload photo', { exact: true }).count()) === 0, 'photo upload exposed in the default app');
+  expect((await page.getByLabel('Take photo', { exact: true }).count()) === 0, 'photo capture exposed in the default app');
+  const photo = await page.request.post(new URL('/api/photo', base).href, {
+    headers: { 'content-type': 'image/png' },
+    data: Buffer.alloc(0),
+  });
+  expect(photo.status() === 404, `default app forwarded the photo endpoint (${photo.status()})`);
   expect((await page.locator('.sample-card').count()) >= 10, 'fewer than 10 samples');
 });
 
@@ -43,11 +51,11 @@ await step('sample → processing → full action card', async () => {
   await page.locator('#card-title').waitFor({ timeout: 15000 });
   expect((await page.locator('.keyfact-value').first().textContent())?.includes('2027'), 'deadline missing');
   expect((await page.locator('.steps-item').count()) >= 1, 'no steps');
-  expect(await page.getByText(/Verified · \d+\/\d+ facts/).isVisible(), 'verified status missing');
+  expect(await page.getByText(/Found in letter · \d+\/\d+ facts/).isVisible(), 'found-in-letter status missing');
 });
 
-await step('Show in letter highlights the source line', async () => {
-  await page.getByRole('button', { name: /Show in letter/ }).first().click();
+await step('Found in letter highlights the source line', async () => {
+  await page.getByRole('button', { name: /Found in letter/ }).first().click();
   await page.locator('.paper mark[data-active="true"]').first().waitFor({ timeout: 2000 });
   expect((await page.locator('[aria-pressed="true"]').count()) === 1, 'toggle not pressed');
 });
@@ -74,6 +82,22 @@ await step('New letter returns to intake', async () => {
   await page.getByRole('button', { name: 'New letter' }).click();
   await page.locator('#letter-text').waitFor({ timeout: 3000 });
 });
+
+const sampleText = getFixture('en-insurance-denial-clean').source.text;
+for (const input of ['pasted text', '.txt upload']) {
+  await step(`${input} still opens the legacy text result`, async () => {
+    await page.goto(base);
+    if (input === 'pasted text') await page.getByLabel('Your letter').fill(sampleText);
+    else await page.getByLabel('Upload .txt').setInputFiles({
+      name: 'synthetic-letter.txt', mimeType: 'text/plain', buffer: Buffer.from(sampleText),
+    });
+    await page.getByRole('button', { name: 'Explain this letter' }).click();
+    await page.locator('#card-title').waitFor({ timeout: 15000 });
+    expect((await page.locator('.toolbar-origin').innerText()).includes('Sample playback'), 'known fixture must stay offline');
+    expect(await page.getByRole('button', { name: /Start guided draft/ }).isVisible(), 'legacy workflow missing');
+    expect((await page.locator('.photo-still, [data-elapsed]').count()) === 0, 'photo/timing leaked into text playback');
+  });
+}
 
 await step('damaged letter → safe refusal, no invented date', async () => {
   await page.goto(`${base}?sample=en-cropped-deadline&fast=1`, { waitUntil: 'networkidle' });

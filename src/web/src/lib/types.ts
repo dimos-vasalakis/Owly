@@ -86,8 +86,17 @@ export interface SourceDocument {
  */
 export interface VerifiedSpan {
   excerpt: string;
+  /** UTF-16 offsets into the exact source text, half-open. */
   start: number;
   end: number;
+}
+
+/** A number read from uniquely grounded ink, not an authenticated contact. */
+export interface CheckedContact {
+  display: string;
+  normalized: string;
+  /** Exact printed number within the uniquely grounded quote. */
+  span: VerifiedSpan;
 }
 
 /**
@@ -111,10 +120,14 @@ export type ExtractionResult =
       source: SourceDocument;
       /** Deterministic checks. Absent only in static fixture data. */
       report?: VerificationReport;
+      /** Demo-only; not part of the v1 export. */
+      checkedContact?: CheckedContact;
     }
   | {
       kind: 'failure';
       origin?: RunOrigin;
+      /** A service failure, distinct from a completed read that refused. */
+      readingFailed?: true;
       failure: FailureStateValue;
       source: SourceDocument | null;
       message: string;
