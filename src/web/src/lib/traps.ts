@@ -78,11 +78,16 @@ function amountConflicts(text: string): Trap[] {
   }];
 }
 
+/** Deadlines are compared only within the same obligation: paying, appealing, or an unlabeled deadline. */
+const DEADLINE_GROUPS: { group: string; label: RegExp }[] = [
+  { group: 'appeal', label: /\b(?:appeal|review|dispute|ένσταση|προσφυγή)\p{L}*\b/iu },
+  { group: 'pay', label: /\b(?:pay(?:ment)?|paid|due|πληρωμ\p{L}*|εξόφλη\p{L}*)\b/iu },
+];
 const DEADLINE_LABEL = /\b(?:pay\s+by|due\s+by|due\s+date|deadline|appeal\s+by|no\s+later\s+than|must\s+be\s+(?:paid|received)\s+by|προθεσμία|έως\s+(?:τις|την)|μέχρι\s+(?:τις|την))\b/iu;
 const CONDITIONAL = /\b(?:if|unless|except|provided|otherwise|previous|original|old)\b/i;
 
 function deadlineConflicts(text: string): Trap[] {
-  const found: { span: VerifiedSpan; iso: string }[] = [];
+  const found: { span: VerifiedSpan; iso: string; group: string }[] = [];
   for (const line of lines(text)) {
     if (!DEADLINE_LABEL.test(line.text) || CONDITIONAL.test(line.text)) continue;
     const dates = findDatesInText(line.text);
@@ -91,8 +96,16 @@ function deadlineConflicts(text: string): Trap[] {
     if (!date) continue;
     const at = line.text.indexOf(date.text);
     const start = line.start + at;
-    found.push({ span: { excerpt: date.text, start, end: start + date.text.length }, iso: date.iso });
+    const group = DEADLINE_GROUPS.find((g) => g.label.test(line.text))?.group ?? 'other';
+    found.push({ span: { excerpt: date.text, start, end: start + date.text.length }, iso: date.iso, group });
   }
+  return [...new Set(found.map((f) => f.group))].flatMap((group) => {
+    const same = found.filter((f) => f.group === group);
+    return conflictTrap(same);
+  });
+}
+
+function conflictTrap(found: { span: VerifiedSpan; iso: string }[]): Trap[] {
   const distinct = [...new Set(found.map((f) => f.iso))];
   if (distinct.length < 2) return [];
   const [first, ...rest] = found;
@@ -170,7 +183,8 @@ export function detectTraps(source: SourceDocument, opts: TrapOptions = {}): Tra
       fictional: issuer.entry.fictional,
     };
     for (const phone of phones) {
-      if (phone.canonical !== null && official.has(phone.canonical)) continue;
+      // Only a number we can read in the issuer's format is compared; anything else is not evidence.
+      if (phone.canonical === null || official.has(phone.canonical)) continue;
       traps.push({
         kind: 'contact_mismatch',
         severity: 'high',

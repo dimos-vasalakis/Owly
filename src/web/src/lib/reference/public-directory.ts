@@ -103,17 +103,23 @@ export interface IssuerMatch {
 }
 
 /**
- * The issuer the letter claims to be, taken from the earliest printed name.
+ * The issuer the letter claims to be: the earliest directory name printed in
+ * the letterhead (the first two non-empty lines). A name mentioned in the
+ * body ("your Medicare Advantage plan") is not a claim to be that agency.
  * The claim is untrusted; it only chooses what the printed contact is
  * compared against.
  */
+export const LETTERHEAD_LINES = 2;
+
 export function findClaimedIssuer(text: string): IssuerMatch | null {
+  const head = [...text.matchAll(/[^\r\n]*\S[^\r\n]*/g)].slice(0, LETTERHEAD_LINES).at(-1);
+  const limit = head ? head.index + head[0].length : 0;
   let best: IssuerMatch | null = null;
   for (const entry of PUBLIC_DIRECTORY) {
     for (const name of entry.names) {
       const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`, 'iu');
       const m = re.exec(text);
-      if (m && (best === null || m.index < best.start)) {
+      if (m && m.index + m[0].length <= limit && (best === null || m.index < best.start)) {
         best = { entry, start: m.index, end: m.index + m[0].length };
       }
     }

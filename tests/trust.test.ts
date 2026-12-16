@@ -473,3 +473,31 @@ test('proxy: cropped letter refuses the deadline even when the model invents one
   assert.equal(r.telemetry.checks.find((c) => c.id === 'gate')?.status, 'fail');
   assert.doesNotMatch(JSON.stringify({ traps: r.traps, checks: r.telemetry.checks }), /2027|January 29/);
 });
+
+/* Review regressions ------------------------------------------------------ */
+
+test('regression: numeric dates are never read as phone numbers', () => {
+  for (const date of ['31-12-2026', '31.12.2026', '31/12/2026', '31 12 2026', '2026.12.31']) {
+    const text = `ΑΑΔΕ\nΠροθεσμία πληρωμής ${date}\nΤηλ. 1521`;
+    assert.deepEqual(detectTraps(doc(text, 'el')).traps, [], date);
+  }
+});
+
+test('regression: an agency named in the body is not the issuer', () => {
+  const text = 'Riverbend Community Hospital\nStatement of account\n\nThis bill was sent to your Medicare Advantage plan.\nQuestions? Call us at (312) 555-0123.';
+  const scan = detectTraps(doc(text));
+  assert.equal(scan.issuer, null);
+  assert.deepEqual(scan.traps, []);
+});
+
+test('regression: a pay-by date and an appeal-by date are not a conflict', () => {
+  const text = 'Notice\nPay by March 3, 2027.\nYou must appeal by April 1, 2027.';
+  assert.deepEqual(detectTraps(doc(text)).traps, []);
+});
+
+test('regression: a sent call without a reported cost makes the total unknown, not smaller', () => {
+  const answered = { attempt: 1, routed_model: 'x', trace_id: null, latency_ms: 1, finish_reason: 'stop', usage: { cost: 0.001 }, outcome: 'ok' as const };
+  const timedOut = { attempt: 1, routed_model: null, trace_id: null, latency_ms: 400, finish_reason: null, usage: null, outcome: 'timeout' as const };
+  assert.equal(live.sumReportedCost([answered, null]), 0.001);
+  assert.equal(live.sumReportedCost([answered, timedOut]), null);
+});

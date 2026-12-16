@@ -123,7 +123,8 @@ export function findPrintedPhones(
     const end = start + display.length;
     const digits = display.replace(/\D/g, '');
     if (digits.length < 7 || digits.length > 15) continue;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(display)) continue;
+    // Printed dates (2026-12-31, 31-12-2026, 31.12.2026, 31/12/2026, 31 12 2026) are not phones.
+    if (/^\d{4}[ .\-/]\d{1,2}[ .\-/]\d{1,2}$/.test(display) || /^\d{1,2}[ .\-/]\d{1,2}[ .\-/]\d{2,4}$/.test(display)) continue;
     const before = text.slice(Math.max(0, start - 3), start);
     if (/[$€£]\s*$/.test(before) || /^\s*(?:€|eur|ευρώ)/i.test(text.slice(end, end + 6))) continue;
     const lineBefore = text.slice(text.lastIndexOf('\n', start - 1) + 1, start);

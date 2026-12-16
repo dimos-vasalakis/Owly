@@ -126,6 +126,7 @@ function sha256(text: string): string {
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
 interface CallOptions {
+  signal?: AbortSignal;
   model?: string;
   timeoutMs?: number;
   maxTokens?: number;
@@ -139,6 +140,8 @@ async function callOnce(
 ): Promise<{ a: LiveAttempt; content: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? TIMEOUT_MS);
+  const cancel = () => controller.abort();
+  opts.signal?.addEventListener('abort', cancel, { once: true });
   const started = performance.now();
   try {
     const response = await fetch(`${BASE_URL}/chat/completions`, {
@@ -193,6 +196,7 @@ async function callOnce(
     };
   } finally {
     clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', cancel);
   }
 }
 
@@ -365,7 +369,7 @@ export function interpretSkeptic(content: string, source: SourceDocument): Skept
   return { status: 'completed', findings, ...(dropped > 0 ? { detail: `${dropped} finding(s) without exact printed evidence were ignored` } : {}) };
 }
 
-export async function skepticLive(source: SourceDocument): Promise<SkepticPass> {
+export async function skepticLive(source: SourceDocument, signal?: AbortSignal): Promise<SkepticPass> {
   if (process.env.PLAINPAPER_SKEPTIC === '0') return { result: { status: 'skipped', findings: [] }, attempt: null };
   const apiKey = process.env.FIREWORKS_API_KEY;
   if (!apiKey) throw new MissingKeyError('FIREWORKS_API_KEY is not set');
@@ -376,7 +380,7 @@ export async function skepticLive(source: SourceDocument): Promise<SkepticPass> 
       { role: 'user', content: `<document>\n${source.text}\n</document>\n\nReturn your findings as JSON.` },
     ],
     1,
-    { model: SKEPTIC_MODEL, timeoutMs: SKEPTIC_TIMEOUT_MS, maxTokens: 1024 },
+    { model: SKEPTIC_MODEL, timeoutMs: SKEPTIC_TIMEOUT_MS, maxTokens: 1024, signal },
   );
   if (a.outcome === 'timeout') return { result: { status: 'timeout', findings: [] }, attempt: a };
   if (a.outcome !== 'ok') return { result: { status: 'error', findings: [], detail: a.outcome }, attempt: a };
@@ -405,12 +409,16 @@ export interface TrustEngineOptions {
   startedAt?: number;
 }
 
-/** Sum provider-reported costs; null when any answered call did not report one. */
+/**
+ * Sum provider-reported costs. Null when any call that was sent lacks a
+ * reported cost (including timeouts, which may still have been billed), so
+ * the total is never an undercount.
+ */
 export function sumReportedCost(attempts: (LiveAttempt | null)[]): number | null {
-  const answered = attempts.filter((a): a is LiveAttempt => a !== null && a.usage !== null);
-  if (answered.length === 0) return null;
+  const sent = attempts.filter((a): a is LiveAttempt => a !== null);
+  if (sent.length === 0) return null;
   let total = 0;
-  for (const a of answered) {
+  for (const a of sent) {
     const cost = a.usage?.cost;
     if (typeof cost !== 'number' || !Number.isFinite(cost)) return null;
     total += cost;
@@ -430,12 +438,17 @@ export async function runTrustEngine(source: SourceDocument, opts: TrustEngineOp
     const value = await work;
     return { value, ms: Math.round(performance.now() - t0) };
   };
-  const safeSkeptic = skepticLive(source).catch((error: unknown): SkepticPass => {
+  const skepticAbort = new AbortController();
+  const safeSkeptic = skepticLive(source, skepticAbort.signal).catch((error: unknown): SkepticPass => {
     if (error instanceof MissingKeyError) throw error;
     return { result: { status: 'error', findings: [], detail: error instanceof Error ? error.name : 'unknown' }, attempt: null };
   });
   const [extract, skeptic] = await Promise.all([
-    timed(extractCardLive(source, { checkContact: opts.checkContact })),
+    // If the extractor throws, stop the skeptic request too.
+    timed(extractCardLive(source, { checkContact: opts.checkContact })).catch((error: unknown) => {
+      skepticAbort.abort();
+      throw error;
+    }),
     timed(safeSkeptic),
   ]);
 
