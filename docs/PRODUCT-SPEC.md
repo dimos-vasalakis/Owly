@@ -170,3 +170,36 @@ A build is not demo-ready unless:
 - account system;
 - persistent storage of sensitive documents;
 - unsupported claims of accessibility-community endorsement.
+
+## V3 scope — Compare a bill & receipt
+
+Extends V1/V2 per [decision 0004](decisions/0004-v3-case-comparison-and-reply.md) while keeping the existing single-letter flow and refusal behavior intact.
+
+### V3 core user story
+
+Someone helping a family member sort out a repeated payment demand uploads or photographs a final notice (bill) and a bank transfer receipt (English, one page per photo, EUR). PlainPaper reads each page separately, puts the printed fields side by side with exact source spans/crops, distinguishes printed/matching/conflicting/unknown facts, and — only when all required comparisons pass — enables review of a cautious reconciliation request asking the issuer to check whether the payment was credited.
+
+The bottom line stays visible throughout: **"Only the issuer can confirm your balance."**
+
+### V3 decision priority (safety over coverage)
+
+1. **Blocked:** pending, failed, hostile/injected, contradictory within a page, identical image bytes in both slots, or wrong document role → block draft, name the problem, offer retry/remove.
+2. **Conflict:** two clear values disagree on payment reference, recipient/issuer, currency, or integer minor-unit amount → show the exact character/value difference and block the matched-payment response without inferring fraud or nonpayment.
+3. **Insufficient evidence:** missing/cropped field, ambiguous OCR or numeric date, competing candidates, unrecognized format, or pending/reversed/failed transfer → ask for the specific missing line or a clearer receipt; never treat an unclear reference as a conflict or a match.
+4. **Chronology blocked:** same-day or later receipt → show chronology without implying a prior payment was overlooked; no pre-notice reconciliation draft in V3.
+5. **Match ready:** all required comparisons pass, receipt explicitly states completed, dates are unambiguous, and receipt predates notice → enable review of an allowlisted reconciliation request (never claiming "paid", "safe", or "ignore the notice").
+
+### V3 invalidation and export rules
+
+- **Synchronous invalidation:** adding, replacing, removing, retrying, or clearing either document increments case revision, revokes any existing draft and approval, disables export immediately, and rejects late results from superseded slot generations.
+- **Allowlisted reply only:** factual clauses come from typed templates backed by active verified facts and clickable citations; neutral questions need no citation; optional clause selection revokes approval; arbitrary edits are not permitted under a verified badge.
+- **Explicit export only:** copy or browser print/save PDF after human review; rechecked at export time; cleared on invalidation. No auto-send, no unverified contact addressing, and no due dates in the draft.
+
+### V3 acceptance checks
+
+- A+B (matching notice and receipt) enables review and renders the exact cited reconciliation request with source index and attachment checklist;
+- replacing B with C (one-digit reference change) synchronously removes the draft and approval before any new model response completes and highlights the differing digit in text and crop views;
+- a late response from B cannot overwrite C or restore an old approval;
+- conflicting within-page IDs, hostile instructions, duplicate bytes, ambiguous OCR references, and wrong-role uploads block drafting with honest explanations;
+- keyboard-only and screen-reader paths reach upload, comparison, live invalidation announcements, review, and clear case;
+- existing V1/V2 single-letter and refusal flows remain unaffected.

@@ -211,3 +211,104 @@ cache: `src/web/src/lib/translate.ts`; React hook:
 - Written dates parse in Spanish ("29 de enero de 2027") and Greek with or
   without accents. Numeric dates like 29/01/2027 are still not parsed, because
   the day/month order is ambiguous.
+
+## V3 case investigation contract (`plainpaper.case/v1`)
+
+Status: **frozen in M0** (2026-12-17) as `plainpaper.case/v1` (see
+[decision 0004](decisions/0004-v3-case-comparison-and-reply.md)). Breaking
+changes require versioning the contract before parallel merges.
+
+Source of truth: `src/web/src/lib/case/types.ts` and offline fixtures in
+`tests/case-fixtures.ts` (validated by `tests/case-contract.test.ts`).
+
+### Core objects
+
+- **`CaseState`**: ephemeral `caseId`, monotonically increasing `revision`,
+  two `CaseSlot`s (`bill` and `receipt`) each with its own monotonic
+  `generation`, active `CaseDocument`s, pending/error state, derived
+  `CaseFinding[]`, `verdict`, `draft`, version-bound `approval`, and
+  `lastInvalidation` (for live-region announcements). No persistent store.
+- **`CaseDocument`**: immutable `id` (`sha256:<prefix>`) and full hex
+  `contentDigest` bound to raw image bytes (identical bytes cannot count
+  twice), requested `role` (`'bill' | 'receipt'`), `detectedRole`,
+  `origin` (`mode: 'live' | 'fixture'`, `intake: 'photo' | 'paper_lab' | 'fixture'`),
+  `readStatus` (`'ready' | 'refused' | 'failed'`), `ocr` (`text`, `PhotoLine[]`,
+  `language`), optional browser `image` handle (caller owns and revokes the
+  Blob URL on replace/clear), `facts[]`, `issues[]`, `injectionSpans[]`, and
+  sanitized `receipt` (`CaseExtractionReceipt`, separating extractor and skeptic
+  outcomes).
+- **`CaseFact`**: `id`, `documentId`, role-specific `field`
+  (`issuer | recipient | amount | payment_reference | transaction_id | issue_date | due_date | completed_date | payment_status`),
+  `status` (`anchored | ambiguous | unresolved | conflicting`), `rawValue`,
+  `labelQuote`, typed value (`party` with conservative whitespace/case
+  normalization, `money` in integer minor units + explicit currency,
+  `reference` preserving leading zeros with no fuzzy `O`→`0` correction,
+  unambiguous ISO `date`, or `payment_status`), and local `CaseFactAnchor`
+  (`valueSpan`, `contextSpan`, OCR `bounds`, `lines`). Ambiguous/unresolved
+  facts carry `anchor: null` and `typedValue: null`.
+- **`CaseFinding`**: stable `ruleId` (`CASE_FINDING_RULE_IDS`), `outcome`
+  (`blocked | conflict | insufficient | chronology_blocked | match`), priority
+  `1..5`, `field`, plain-language `headline` and `reason`,
+  `supportingFactIds`, `conflictingFactIds`, and optional character-level
+  `diff` (`CaseValueDiff`). Derived purely from current active evidence —
+  never model confidence and never appended across revisions.
+- **`CaseDraft` & `CaseApprovalBinding`**: ordered allowlisted `CaseClause[]`
+  (`bill_request`, `receipt_details`, `confirm_crediting`,
+  `request_updated_statement`) with citations, `sourceIndex`,
+  `attachmentChecklist`, exact `renderedText`, deterministic `draftDigest`, and
+  `footerNotice` (`"Only the issuer can confirm your balance."`). Approval binds
+  to `{ caseId, revision, draftDigest, selectedClauseIds, documentIds, approvedAt }`
+  — never a bare boolean.
+
+### Synchronous invalidation rules
+
+Add, replace, remove, retry, clause-selection toggle, or clear:
+1. Increment `revision` synchronously (and slot `generation` on slot changes).
+2. Revoke `draft` (on document change) and `approval` immediately; disable export.
+3. Cancel superseded network work (`AbortController`) and discard any late
+   `RESOLVE_READ` / `FAIL_READ` whose `generation` does not match the slot's
+   current `generation`. A late success can never overwrite a newer failure or
+   replacement.
+4. Recompute findings purely from active evidence while preserving unaffected
+   slot reads. Recheck `verifyExportPermission` at copy/print time.
+
+### Endpoint and failure codes
+
+- **`POST /api/case/read`** (proxied in `src/web/vite.config.ts` on the same
+  `VITE_PLAINPAPER_JUDGE_PHOTO=1` loopback `127.0.0.1` gate as `/api/photo`;
+  never exposed in production browser builds)
+  - Request: raw `image/jpeg` or `image/png` bytes with required header
+    `x-plainpaper-case-role: bill | receipt`. No expected labels, flags, or
+    answer keys are accepted (Paper Lab uses this exact raw-byte intake).
+  - Response: `CaseReadApiResponse` (`contract_version: 'plainpaper.case/v1'`),
+    returning `{ ok: true, document: CaseDocumentWire }` or
+    `{ ok: false, error: CaseReadError, document?: CaseDocumentWire | null }`.
+- **Typed failure codes (`CASE_READ_FAILURE_CODES`)**:
+  `unsupported_type`, `too_large`, `image_too_large`, `empty_file`,
+  `image_unreadable`, `ocr_empty`, `garbled_text`, `ocr_timeout`, `ocr_failed`,
+  `text_too_long`, `tool_unavailable`, `live_disabled`, `invalid_role`,
+  `rate_limited`, `extractor_timeout`, `extractor_failed`, `extractor_invalid`,
+  `skeptic_required_failed`, `hostile_document`, `wrong_role`, `network_error`,
+  `cancelled`, `malformed_response`.
+
+### Agreed module exports and UI callbacks
+
+- **M1 (`src/web/src/lib/case/read.ts`)**: `readCaseDocument` (`ReadCaseDocumentFn`),
+  `releaseCaseDocumentMedia` (`ReleaseCaseDocumentMediaFn`). Live intake is
+  narrowed to `CaseLiveIntake` (`'photo' | 'paper_lab'`).
+- **M2 (`src/web/src/lib/case/compare.ts`, `state.ts`)**: `compareCase`
+  (`CompareCaseFn`, taking `CaseState['slots']` so empty, reading, ready, and
+  document-less failed slots are distinct), `createInitialCaseState`
+  (`CreateInitialCaseStateFn`), `transitionCase` (`TransitionCaseFn`, accepting
+  optional `CaseTransitionOptions` with `{ compare?, buildDraft? }` so M2 and
+  M3 stay decoupled), `isApprovalValidForCase` (`IsApprovalValidForCaseFn`).
+- **M3 (`src/web/src/lib/case/response.ts`, `src/web/src/components/case/ResponseReview.tsx`)**:
+  `buildCaseDraft` (`BuildCaseDraftFn`), `verifyExportPermission`
+  (`VerifyExportPermissionFn`, accepting optional `draft` and `approval`
+  overrides to test stale/replayed approvals), `renderCaseDraftText`
+  (`RenderCaseDraftTextFn`), `renderCasePrintDocument`
+  (`RenderCasePrintDocumentFn`).
+- **M4 (`src/web/src/components/case/Case*.tsx`)**: `CaseUiCallbacks`
+  (`onSubmitPhoto`, `onRetrySlot`, `onRemoveSlot`, `onClearCase`,
+  `onSelectFact`, `onToggleOptionalClause`, `onApproveDraft`,
+  `onRevokeApproval`, `onCopyDraft`, `onPrintDraft`).
