@@ -1,11 +1,11 @@
 {
   "mode": "real OCR / mocked upstream",
-  "commit": "7ad76dfa34e0b6f04077bf9b5dc4a4700b5de058",
+  "commit": "b5b27e7610d51968ad7bea57c24ae529dd2820ea",
   "dirty": false,
   "coldStart": {
     "helperPrebuiltBefore": false,
     "helperBuiltByFirstRequest": true,
-    "firstPhotoRequestMs": 25080,
+    "firstPhotoRequestMs": 25126,
     "helperPreparationCapMs": 30000,
     "warmupIncludedInPreparation": true,
     "ocrCapMs": 15000,
@@ -18,7 +18,7 @@
       "mode": "real OCR / mocked upstream",
       "fixture": "full-denial",
       "device": "emulated Chromium 1280×900",
-      "elapsedMs": 277,
+      "elapsedMs": 288,
       "outcome": "deadline box aligned; contact match",
       "model": "judge-acceptance-mocked-upstream"
     },
@@ -26,7 +26,7 @@
       "mode": "real OCR / mocked upstream",
       "fixture": "payment-demand",
       "device": "emulated Chromium 1280×900",
-      "elapsedMs": 225,
+      "elapsedMs": 218,
       "outcome": "printed phone boxed; mismatch",
       "model": "judge-acceptance-mocked-upstream"
     },
@@ -42,7 +42,7 @@
       "mode": "real OCR / mocked upstream",
       "fixture": "full-denial",
       "device": "emulated Chromium 390×844",
-      "elapsedMs": 282,
+      "elapsedMs": 299,
       "outcome": "deadline box aligned; contact match",
       "model": "judge-acceptance-mocked-upstream"
     },
