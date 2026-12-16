@@ -111,7 +111,7 @@ injectionSpans: { excerpt; start; end; pattern; bounds? }[]
 - The client (`withSanitizedTrust`) drops any span whose offsets do not match
   the source text exactly, and drops malformed telemetry whole.
 - Optional request header `x-plainpaper-issuer: <directory key>` picks the
-  issuer outside the letter; otherwise the earliest printed issuer name in
+  issuer outside the letter; otherwise a directory name printed in the letterhead (first two non-empty lines) of
   `src/web/src/lib/reference/public-directory.ts` is used. A match never
   authenticates a letter.
 - Env: `FIREWORKS_SKEPTIC_MODEL` (default: extractor model),
