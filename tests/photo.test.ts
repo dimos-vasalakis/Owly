@@ -1114,6 +1114,9 @@ test(
   'macOS Vision: valid JPEG/PNG and EXIF-rotated photos keep corrected preview geometry and blank stays empty',
   { skip: process.platform !== 'darwin' },
   async () => {
+    // The host's first Vision call after a cold cache can take >15 s; the
+    // production 15 s cap is exercised elsewhere. Keep this geometry test robust.
+    const visionTimeoutMs = 60_000;
     const fixtures = await mkdtemp(join(tmpdir(), 'pp-photo-fixtures-'));
     const tmpRoot = await mkdtemp(join(tmpdir(), 'pp-photo-ocr-'));
     try {
@@ -1129,7 +1132,7 @@ test(
       const rotatedBuffer = await readFile(made.rotated!);
       const blankBuffer = await readFile(made.blank!);
 
-      const png = await ocrPhotoBuffer(pngBuffer, 'image/png', { tmpDir: tmpRoot });
+      const png = await ocrPhotoBuffer(pngBuffer, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
       assert.equal(png.ok, true);
       if (!png.ok) return;
       assert.match(png.text, /January 14, 2027/);
@@ -1145,14 +1148,14 @@ test(
       const preview = Buffer.from(png.imageBase64, 'base64');
       assert.deepEqual(inspectImageHeader(preview), { mime: 'image/png', width: 1000, height: 1400 });
 
-      const jpg = await ocrPhotoBuffer(jpgBuffer, 'image/jpeg', { tmpDir: tmpRoot });
+      const jpg = await ocrPhotoBuffer(jpgBuffer, 'image/jpeg', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
       assert.equal(jpg.ok, true);
       if (!jpg.ok) return;
       assert.match(jpg.text, /January 14, 2027/);
       assert.equal(jpg.width, 1000);
       assert.equal(jpg.height, 1400);
 
-      const rotated = await ocrPhotoBuffer(rotatedBuffer, 'image/jpeg', { tmpDir: tmpRoot });
+      const rotated = await ocrPhotoBuffer(rotatedBuffer, 'image/jpeg', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
       assert.equal(rotated.ok, true);
       if (!rotated.ok) return;
       assert.match(rotated.text, /January 14, 2027/);
@@ -1160,12 +1163,12 @@ test(
       assert.equal(rotated.height, 1400);
       const rotatedPreview = Buffer.from(rotated.imageBase64, 'base64');
       assert.deepEqual(inspectImageHeader(rotatedPreview), { mime: 'image/png', width: 1000, height: 1400 });
-      const previewOcr = await ocrPhotoBuffer(rotatedPreview, 'image/png', { tmpDir: tmpRoot });
+      const previewOcr = await ocrPhotoBuffer(rotatedPreview, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
       assert.equal(previewOcr.ok, true);
       if (previewOcr.ok) assert.match(previewOcr.text, /January 14, 2027/);
 
       upstreamCalls = 0;
-      const full = await liveServer.handlePhoto(pngBuffer, 'image/png', { tmpDir: tmpRoot });
+      const full = await liveServer.handlePhoto(pngBuffer, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
       assert.equal(full.status, 200);
       const fullBody = full.body as { result: ExtractionResult; photo?: { width: number; height: number } };
       assert.equal(fullBody.result.kind, 'card');
@@ -1174,7 +1177,7 @@ test(
       assert.equal(upstreamCalls, 1);
 
       upstreamCalls = 0;
-      const blank = await liveServer.handlePhoto(blankBuffer, 'image/png', { tmpDir: tmpRoot });
+      const blank = await liveServer.handlePhoto(blankBuffer, 'image/png', { tmpDir: tmpRoot, timeoutMs: visionTimeoutMs });
       assert.equal(blank.status, 200);
       const blankBody = blank.body as { result: ExtractionResult };
       assert.equal(blankBody.result.kind, 'failure');
