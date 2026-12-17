@@ -2,6 +2,8 @@
 
 **Implementation brief · December 17, 2026 · baseline `6c3da83` · Indie / Open + Closed**
 
+> **Podium upgrade addendum (Dec 17, 2026):** Extended by [Decision 0005](decisions/0005-v3-parallel-triage-and-unified-flow.md) and tracked in [FINAL-SPRINT.md](FINAL-SPRINT.md). On top of the shipped M0–M5 baseline (`b7a5762`), the target release unifies **V2 notice vetting → "I already paid" → parallel multi-receipt triage (3–5 candidate receipts fanned out via Fireworks Ultra-Fast) → deterministic `EN · ES · ΕΛ` verdict toggle** while preserving synchronous invalidation and all hard safety boundaries. Cut order if time-constrained: drop `EN · ES · ΕΛ` comparison copy → drop V2-to-V3 handoff bridge → fall back to single-pair replacement, never cutting safety or synchronous invalidation.
+
 Proposal, not a release report. All V3 gates are open. The pitch describes the target; only ship claims demonstrated on the submitted version. Keep [V2](V2-PODIUM-PLAN.md) working. This document does not approve production use, change the registered category, or authorize external spending, publishing or submission.
 
 ## The bet

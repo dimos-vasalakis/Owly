@@ -2,7 +2,9 @@
 
 Public build repository for the **Fireworks Ultra-fast Buildathon**, Indie track, Open + Closed.
 
-**Does this receipt belong to this bill?** PlainPaper compares the printed details, shows where they differ and helps you ask the issuer whether a payment was credited. Change the evidence and the old reply is withdrawn.
+**Vet the notice. Check the receipt.** PlainPaper vets confusing official notices for traps (verified deadlines, IBAN checksums, sourced phone checks, prompt-injection blocking, and `EN · ES · ΕΛ` ink-locked reading), compares printed bill and receipt details side by side, and helps you ask the issuer whether a payment was credited. Change the evidence and the old reply is withdrawn immediately.
+
+> **Current build vs. final sprint target:** The shipped build below provides both the V2 single-letter trust engine and the V3 two-document bill-and-receipt comparison. [Decision 0005](docs/decisions/0005-v3-parallel-triage-and-unified-flow.md) and [FINAL-SPRINT.md](docs/FINAL-SPRINT.md) track the final sprint unification: V2 notice vetting → "I already paid" → parallel multi-receipt triage (3–5 candidates via Fireworks Ultra-Fast) → deterministic `EN · ES · ΕΛ` comparison verdicts.
 
 ## Try the two-document check
 

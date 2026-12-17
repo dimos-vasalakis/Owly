@@ -205,3 +205,20 @@ For supported layouts, re-read the complete labelled OCR field around the candid
 - conflicting within-page IDs, hostile instructions, duplicate bytes, ambiguous OCR references, and wrong-role uploads block drafting with honest explanations;
 - keyboard-only and screen-reader paths reach upload, comparison, live invalidation announcements, review, and clear case;
 - existing V1/V2 single-letter and refusal flows remain unaffected.
+
+## V3.5 podium upgrade — Unified notice vetting, parallel receipt triage & EN/ES/ΕΛ verdicts (target)
+
+Extends V3 per [decision 0005](decisions/0005-v3-parallel-triage-and-unified-flow.md). **Target scope (pending #17 and #10); do not claim as shipped until verified.**
+
+### Unified user story
+
+1. **Vet the incoming notice (V2):** Upload or photograph a final notice. PlainPaper verifies printed facts, checks IBAN checksums, checks phone numbers against the sourced directory, blocks printed prompt injections, and supports instant `EN · ES · ΕΛ` reading locked to the English ink.
+2. **Triage candidate receipts in parallel (V3.5):** Click **"I already paid — check my receipts"** without re-uploading the notice. Drop **3–5 candidate receipts/statements** at once. Fireworks Ultra-Fast fans out parallel extractor + skeptic passes across the stack, and local deterministic rules classify each receipt (`match`, `conflict`, `insufficient`, `blocked`).
+3. **Inspect, switch language, and review:** Caregivers can flip the verdict, mismatch explanations, and checklist between `EN · ES · ΕΛ` deterministically (`0ms` fixed copy) while the cited reconciliation request remains in English for the issuer.
+4. **Synchronous revocation:** Removing, replacing, or deselecting the matching receipt revokes the draft and approval immediately before any new model response completes.
+
+### Hard invariants
+
+- No combining partial receipts or merging different billing periods.
+- Bounded parallel fan-out only; late responses from superseded generations cannot overwrite newer state or restore revoked approvals.
+- Deterministic `EN · ES · ΕΛ` verdict copy never alters printed references, amounts, dates, or OCR highlight offsets.

@@ -45,7 +45,7 @@ The live comparison uses local Mac Vision OCR, parallel Fireworks extraction and
 | `node scripts/case-kit-ocr.mjs` → 30/30 fields | Mac Vision on five rendered sheets with known candidates |
 | `node scripts/case-benchmark.ts --offline --no-write` → 24/24 expected verdicts, zero false supports or stale exports | Fixture behavior only; **no live V3 score yet** |
 
-**Not shipped:** the unified journey, measured live photo results, final judge verification, video and submission confirmation. Static builds are sample-only for comparison. [Live setup](../README.md#try-the-two-document-check) needs macOS, Swift, server-side credentials and explicit spend approval. OCR text leaves the machine. Use fictional pages, never personal documents.
+**Not shipped:** the unified notice-vetting → receipt-triage journey (#10), the parallel multi-receipt triage engine + deterministic `EN · ES · ΕΛ` comparison copy (#17, [Decision 0005](decisions/0005-v3-parallel-triage-and-unified-flow.md)), measured live photo & parallel fan-out results (#11), final judge verification (#12), video (#13) and submission confirmation (#14). Static builds are sample-only for comparison. [Live setup](../README.md#try-the-two-document-check) needs macOS, Swift, server-side credentials and explicit spend approval. OCR text leaves the machine. Use fictional pages, never personal documents.
 
 ## Who does what (Athens time, proposed owners)
 
@@ -53,23 +53,24 @@ The live comparison uses local Mac Vision OCR, parallel Fireworks extraction and
 |---|---|---|
 | Thu morning | Both · [#8 Nexus](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/8) | Confirm Indie / Open + Closed against registration, record each builder's real coding contribution privately. Runtime API traffic is not coding-agent proof. |
 | Thu morning | First awake · [#9 photos](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/9) | Follow [exact slots](../evaluation/cases/README.md): ten pairs, 20 photos, independent capture where possible. Keep photos out of Git. |
-| Thu–Fri | Product owner · [#10 journey](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/10) | A first-time user can find the discrepancy and explain what to do without coaching. |
-| Fri | Evaluation owner · [#11 live proof](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/11) | Approval first. Report actual counts, failures and latency, photographed vs rendered. No tuning on held-out data. |
-| Thu and Sat | Non-author · [#12 reproduction](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/12) | Clean clone, no-key path, live path, failure recovery and signed-out links tested on final commit. |
+| Thu–Fri | Logic/Runtime · [#17 parallel triage](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/17) | Bounded parallel multi-receipt triage (3–5 candidates via Fireworks Ultra-Fast, reusing `compare.ts`), synchronous revocation on active-match change/removal, and deterministic `EN · ES · ΕΛ` verdict copy (`ui-copy.ts`), with unit tests passing. |
+| Thu–Fri | Product owner · [#10 journey](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/10) | Unified flow: vet notice (V2 traps + `EN · ES · ΕΛ`) → "I already paid" without re-upload → drop 3–5 receipts for parallel triage → inspect diff/ink → review cited English reply. A first-time user can find the discrepancy and explain what to do without coaching. |
+| Fri | Evaluation owner · [#11 live proof](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/11) | Approval first. Report actual counts, failures, and latency (photographed vs rendered, plus parallel stack vs sequential fan-out timing). No tuning on held-out data. |
+| Thu and Sat | Non-author · [#12 reproduction](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/12) | Clean clone, no-key path, live path, unified + multi-receipt triage + `EN · ES · ΕΛ` toggle, failure recovery and signed-out links tested on final commit. |
 | Fri–Sat | Narrator · [#13 video](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/13) | Three clean rehearsals, then record [the pitch](PITCH.md) on frozen UI. Check actual playback. |
 | Sun Dec 20 by 18:00 | One designated submitter · [#14 submission](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/14) | Review [copy](SUBMISSION-DRAFT.md), submit once, verify status, save timestamped entry and SHA privately. |
 
 Work on separate feature branches. Post **done / evidence / blocked / next** on the issue. Use small reviewed PRs; never post account evidence in this public repo. Older issue numbers in historical plans are not this queue.
 
-## Product brief for #10 · proposed, not current behavior
+## Product brief for #10 & #17 · proposed (Decision 0005), not current behavior
 
-**One story: “Does this receipt belong to this bill?”** Start with a bill, offer “I've already paid” to add a receipt without re-uploading, then show the verdict, both source lines and one action. Don't invent a debt or deadline. Keep “Just read a letter” secondary. Hide samples, Paper Lab and diagnostics behind demo controls, with a discoverable no-key route. Preserve keyboard focus, readable mobile text and non-color cues.
+**One unified story: vet the final notice, then triage your receipts in seconds.** Start with a final notice (V2 trust engine: verified deadline, IBAN mod-97, sourced phone directory, ink-anchored prompt-injection blocking, and instant `EN · ES · ΕΛ` reading locked to the English ink). Offer **"I already paid — check my receipts"** without re-uploading the notice. Let the user drop **3–5 candidate receipts/statements** at once and fan out Fireworks Ultra-Fast in parallel across the stack, classifying each candidate (`match`, `conflict`, `insufficient`, `blocked`), then show the verdict, both source lines, deterministic `EN · ES · ΕΛ` verdict toggle, and one next action. Keep the drafted reply in English for the issuer. Keep standalone letter reading reachable, and hide samples, Paper Lab, and diagnostics behind demo controls with a discoverable no-key route. Preserve keyboard focus, readable mobile text, and non-color cues.
 
-- **Conflict:** show the two labelled values and differing digit; offer replacement, not a reply.
-- **Insufficient or blocked:** name the missing or unsafe evidence and the next safe step. Never override a block.
-- **Supported:** offer review, not “paid”. Changing either input invalidates approval even if the next read fails.
+- **Conflict:** show the two labelled values and differing digit (including *"Right digits, wrong field"* when the bill reference appears only as a bank transaction ID); offer replacement/selection, not a reply.
+- **Insufficient or blocked:** name the missing or unsafe evidence (cropped, pending, wrong billing period, hostile) and the next safe step. Never override a block and never merge multiple receipts into a combined total.
+- **Supported:** offer review of the cited English reconciliation request, never "paid" or "settled". Removing, replacing, or deselecting the matching receipt revokes approval synchronously even if the next read fails.
 
-If bridging the reader and comparison risks duplicate inference or stale state, ship a comparison-first landing using the existing workspace. Cut the bridge before cutting safety. No multi-receipt, chat, dashboard or new service. Freeze by Saturday morning; after that fix only safety, access or demo blockers. Unsafe exports stop release. If live proof is incomplete, narrow claims and disclose limits; never present playback or samples as live.
+**Cut order before Saturday morning freeze:** cut `EN · ES · ΕΛ` comparison copy first, then the V2-to-V3 handoff bridge (shipping a comparison-first home), then fall back to single-pair replacement—never cut safety or synchronous invalidation. No chatbot, auto-send, accounts, or new external services. After Saturday freeze, fix only safety, access, or demo blockers. Unsafe exports stop release. If live proof is incomplete, narrow claims and disclose limits; never present playback or samples as live.
 
 ## Eligibility is a separate gate
 

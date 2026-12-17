@@ -30,19 +30,24 @@ PlainPaper Access
 
 ## Tagline (≤ 1 line)
 
-PlainPaper checks a receipt against a bill, shows where the details differ and drafts a reply only while the evidence supports it.
+PlainPaper vets official notices for traps, triages candidate receipts in parallel via Fireworks Ultra-Fast, and drafts a reply only while the paper supports it.
 
 ## Description
 
-**Problem.** A final notice arrives after a transfer. The receipt has the right amount and even the right digits. But are they the payment reference, or just the bank's transaction ID?
+**Problem.** A final notice arrives in bureaucratic English after a transfer. A family member who reads another language has several bank receipts—two for the exact same amount, and one even has the bill's six digits printed as the bank's transaction ID while the payment reference is one digit off.
 
-**What we built.** Compare two photos, inspect the original lines and review a request asking whether the payment was credited. Replacing a page withdraws the draft and approval immediately. Only the issuer can confirm the balance.
+**What we built.** PlainPaper unifies notice vetting and receipt triage in one evidence-gated flow:
+1. **Vet the notice:** verify deadlines and amounts on the printed ink, check IBAN checksums and sourced official phone numbers, block printed prompt injections, and flip the verdict to English, Spanish, or Greek in milliseconds without altering verified facts.
+2. **Triage candidate receipts in parallel:** drop one or multiple candidate receipts without re-uploading the notice. PlainPaper fans out parallel Fireworks extraction and skeptic checks, isolates the matching completed receipt, flags wrong-field/off-by-one references and cropped pages, and unlocks a cautious cited reply asking whether the payment was credited.
+3. **Evidence-governed permission:** removing or replacing the supporting receipt withdraws the draft and approval immediately—before the next model response finishes. Nothing is sent automatically, and only the issuer can confirm the balance.
 
-**How it works.** Local Vision OCR reads the images. Fireworks runs extraction and a second check in parallel. Local rules validate labelled values, compare dates, amount, currency, parties, transfer status and payment reference, then assemble a cited request from approved sentence templates.
+**How it works.** Local macOS Vision OCR reads photographed pages. Fireworks runs extraction and a second skeptic pass in parallel across candidate documents. Local deterministic rules validate labelled values, IBAN checksums, phone directories, dates, amount/currency, parties, transfer status, and payment references (distinct from bank transaction IDs), then assemble a cited request from allowlisted sentence templates.
 
 **Accessibility.** Keyboard-only flow, visible focus, semantic headings,
-live announcements, high-contrast and large-text modes, no color-only
+live announcements, high-contrast and large-text modes, deterministic `EN · ES · ΕΛ` copy switching, no color-only
 meaning. Designed for accessibility; not yet validated with disabled users.
+
+*(Note to submitter before pasting: verify #17 and #10 landed on the final SHA; if any Decision 0005 upgrade was cut before freeze, trim the corresponding wording in Tagline, What we built, How it works, and Accessibility so every claim matches the submitted commit.)*
 
 **Nexus — complete before submitting.** Name the actual coding agent and registered model option, one concrete task, the resulting change and how it was tested. Separate coding-agent evidence from runtime inference.
 
@@ -62,6 +67,9 @@ Only the comparison row below tests the V3 case flow. Earlier reader and CLI evi
 | Claim | Evidence | Type |
 | --- | --- | --- |
 | Comparison, stale approvals and export checks | `tests/case-integration.test.ts`, `scripts/case-acceptance.mjs` | stubbed OCR and models |
+| Parallel multi-receipt triage & EN/ES/ΕΛ verdict copy | _pending #17 and #10_ (`docs/decisions/0005-v3-parallel-triage-and-unified-flow.md`) | planned |
+| Live parallel fan-out & held-out photo benchmark | _pending #11_ | planned |
+| V2 38-letter live benchmark vs. naive LLM | `evaluation/benchmark/latest.md` and `latest.jsonl` | live benchmark |
 | Live extraction via Nexus | `evaluation/nexus/matrix-live.md` and `matrix-live.jsonl` (five synthetic CLI cases) | live CLI |
 | Labeled live reading in the browser | `docs/LIVE-RUNTIME.md`; synthetic browser cue run in `docs/DEMO-REHEARSAL.md` | unit + stub + live rehearsal |
 | Evidence must match the letter | `src/web/src/lib/verify.ts`, `tests/validators.test.ts` | unit |
