@@ -22,10 +22,12 @@ import type {
   CaseFactTypedValue,
   CaseFinding,
   CaseFindingRuleId,
+  CaseReceiptCandidate,
   CaseSlot,
   CaseState,
   CaseValueDiff,
   CompareCaseFn,
+  RankReceiptCandidatesFn,
 } from './types.ts';
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -977,4 +979,69 @@ export const compareCase: CompareCaseFn = (slots: CaseState['slots']): CaseCompa
     findings: allFindings,
     canDraft: true,
   };
+};
+
+function candidateRankPriority(candidate: CaseReceiptCandidate): 1 | 2 | 3 | 4 | 5 | 6 {
+  if (candidate.slot.status === 'reading' || candidate.slot.status === 'empty') {
+    return 6;
+  }
+
+  const comparison = candidate.comparison;
+  if (!comparison) {
+    return 6;
+  }
+
+  switch (comparison.verdict) {
+    case 'match_ready':
+      return 1;
+    case 'conflict':
+      return 2;
+    case 'chronology_blocked':
+      return 3;
+    case 'insufficient':
+      return 4;
+    case 'blocked': {
+      const onlyPendingOrFailed =
+        comparison.findings.length > 0 &&
+        comparison.findings.every(
+          (finding) =>
+            finding.ruleId === 'document.pending' || finding.ruleId === 'document.failed',
+        );
+      if (candidate.slot.status === 'failed' && onlyPendingOrFailed) {
+        return 6;
+      }
+      return 5;
+    }
+    case 'needs_documents':
+      return 6;
+  }
+}
+
+/**
+ * Deterministically rank receipt candidates for triage display without mutating inputs.
+ *
+ * Priority order:
+ *   1. match_ready
+ *   2. conflict
+ *   3. chronology_blocked
+ *   4. insufficient
+ *   5. blocked (hostile, wrong_role, duplicate_bytes, internal_contradiction)
+ *   6. reading / failed / needs_documents
+ *
+ * Ties preserve original input order (stable sort) and receive 1-based `rank`.
+ */
+export const rankReceiptCandidates: RankReceiptCandidatesFn = (
+  candidates: readonly CaseReceiptCandidate[],
+): CaseReceiptCandidate[] => {
+  return candidates
+    .map((candidate, originalIndex) => ({
+      candidate,
+      originalIndex,
+      priority: candidateRankPriority(candidate),
+    }))
+    .sort((a, b) => a.priority - b.priority || a.originalIndex - b.originalIndex)
+    .map((entry, index) => ({
+      ...entry.candidate,
+      rank: index + 1,
+    }));
 };

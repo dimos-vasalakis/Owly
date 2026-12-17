@@ -492,7 +492,11 @@ export type CaseInvalidationTrigger =
   | 'case_cleared'
   | 'read_failed'
   | 'evidence_changed'
-  | 'clause_selection_changed';
+  | 'clause_selection_changed'
+  | 'candidate_selected'
+  | 'candidate_removed'
+  | 'candidate_replaced'
+  | 'triage_cleared';
 
 export interface CaseInvalidationEvent {
   trigger: CaseInvalidationTrigger;
@@ -661,3 +665,291 @@ export interface CaseUiCallbacks {
   onCopyDraft: () => Promise<boolean>;
   onPrintDraft: () => boolean;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Issue #17 (Decision 0005): Multi-receipt triage, batch fan-out & copy     */
+/* ------------------------------------------------------------------------- */
+
+export const CASE_MAX_RECEIPT_CANDIDATES = 5 as const;
+export const CASE_DEFAULT_BATCH_CONCURRENCY = 3 as const;
+export const CASE_MAX_BATCH_CONCURRENCY = 4 as const;
+
+export const CASE_COPY_LANGUAGES = ['en', 'es', 'el'] as const;
+export type CaseCopyLanguage = (typeof CASE_COPY_LANGUAGES)[number];
+
+export interface CaseReceiptCandidate {
+  candidateId: string;
+  label: string;
+  slot: CaseSlot;
+  comparison: CaseComparisonResult | null;
+  /** Deterministic 1-based triage rank (1 = best / highest priority). */
+  rank: number;
+}
+
+export interface CaseTriageBatchTelemetry {
+  totalCandidates: number;
+  completed: number;
+  failed: number;
+  concurrency: number;
+  wallTimeMs: number | null;
+  sumDocMs: number | null;
+  /** Sum of provider-reported costs; null when any answered call omitted cost. */
+  totalCostUsd: number | null;
+  models: string[];
+}
+
+export const CASE_TRIAGE_ERROR_CODES = [
+  'max_candidates_exceeded',
+  'duplicate_document_bytes',
+  'candidate_not_found',
+] as const;
+export type CaseTriageErrorCode = (typeof CASE_TRIAGE_ERROR_CODES)[number];
+
+export interface CaseTriageError {
+  code: CaseTriageErrorCode;
+  message: string;
+  candidateId?: string;
+  duplicateOfId?: string;
+}
+
+export interface CaseTriageState {
+  contractVersion: CaseContractVersion;
+  caseId: string;
+  /** Monotonically incremented on every state change affecting evidence, selection, or approval. */
+  revision: number;
+  bill: CaseSlot;
+  candidates: CaseReceiptCandidate[];
+  activeCandidateId: string | null;
+  /** True when the user explicitly selected the active candidate. */
+  manualSelection: boolean;
+  /** True when 2+ candidates independently evaluate to `match_ready`; never combined. */
+  hasMultipleMatches: boolean;
+  batchTelemetry: CaseTriageBatchTelemetry | null;
+  /**
+   * Standard single-pair `CaseState` kept in sync with `(bill, activeCandidate)`
+   * so `buildCaseDraft`, `isApprovalValidForCase`, and `verifyExportPermission`
+   * work unchanged.
+   */
+  activeCase: CaseState;
+  lastError: CaseTriageError | null;
+  lastInvalidation: CaseInvalidationEvent | null;
+}
+
+export interface CaseTriageCandidateInput {
+  candidateId: string;
+  label: string;
+  intake: CaseReadOrigin['intake'];
+  startedAt: string;
+  /** Optional already-read document (e.g. offline fixtures or pre-read candidate). */
+  document?: CaseDocument | null;
+}
+
+export type CaseTriageAction =
+  | {
+      type: 'ADD_CANDIDATES';
+      candidates: readonly CaseTriageCandidateInput[];
+    }
+  | {
+      type: 'SELECT_CANDIDATE';
+      candidateId: string | null;
+    }
+  | {
+      type: 'REMOVE_CANDIDATE';
+      candidateId: string;
+    }
+  | {
+      type: 'REPLACE_CANDIDATE';
+      candidateId: string;
+      label: string;
+      intake: CaseReadOrigin['intake'];
+      startedAt: string;
+      document?: CaseDocument | null;
+    }
+  | {
+      type: 'RESOLVE_CANDIDATE_READ';
+      candidateId: string;
+      generation: number;
+      document: CaseDocument;
+    }
+  | {
+      type: 'FAIL_CANDIDATE_READ';
+      candidateId: string;
+      generation: number;
+      error: CaseReadError;
+      document?: CaseDocument | null;
+    }
+  | {
+      type: 'SET_BILL_FROM_VETTED';
+      sourceLabel: string;
+      intake: CaseReadOrigin['intake'];
+      startedAt: string;
+      /** Provide a pre-read CaseDocument to set the bill ready immediately, or omit to start reading. */
+      document?: CaseDocument | null;
+    }
+  | {
+      type: 'START_BILL_READ';
+      sourceLabel: string;
+      intake: CaseReadOrigin['intake'];
+      startedAt: string;
+    }
+  | {
+      type: 'RESOLVE_BILL_READ';
+      generation: number;
+      document: CaseDocument;
+    }
+  | {
+      type: 'FAIL_BILL_READ';
+      generation: number;
+      error: CaseReadError;
+      document?: CaseDocument | null;
+    }
+  | {
+      type: 'REMOVE_BILL';
+    }
+  | {
+      type: 'SET_OPTIONAL_CLAUSES';
+      selectedOptionalClauseIds: CaseClauseId[];
+    }
+  | {
+      type: 'APPROVE_DRAFT';
+      approvedAt: string;
+    }
+  | {
+      type: 'REVOKE_APPROVAL';
+    }
+  | {
+      type: 'RECORD_BATCH_TELEMETRY';
+      telemetry: CaseTriageBatchTelemetry | null;
+    }
+  | {
+      type: 'CLEAR_TRIAGE';
+      newCaseId?: string;
+    };
+
+export type CreateInitialTriageStateFn = (caseId?: string) => CaseTriageState;
+
+export type TransitionTriageStateFn = (
+  state: CaseTriageState,
+  action: CaseTriageAction,
+  options?: CaseTransitionOptions,
+) => CaseTriageState;
+
+export type RankReceiptCandidatesFn = (
+  candidates: readonly CaseReceiptCandidate[],
+) => CaseReceiptCandidate[];
+
+/* Parallel batch fan-out & V2 -> V3 notice handoff (M17-2) */
+
+export interface CaseBatchReadItem {
+  candidateId: string;
+  generation: number;
+  file: Blob | File;
+  intake?: CaseLiveIntake;
+  /** Optional per-candidate abort signal so replacing/removing one receipt cancels only it. */
+  signal?: AbortSignal;
+}
+
+export interface CaseBatchCandidateOutcome {
+  candidateId: string;
+  generation: number;
+  result: CaseReadClientResult;
+  elapsedMs: number;
+}
+
+export interface CaseBatchReadOptions {
+  /** Bounded concurrency (default 3, clamped to [1, 4]). */
+  concurrency?: number;
+  /** Batch-wide abort signal (cancels all queued and in-flight reads). */
+  signal?: AbortSignal;
+  /** Fired progressively as each candidate finishes. */
+  onCandidateResult?: (
+    candidateId: string,
+    generation: number,
+    result: CaseReadClientResult,
+  ) => void;
+  /** Optional override for `readCaseDocument` (primarily for deterministic tests). */
+  readDocument?: ReadCaseDocumentFn;
+  fetchImpl?: typeof fetch;
+  createObjectURL?: (blob: Blob) => string;
+  /** Monotonic clock for deterministic timing in tests; defaults to performance.now / Date.now. */
+  now?: () => number;
+}
+
+export interface CaseBatchReadResult {
+  outcomes: CaseBatchCandidateOutcome[];
+  telemetry: CaseTriageBatchTelemetry;
+}
+
+export type ReadReceiptsInParallelFn = (
+  items: readonly CaseBatchReadItem[],
+  options?: CaseBatchReadOptions,
+) => Promise<CaseBatchReadResult>;
+
+export const CASE_NOTICE_HANDOFF_BLOCK_REASONS = [
+  'hostile_document',
+  'unreadable_or_cropped',
+  'v2_failure',
+  'missing_file',
+] as const;
+export type CaseNoticeHandoffBlockReason = (typeof CASE_NOTICE_HANDOFF_BLOCK_REASONS)[number];
+
+export interface CaseNoticeHandoffPayload {
+  file: Blob | File;
+  sourceLabel: string;
+  intake: CaseLiveIntake;
+  vettedAt: string;
+  v2TrapsCount: number;
+}
+
+export type CaseNoticeHandoffResult =
+  | { ok: true; payload: CaseNoticeHandoffPayload }
+  | { ok: false; reason: CaseNoticeHandoffBlockReason; message: string };
+
+/* Deterministic EN / ES / EL comparison copy (M17-3) */
+
+export type CaseCandidateStatusKey =
+  | 'match_ready'
+  | 'conflict'
+  | 'insufficient'
+  | 'chronology_blocked'
+  | 'blocked'
+  | 'reading'
+  | 'failed'
+  | 'needs_documents';
+
+export interface CaseLocalizedFindingCopy {
+  ruleId: CaseFindingRuleId;
+  outcome: CaseFindingOutcome;
+  field: CaseComparisonField;
+  headline: string;
+  explanation: string;
+  /** True when bill reference digits appeared in receipt's bank transaction ID instead of payment reference. */
+  isWrongFieldCollision: boolean;
+}
+
+export interface CaseLocalizedChecklistItem {
+  id: string;
+  label: string;
+  note: string;
+}
+
+export interface CaseLocalizedVerdictCopy {
+  language: CaseCopyLanguage;
+  locale: string;
+  verdict: CaseVerdict;
+  statusPill: string;
+  headline: string;
+  nextAction: string;
+  findings: CaseLocalizedFindingCopy[];
+  checklistTitle: string;
+  checklist: CaseLocalizedChecklistItem[];
+  revocationAnnouncement: string;
+  bottomLine: string;
+  /** Explicit reminder that the drafted reply for the issuer stays in English. */
+  draftLanguageNote: string;
+}
+
+export type FormatCaseVerdictCopyFn = (
+  comparison: CaseComparisonResult,
+  language: CaseCopyLanguage,
+) => CaseLocalizedVerdictCopy;
