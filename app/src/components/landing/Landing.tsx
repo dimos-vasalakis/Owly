@@ -244,7 +244,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         <h2 id="lp-how" className="lp-h2" data-rise>
           From notice to reply
         </h2>
-        <ol className="lp-stages" data-ui data-rise>
+        <ol className="lp-stages" data-rise>
           <li className="lp-stage lp-stage--vet">
             <p className="lp-stage-bar">
               <span className="lp-stage-name">Vet the notice</span>
@@ -288,11 +288,9 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
       <section className="lp-bench" data-chapter="ink" aria-labelledby="lp-bench">
         <div className="lp-bench-head" data-rise>
           <p className="lp-figure" aria-hidden="true">17/17</p>
-          <h2 id="lp-bench" className="lp-claim">
-            Every expected trap caught, against 13 of 15 for a plain model call.
-          </h2>
+          <h2 id="lp-bench" className="lp-claim">Every expected trap caught.</h2>
           <p className="lp-bench-note">
-            38 synthetic letters in English, Spanish and Greek, run live on 16 Dec 2026 through Fireworks Auto on both sides. Grey
+            A plain model call on the same text caught 13 of 15. 38 synthetic letters in English, Spanish and Greek, run live on 16 Dec 2026 through Fireworks Auto on both sides. Grey
             is one plain model call on the same text; white is PlainPaper. Where the plain call wins, it shows.
           </p>
         </div>
@@ -329,23 +327,25 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
       {/* ---------- Yellow: try a receipt ---------- */}
       <section className="lp-try" data-chapter="yellow" aria-labelledby="lp-try">
         <div className="lp-board">
-          <div className="lp-board-lead" data-ui>
+          <div className="lp-board-lead">
             <h2 id="lp-try" className="lp-h2">Which receipt pays it?</h2>
-            <dl className="lp-compare" aria-live="polite">
-              <div>
-                <dt>Notice</dt>
-                <dd><span className="lp-digits">{NOTICE_REF}</span></dd>
-              </div>
-              <div>
-                <dt>Receipt {receipt.id}</dt>
-                <dd>
-                  {receipt.reference ? <Digits value={receipt.reference} against={NOTICE_REF} /> : <span className="lp-digits lp-digits--gone">cut off</span>}
-                </dd>
-              </div>
-            </dl>
-            <p className="lp-verdict" data-status={receipt.status}>
-              <strong>{receipt.statusLabel}.</strong> {receipt.verdict}
-            </p>
+            <div className="lp-board-ui" data-ui>
+              <dl className="lp-compare" aria-live="polite">
+                <div>
+                  <dt>Notice</dt>
+                  <dd><span className="lp-digits">{NOTICE_REF}</span></dd>
+                </div>
+                <div>
+                  <dt>Receipt {receipt.id}</dt>
+                  <dd>
+                    {receipt.reference ? <Digits value={receipt.reference} against={NOTICE_REF} /> : <span className="lp-digits lp-digits--gone">cut off</span>}
+                  </dd>
+                </div>
+              </dl>
+              <p className="lp-verdict" data-status={receipt.status}>
+                <strong>{receipt.statusLabel}.</strong> {receipt.verdict}
+              </p>
+            </div>
           </div>
           {RECEIPTS.map((r) => (
             <button
@@ -427,13 +427,21 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
       {/* ---------- Ink: the mark, built large ---------- */}
       <footer className="lp-foot" data-chapter="ink">
-        <p className="lp-mark" role="img" aria-label="PlainPaper">
-          {WORDMARK.map((ch, i) => (
-            <span key={i} aria-hidden="true" style={{ '--h': `${MARK_HEIGHTS[i]}%` } as CSSProperties}>
-              {ch}
-            </span>
-          ))}
-        </p>
+        <svg className="lp-mark" viewBox="0 0 1000 300" role="img" aria-label="PlainPaper">
+          {WORDMARK.map((ch, i) => {
+            const w = (1000 - 4 * 9) / 10;
+            const h = (300 * MARK_HEIGHTS[i]) / 100;
+            const x = i * (w + 4);
+            return (
+              <g key={i} className="lp-mark-block" data-tone={i % 4}>
+                <rect x={x} y={300 - h} width={w} height={h} rx="6" />
+                <text x={x + w / 2} y={300 - h + 118} textAnchor="middle">
+                  {ch}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
         <div className="lp-foot-cols">
           <div>
             <h2 className="lp-foot-h">The app</h2>
