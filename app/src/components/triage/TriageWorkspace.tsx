@@ -38,7 +38,7 @@ import {
 import { CaseEvidenceCompare } from '../case/CaseEvidenceCompare';
 import { PaperLab } from '../case/PaperLab';
 import { ResponseReview } from '../case/ResponseReview';
-import { sampleImageOf, type SampleImage } from '../../lib/sample-images';
+import { sampleImageOf, withSamplePicture, type SampleImage } from '../../lib/sample-images';
 
 /** Where the notice (the bill side of the comparison) comes from. */
 export type NoticeSource =
@@ -73,6 +73,7 @@ const UI = {
     photo: 'Phone photo',
     pdf: 'Bank PDF',
     openImage: 'Open full size',
+    newTab: '(opens in a new tab)',
     receipts: 'Receipts',
     add: 'Add receipts',
     addHint: 'Photos of receipts, up to five at once',
@@ -118,6 +119,7 @@ const UI = {
     photo: 'Foto con el móvil',
     pdf: 'PDF del banco',
     openImage: 'Abrir a tamaño completo',
+    newTab: '(se abre en una pestaña nueva)',
     receipts: 'Recibos',
     add: 'Añadir recibos',
     addHint: 'Fotos de recibos, hasta cinco a la vez',
@@ -163,6 +165,7 @@ const UI = {
     photo: 'Φωτογραφία κινητού',
     pdf: 'PDF τράπεζας',
     openImage: 'Άνοιγμα σε πλήρες μέγεθος',
+    newTab: '(ανοίγει σε νέα καρτέλα)',
     receipts: 'Αποδείξεις',
     add: 'Προσθήκη αποδείξεων',
     addHint: 'Φωτογραφίες αποδείξεων, έως πέντε μαζί',
@@ -265,11 +268,12 @@ function StatusIcon({ status }: { status: CaseCandidateStatusKey }) {
   }
 }
 
-function SamplePicture({ image, caption, openLabel }: { image: SampleImage; caption: string; openLabel: string }) {
+function SamplePicture({ image, caption, openLabel, newTab, language }: { image: SampleImage; caption: string; openLabel: string; newTab: string; language: CaseCopyLanguage }) {
   return (
     <figure className="rc-picture" data-kind={image.kind}>
       <a href={image.src} target="_blank" rel="noreferrer" title={openLabel}>
-        <img src={image.src} alt={image.alt} loading="lazy" />
+        <img src={image.src} alt={image.alt[language]} loading="lazy" />
+        <span className="sr-only"> {newTab}</span>
       </a>
       <figcaption>{caption}</figcaption>
     </figure>
@@ -312,7 +316,7 @@ function ReceiptCard({
       <article aria-labelledby={titleId}>
         <h3 id={titleId} className="rc-title">{shortLabel(candidate.label)}</h3>
 
-        {picture ? <SamplePicture image={picture} caption={picture.kind === 'pdf' ? ui.pdf : ui.photo} openLabel={ui.openImage} /> : null}
+        {picture ? <SamplePicture image={picture} caption={picture.kind === 'pdf' ? ui.pdf : ui.photo} openLabel={ui.openImage} newTab={ui.newTab} language={language} /> : null}
 
         <div className="rc-head">
           <p className="rc-pill" data-tone={tone}>
@@ -705,12 +709,12 @@ export function TriageWorkspace({
       sourceLabel: CASE_TRIAGE_STACK_FIXTURE.bill.sourceLabel,
       intake: 'fixture',
       startedAt: new Date().toISOString(),
-      document: CASE_TRIAGE_STACK_FIXTURE.bill,
+      document: withSamplePicture(CASE_TRIAGE_STACK_FIXTURE.bill),
     });
     const startedAt = new Date().toISOString();
     dispatch({
       type: 'ADD_CANDIDATES',
-      candidates: CASE_TRIAGE_STACK_FIXTURE.candidates.map((c) => ({ ...c, intake: 'fixture' as const, startedAt })),
+      candidates: CASE_TRIAGE_STACK_FIXTURE.candidates.map((c) => ({ ...c, document: withSamplePicture(c.document), intake: 'fixture' as const, startedAt })),
     });
     setWithdrawn(null);
     setAnnouncement('Loaded the sample stack: four receipts checked against the notice. Sample playback, no AI call.');
@@ -720,7 +724,7 @@ export function TriageWorkspace({
     (to: 'C' | 'B') => {
       const target = stateRef.current.candidates.find((c) => c.candidateId === 'cand-b');
       if (!target) return;
-      const doc = to === 'C' ? CASE_FIXTURES.sheetC : CASE_FIXTURES.sheetB;
+      const doc = withSamplePicture(to === 'C' ? CASE_FIXTURES.sheetC : CASE_FIXTURES.sheetB);
       dispatch({
         type: 'REPLACE_CANDIDATE',
         candidateId: 'cand-b',
@@ -825,7 +829,8 @@ export function TriageWorkspace({
           <span className="notice-bar-label">{ui.notice}</span>
           {noticePicture ? (
             <a className="notice-bar-thumb" href={noticePicture.src} target="_blank" rel="noreferrer" title={ui.openImage}>
-              <img src={noticePicture.src} alt={noticePicture.alt} width={44} height={44} loading="lazy" />
+              <img src={noticePicture.src} alt={noticePicture.alt[language]} width={44} height={44} loading="lazy" />
+              <span className="sr-only"> {ui.newTab}</span>
             </a>
           ) : null}
           {billDoc ? (
