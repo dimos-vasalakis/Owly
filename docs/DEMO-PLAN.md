@@ -1,4 +1,4 @@
-# Demo plan
+# Historical single-letter demo — use [the current pitch](PITCH.md) instead
 
 The video is a transformation arc, not a feature tour.
 
@@ -13,15 +13,12 @@ From the official rules and “What to submit” page
 - Run the project on screen with a real input and show the result.
 - Show a specific way Nexus was used in the build.
 - End with: “My favorite feature about Fireworks Nexus is…” followed by a concrete build example.
-- Video length, presenter rules, languages, and captions are **pending**.
+- Human speaker required; native language allowed; AI voiceovers prohibited. Length, other presenter rules and captions are pending.
   Recheck before recording.
 
 ## Our choices (not event rules)
 
-- We record the demo ourselves with a human narrator and no AI-generated
-  narration or video. We found no official rule that requires or bans this; it
-  is our choice for control and honesty. See
-  `docs/research/VIDEO-REQUIREMENTS-2026-12-15.md`.
+- We record the screen ourselves.
 - One-take performable by a non-technical narrator.
 - Use synthetic documents on screen. Whether synthetic input satisfies “real
   input” is an open question for the organizers; see the research note.

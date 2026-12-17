@@ -1,4 +1,4 @@
-# HackerSquad submission draft (issue #31)
+# HackerSquad submission draft (issue #14)
 
 Status: **draft for owner review. Do not paste into HackerSquad until Nikolas approves.**
 Every claim below links to evidence. Anything not yet evidenced is marked.
@@ -44,13 +44,11 @@ PlainPaper checks a receipt against a bill, shows where the details differ and d
 live announcements, high-contrast and large-text modes, no color-only
 meaning. Designed for accessibility; not yet validated with disabled users.
 
-**Nexus.** Built with coding agents connected to Nexus; the runtime calls
-Fireworks through Nexus Auto routing. Receipts record routed model, latency,
-tokens, and cost.
+**Nexus — complete before submitting.** Name the actual coding agent and registered model option, one concrete task, the resulting change and how it was tested. Separate coding-agent evidence from runtime inference.
 
 ## Technologies
 
-TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus (open-weight models via `model=auto`), macOS PDFKit + Vision (local intake CLI), node:test.
+TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus, macOS Vision, node:test.
 
 ## Links
 
@@ -58,6 +56,8 @@ TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus (open-weig
 - Demo video: _pending recording_ (see `docs/PITCH.md`)
 
 ## Evidence index
+
+Only the comparison row below tests the V3 case flow. Earlier reader and CLI evidence is not a live comparison result. Add the scoped #11 report and #12 reproduction notes before claiming live metrics.
 
 | Claim | Evidence | Type |
 | --- | --- | --- |
@@ -68,11 +68,11 @@ TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus (open-weig
 | Safe refusals (cropped, blurry, conflicting, empty, malformed) | `evaluation/results/latest.md` | mock |
 | Prompt-injection defense | `docs/SECURITY-HOSTILE-DOCUMENTS.md`, evaluation results | unit + mock |
 | Malformed model output rejected | `npm run evaluate` (`Malformed output` check) and `tests/live.test.ts` | mock + unit |
-| Accessibility | `docs/ACCESSIBILITY-TEST-NOTES.md` and `evaluation/a11y/`; real screen-reader pass _pending #27_ | automated + manual keyboard |
+| Accessibility | `docs/ACCESSIBILITY-TEST-NOTES.md` and `evaluation/a11y/`; V3 screen-reader pass _pending #10_ | automated + manual keyboard |
 | Privacy / data path | `docs/LIVE-RUNTIME.md` (current live browser path); `docs/DATA-PATH-REVIEW.md` (historical sample-only review) | review |
 | Fixtures are synthetic | `samples/FIXTURES.md` | review |
 | Cost, routing, and latency to response headers | `evaluation/nexus/matrix-live.md`; small synthetic CLI sample only | live CLI |
-| Per-builder Nexus usage | _pending #25_ | owner-private |
+| Per-builder Nexus usage | _pending #8_ | owner-private |
 
 ## Do not claim
 

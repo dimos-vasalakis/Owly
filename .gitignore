@@ -168,4 +168,5 @@ venv/
 .next/
 .vercel/
 evaluation/private/
+evaluation/cases/photos/
 .build/

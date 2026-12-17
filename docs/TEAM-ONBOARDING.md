@@ -1,6 +1,6 @@
 # Team onboarding
 
-Read this before touching code.
+Start with the [final sprint handoff](FINAL-SPRINT.md) before touching code.
 
 ## Mission
 
@@ -14,17 +14,14 @@ The submission must be understandable to a non-technical judge in under two minu
 - Public GitHub repo required.
 - Demo video on HackerSquad: explain the problem, run the project on screen with
   a real input, and show a specific way Nexus was used.
-- Video length, presenter rules, languages, and captions are **pending**.
+- Human speaker required; native language allowed; AI voiceovers prohibited. Length, additional presenter rules and captions are pending.
   Recheck before recording.
 - Every builder must show real Nexus usage from their own registered account.
-- Judges can reproduce or inspect the repo. Documentation is scored.
+- Judges must be able to access the submission. Final scoring weights are pending.
 
 ## Team choices (not event rules)
 
-- We record the demo ourselves with a human narrator and no AI-generated
-  video/voice. The official rules do not require or ban this; it is our choice
-  for control and honesty. See
-  `docs/research/VIDEO-REQUIREMENTS-2026-12-15.md`.
+- We record the live comparison ourselves using [the bill and receipt pitch](PITCH.md).
 - We use synthetic documents on screen. Confirm with the organizers whether
   this satisfies “real input.”
 - We treat failure handling as part of our technical-execution story, not as a
@@ -32,16 +29,14 @@ The submission must be understandable to a non-technical judge in under two minu
 
 ## Model lane
 
-Working decision: **Indie open-weight-only**.
-
-Reason: same prize pool as open+closed, likely smaller field, Ultra-fast eligible models are open-weight, and the open specialized-system story matches the sponsor.
+Team target: **Indie Open + Closed**. Confirm actual registration in #8; earlier open-only plans are historical.
 
 ## First 30 minutes
 
 1. Confirm you registered for the buildathon individually with the team code shared privately by Nikolas.
 2. Confirm your Nexus account works.
 3. Connect your coding agent to Nexus.
-4. Run one real, non-trivial project task through that setup. Save evidence privately; commit only redacted screenshots or usage summaries.
+4. Run one real, non-trivial project task through that setup. Keep even redacted account screenshots private.
 5. Read `docs/PRODUCT-SPEC.md` and pick an open issue.
 6. Before implementation, write the intended scope in the issue or PR description.
 

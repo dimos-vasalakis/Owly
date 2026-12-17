@@ -153,7 +153,7 @@ Documents are attacker-controlled input. Borrow the winning Airlock pattern conc
 
 ## Build-time Nexus evidence
 
-Each builder should:
+Historical open-only setup, **not** the current team instruction:
 
 ```bash
 nexus auto --providers fireworks
@@ -170,7 +170,7 @@ Evidence to collect:
 - mapping from usage to commits/PRs;
 - runtime receipts from product inference.
 
-Do not connect closed-provider keys for this entry. The working category is open-weight-only.
+For Indie Open + Closed, verify your registered option and actual coding-agent configuration first. See [handoff](FINAL-SPRINT.md). Runtime probes below do not establish the coding-agent setting.
 
 ## Public claims we can currently support
 
