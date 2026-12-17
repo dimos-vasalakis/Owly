@@ -93,6 +93,16 @@ async function extractViaProxy(text: string): Promise<ExtractionResult | null> {
   } catch {
     return null;
   }
+  if (res.status === 429) {
+    return {
+      kind: 'failure',
+      failure: 'needs_human_review',
+      source: null,
+      message: 'Owly is reading a lot of letters from this connection right now, so nothing was read. Nothing was guessed.',
+      recovery: ['Wait a minute, then try again.', 'Or use one of the sample letters.'],
+      origin: { mode: 'live' },
+    };
+  }
   // Proxy absent (Vite answers 404/5xx), no key (503), or request rejected:
   // fall back to the honest "live reading is off" refusal.
   if (!res.ok) return null;
