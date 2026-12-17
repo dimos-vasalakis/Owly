@@ -1,4 +1,4 @@
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -16,6 +16,20 @@ const OCR_ASSETS: Record<string, string> = {
 };
 const PDFJS_ASSETS: Record<string, string> = {
   'pdfjs/pdf.worker.min.mjs': 'pdfjs-dist/build/pdf.worker.min.mjs',
+  // Decoders for JPEG2000 / JBIG2 scans and colour profiles, plus the standard
+  // fonts for PDFs that don't embed theirs. pdf.js fetches these on demand.
+  ...Object.fromEntries(
+    ['wasm', 'standard_fonts', 'iccs'].flatMap((dir) =>
+      readdirSync(fileURLToPath(new URL(`./node_modules/pdfjs-dist/${dir}`, import.meta.url)))
+        .filter((name) => !name.startsWith('LICENSE'))
+        .map((name) => [`pdfjs/${dir}/${name}`, `pdfjs-dist/${dir}/${name}`]),
+    ),
+  ),
+};
+const PDFJS_TYPES: Record<string, string> = {
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',
 };
 const ocrAsset = (key: string) => fileURLToPath(new URL(`./node_modules/${OCR_ASSETS[key]}`, import.meta.url));
 const pdfjsAsset = (key: string) => fileURLToPath(new URL(`./node_modules/${PDFJS_ASSETS[key]}`, import.meta.url));
@@ -39,7 +53,8 @@ export default defineConfig(({ command, isPreview }) => {
         server.middlewares.use((req, res, next) => {
           const key = (req.url ?? '').split('?')[0].slice(1);
           if (key in PDFJS_ASSETS) {
-            res.setHeader('content-type', 'text/javascript; charset=utf-8');
+            const ext = key.slice(key.lastIndexOf('.'));
+            res.setHeader('content-type', PDFJS_TYPES[ext] ?? 'application/octet-stream');
             createReadStream(pdfjsAsset(key)).pipe(res);
             return;
           }

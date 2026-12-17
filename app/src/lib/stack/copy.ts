@@ -4,7 +4,7 @@
  * Deterministic fixed copy — never model-written.
  */
 import type { CardLanguage } from '../card-translation.ts';
-import type { StackPageKind } from './types.ts';
+import type { StackError, StackPageKind } from './types.ts';
 
 export interface StackCopy {
   backHome: string;
@@ -46,6 +46,8 @@ export interface StackCopy {
   intakeMixError: string;
   intakeCapImagesError: (actual: number, limit: number) => string;
   intakeCapPdfHint: string;
+  /** Localized error text; null keeps the pipeline's own (English) wording. */
+  errorText: (error: StackError) => { message: string; recovery: string[] } | null;
 }
 
 const EN: StackCopy = {
@@ -101,6 +103,7 @@ const EN: StackCopy = {
   ignoredToggle: (count) => `${count} ${count === 1 ? 'page' : 'pages'} you can ignore`,
   noUrgentBody: 'Owly checked every page and found no payment demands or urgent deadlines.',
   tryAgain: 'Start a new check',
+  errorText: () => null,
   intakeDropCta: 'Choose a photo, several photos, or a PDF',
   intakeDropHint: 'or drop them anywhere · up to 60 PDF pages or 12 JPEG/PNG photos',
   intakePdfBtn: 'Upload PDF',
@@ -162,6 +165,28 @@ const ES: StackCopy = {
   ignoredToggle: (count) => `${count} ${count === 1 ? 'página que puede' : 'páginas que puede'} ignorar`,
   noUrgentBody: 'Owly revisó cada página y no encontró solicitudes de pago ni plazos urgentes.',
   tryAgain: 'Empezar una nueva revisión',
+  errorText: (e) => {
+    switch (e.code) {
+      case 'too_many_pdf_pages':
+        return { message: `Este PDF tiene ${e.actual} páginas. El lector de pilas admite hasta ${e.limit}.`, recovery: [`Divide el PDF en partes de ${e.limit} páginas o menos y vuelve a intentarlo.`] };
+      case 'too_many_images':
+        return { message: `Elegiste ${e.actual} fotos. El lector de pilas admite hasta ${e.limit} a la vez.`, recovery: [`Elige ${e.limit} fotos o menos y vuelve a intentarlo.`] };
+      case 'invalid_file':
+        return e.limit
+          ? { message: `Este PDF ocupa ${e.actual} MB. El lector de pilas admite PDF de hasta ${e.limit} MB.`, recovery: ['Divide el PDF en partes más pequeñas y vuelve a intentarlo.'] }
+          : { message: 'Owly no pudo usar este archivo. No se ha adivinado nada.', recovery: ['Elige un PDF, o de 2 a 12 fotos JPEG o PNG.'] };
+      case 'rate_limited':
+        return { message: 'Owly está leyendo muchas cartas desde esta conexión, así que no se leyó nada. No se ha adivinado nada.', recovery: ['Espera un minuto y vuelve a intentarlo.', 'O usa una de las cartas de ejemplo.'] };
+      case 'live_disabled':
+        return { message: 'La lectura en vivo no está activada en esta copia de Owly. No se ha adivinado nada.', recovery: ['O usa una de las cartas de ejemplo.'] };
+      case 'classify_failed':
+        return { message: 'Owly no pudo clasificar estas páginas ahora mismo. No se ha adivinado nada.', recovery: ['Vuelve a intentarlo en un momento.', 'O sube una sola carta.'] };
+      case 'read_failed':
+        return { message: 'Tu navegador no pudo leer este archivo. No se ha adivinado nada.', recovery: ['Comprueba que el PDF no esté protegido con contraseña ni dañado.', 'O sube fotos JPEG/PNG nítidas.'] };
+      case 'cancelled':
+        return { message: 'Se detuvo la lectura de esta pila. No se ha adivinado nada.', recovery: ['Vuelve a soltar el PDF o las fotos cuando quieras.'] };
+    }
+  },
   intakeDropCta: 'Elija una foto, varias fotos o un PDF',
   intakeDropHint: 'o suéltelos aquí · hasta 60 páginas PDF o 12 fotos JPEG/PNG',
   intakePdfBtn: 'Subir PDF',
@@ -223,6 +248,28 @@ const EL: StackCopy = {
   ignoredToggle: (count) => `${count} ${count === 1 ? 'σελίδα που μπορείτε' : 'σελίδες που μπορείτε'} να αγνοήσετε`,
   noUrgentBody: 'Το Owly έλεγξε κάθε σελίδα και δεν βρήκε απαιτήσεις πληρωμής ή επείγουσες προθεσμίες.',
   tryAgain: 'Έναρξη νέου ελέγχου',
+  errorText: (e) => {
+    switch (e.code) {
+      case 'too_many_pdf_pages':
+        return { message: `Αυτό το PDF έχει ${e.actual} σελίδες. Η ανάγνωση στοίβας δέχεται έως ${e.limit}.`, recovery: [`Χωρίστε το PDF σε τμήματα έως ${e.limit} σελίδων και δοκιμάστε ξανά.`] };
+      case 'too_many_images':
+        return { message: `Επιλέξατε ${e.actual} φωτογραφίες. Η ανάγνωση στοίβας δέχεται έως ${e.limit} μαζί.`, recovery: [`Επιλέξτε έως ${e.limit} φωτογραφίες και δοκιμάστε ξανά.`] };
+      case 'invalid_file':
+        return e.limit
+          ? { message: `Αυτό το PDF είναι ${e.actual} MB. Η ανάγνωση στοίβας δέχεται PDF έως ${e.limit} MB.`, recovery: ['Χωρίστε το PDF σε μικρότερα τμήματα και δοκιμάστε ξανά.'] }
+          : { message: 'Το Owly δεν μπόρεσε να χρησιμοποιήσει αυτό το αρχείο. Τίποτα δεν μαντεύτηκε.', recovery: ['Επιλέξτε ένα PDF ή 2 έως 12 φωτογραφίες JPEG ή PNG.'] };
+      case 'rate_limited':
+        return { message: 'Το Owly διαβάζει πολλές επιστολές από αυτή τη σύνδεση, οπότε δεν διαβάστηκε τίποτα. Τίποτα δεν μαντεύτηκε.', recovery: ['Περιμένετε ένα λεπτό και δοκιμάστε ξανά.', 'Ή χρησιμοποιήστε μία από τις επιστολές-δείγματα.'] };
+      case 'live_disabled':
+        return { message: 'Η ζωντανή ανάγνωση δεν είναι ενεργή σε αυτό το αντίγραφο του Owly. Τίποτα δεν μαντεύτηκε.', recovery: ['Ή χρησιμοποιήστε μία από τις επιστολές-δείγματα.'] };
+      case 'classify_failed':
+        return { message: 'Το Owly δεν μπόρεσε να ταξινομήσει αυτές τις σελίδες αυτή τη στιγμή. Τίποτα δεν μαντεύτηκε.', recovery: ['Δοκιμάστε ξανά σε λίγο.', 'Ή ανεβάστε μία μόνο επιστολή.'] };
+      case 'read_failed':
+        return { message: 'Ο browser σας δεν μπόρεσε να διαβάσει αυτό το αρχείο. Τίποτα δεν μαντεύτηκε.', recovery: ['Ελέγξτε ότι το PDF δεν έχει κωδικό και δεν είναι κατεστραμμένο.', 'Ή ανεβάστε καθαρές φωτογραφίες JPEG/PNG.'] };
+      case 'cancelled':
+        return { message: 'Η ανάγνωση της στοίβας σταμάτησε. Τίποτα δεν μαντεύτηκε.', recovery: ['Ρίξτε ξανά το PDF ή τις φωτογραφίες όταν είστε έτοιμοι.'] };
+    }
+  },
   intakeDropCta: 'Επιλέξτε μία ή περισσότερες φωτογραφίες ή ένα PDF',
   intakeDropHint: 'ή σύρετέ τα εδώ · έως 60 σελίδες PDF ή 12 φωτογραφίες JPEG/PNG',
   intakePdfBtn: 'Ανέβασμα PDF',

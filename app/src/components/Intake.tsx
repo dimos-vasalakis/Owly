@@ -61,6 +61,20 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
   const photoMode = !!onPhoto;
   const stackCopy = STACK_COPY.en;
 
+  // Demo stack: a fictional 30-page bank statement + terms booklet with one
+  // payment notice on page 17, read exactly like a dropped PDF.
+  async function trySampleStack() {
+    if (!onStack) return;
+    try {
+      const res = await fetch('/samples/stack-30-pages.pdf');
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      onStack({ kind: 'pdf', file: new File([blob], 'bank-statement-and-terms-30-pages.pdf', { type: 'application/pdf' }) });
+    } catch {
+      setFileMessage('The sample stack could not be loaded. Drop your own PDF or photos instead.');
+    }
+  }
+
   useEffect(() => {
     let alive = true;
     void liveStatus().then((s) => alive && setLive(s));
@@ -315,6 +329,11 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
         <button type="button" className="drawer-link drawer-link--primary" onClick={() => onFixture(NOTICE_FIXTURE_ID)}>
           Try the €1,240 final notice <ArrowRightIcon size={14} />
         </button>
+        {onStack && photoMode && live?.available ? (
+          <button type="button" className="drawer-link" onClick={() => void trySampleStack()}>
+            Try a 30-page stack <ArrowRightIcon size={14} />
+          </button>
+        ) : null}
         <button type="button" className="drawer-link" aria-expanded={drawer === 'samples'} aria-controls="drawer-samples" onClick={() => toggle('samples')}>
           Try a sample letter <ChevronDownIcon size={14} />
         </button>

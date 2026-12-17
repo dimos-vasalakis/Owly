@@ -12,7 +12,9 @@ import {
   STACK_MAX_BATCH_PAGES,
   STACK_MAX_CLASSIFY_BODY_BYTES,
   STACK_MAX_IMAGES,
+  STACK_MAX_EXTRACT_CHARS,
   STACK_MAX_PAGE_CHARS,
+  STACK_MAX_PDF_BYTES,
   STACK_MAX_PDF_PAGES,
   truncatePageForClassify,
   validateStackClassifyRequest,
@@ -22,7 +24,7 @@ import { countMeaningfulChars, pdfTextItemsToLines, shouldUsePdfTextLayer } from
 import { formatPageRange, groupClassifiedPages } from '../app/src/lib/stack/grouping.ts';
 import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount } from '../app/src/lib/stack/handoff.ts';
 import { StackCapError } from '../app/src/lib/stack/pdf-reader.ts';
-import { runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
+import { createFetchExtractLetter, runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
 import { validateStackClassifyModelOutput } from '../scripts/lib/stack-classify.ts';
 
 const noticeFixture = getFixture('en-final-notice-north-quay')!;
@@ -376,7 +378,7 @@ test('pipeline: batches 5 pages per classify call, bounds model concurrency, cap
   );
 
   assert.equal(snap.stage, 'done');
-  assert.deepEqual(batchSizes, [5, 5, 5, 5], '20 pages batched 5 per classify call');
+  assert.deepEqual(batchSizes, [5, 6, 6, 6], '20 pages batched 5 per call, plus the previous page as context after the first');
   assert.ok(maxInFlight <= 3, `model concurrency bounded to <= 3 (saw ${maxInFlight})`);
   assert.ok(progressEvents >= 20, 'progressive updates fired as pages/batches arrived');
   assert.equal(snap.actionable.length, 7);
@@ -461,6 +463,148 @@ test('pipeline: HTTP 429 on classify surfaces the existing rate-limit wait messa
   assert.equal(res.error?.code, 'rate_limited');
   assert.match(res.error?.message ?? '', /a lot of letters/);
   assert.ok(res.error?.recovery.some((line) => /Wait a minute/i.test(line)));
+});
+
+function classifyAll(batch: readonly { index: number }[], notices: number[], continues: number[] = []) {
+  return {
+    ok: true as const,
+    response: {
+      pages: batch.map((p) => ({
+        index: p.index,
+        kind: notices.includes(p.index) ? ('payment_demand' as const) : ('irrelevant' as const),
+        language: 'en' as const,
+        why: notices.includes(p.index) ? 'Payment demand' : 'Terms',
+        continues_previous: continues.includes(p.index),
+      })),
+      meta: { routed_model: 'auto-fast', latency_ms: 1, cost_usd: 0 },
+    },
+  };
+}
+
+function pdfReaderFor(pages: StackReadPage[]) {
+  return async (_f: File, opts: { onTotalPages?: (n: number) => void; onPageRead?: (p: StackReadPage) => void }) => {
+    opts.onTotalPages?.(pages.length);
+    for (const p of pages) opts.onPageRead?.(p);
+    return pages;
+  };
+}
+
+test('pipeline: one failed classify batch is retried once, then flagged for review instead of sinking the stack', async () => {
+  const dummyPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'stack.pdf', { type: 'application/pdf' });
+  const pages = fakeReadPages(15, [12]);
+  const calls = new Map<number, number>();
+  const snap = await runStackPipeline(
+    { kind: 'pdf', file: dummyPdf },
+    {
+      readPdf: pdfReaderFor(pages),
+      classifyBatch: async (batch) => {
+        const own = batch[batch.length - 1].index;
+        calls.set(own, (calls.get(own) ?? 0) + 1);
+        // Batch with pages 1-5 always fails; 6-10 fails once then succeeds.
+        if (own === 5) return { ok: false, code: 'classify_failed' };
+        if (own === 10 && calls.get(own) === 1) return { ok: false, code: 'classify_failed' };
+        return classifyAll(batch, [12]);
+      },
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+    },
+  );
+  assert.equal(snap.stage, 'done');
+  assert.equal(snap.error, null);
+  assert.equal(calls.get(5), 2, 'failing batch retried exactly once');
+  assert.equal(calls.get(10), 2, 'flaky batch retried and recovered');
+  assert.ok(snap.actionable.some((a) => a.group.kind === 'payment_demand' && a.group.pages.includes(12)), 'page 12 notice still found');
+  assert.equal(snap.classifications[7]?.kind, 'irrelevant', 'recovered batch classified');
+  assert.equal(snap.classifications[3], undefined, 'failed batch left unclassified');
+  assert.ok(
+    snap.actionable.some((a) => a.group.pages.includes(3) && /flagged for review/.test(a.group.why)),
+    'unclassified pages are flagged for review, never hidden',
+  );
+});
+
+test('pipeline: every classify batch failing is a stack error', async () => {
+  const dummyPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'stack.pdf', { type: 'application/pdf' });
+  const snap = await runStackPipeline(
+    { kind: 'pdf', file: dummyPdf },
+    {
+      readPdf: pdfReaderFor(fakeReadPages(7, [2])),
+      classifyBatch: async () => ({ ok: false, code: 'classify_failed' }),
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+    },
+  );
+  assert.equal(snap.stage, 'error');
+  assert.equal(snap.error?.code, 'classify_failed');
+});
+
+test('pipeline: a letter spanning a batch boundary stays one letter (previous page sent as context)', async () => {
+  const dummyPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'stack.pdf', { type: 'application/pdf' });
+  const pages = fakeReadPages(10, [5]);
+  pages[5] = { ...pages[5], text: 'Please pay by bank transfer. Signed, the collections team.' };
+  const seen: number[][] = [];
+  const snap = await runStackPipeline(
+    { kind: 'pdf', file: dummyPdf },
+    {
+      readPdf: pdfReaderFor(pages),
+      classifyBatch: async (batch) => {
+        seen.push(batch.map((p) => p.index));
+        // The model sees page 5 next to page 6 and marks 6 as its continuation;
+        // in this batch it calls the context page 5 "irrelevant", which must not overwrite.
+        const res = classifyAll(batch, batch[0].index === 5 ? [6] : [5], [6]);
+        return res;
+      },
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+    },
+  );
+  assert.deepEqual(seen, [[1, 2, 3, 4, 5], [5, 6, 7, 8, 9, 10]]);
+  assert.equal(snap.classifications[5]?.kind, 'payment_demand', 'context page keeps its own batch result');
+  assert.equal(snap.actionable.length, 1);
+  assert.deepEqual(snap.actionable[0].group.pages, [5, 6]);
+});
+
+test('pipeline: unreadable photos are flagged, not filed under pages to ignore', async () => {
+  const photos = [1, 2, 3].map((i) => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], `p${i}.jpg`, { type: 'image/jpeg' }));
+  const pages: StackReadPage[] = fakeReadPages(3, [1]).map((p) => ({ ...p, source: 'image-ocr' as const }));
+  pages[2] = { ...pages[2], text: ' | . ' };
+  const snap = await runStackPipeline(
+    { kind: 'images', files: photos },
+    {
+      readImages: async (_files, opts) => {
+        opts.onTotalPages?.(3);
+        for (const p of pages) opts.onPageRead?.(p);
+        return pages;
+      },
+      classifyBatch: async (batch) => classifyAll(batch, [1]),
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+    },
+  );
+  assert.equal(snap.stage, 'done');
+  assert.ok(!snap.irrelevant.some((p) => p.index === 3), 'blank photo not hidden');
+  assert.ok(snap.informational.some((g) => g.pages.includes(3) && /could not read any text/.test(g.why)));
+});
+
+test('pipeline: oversized PDFs are refused before reading', async () => {
+  let read = false;
+  const big = new File([new Uint8Array(STACK_MAX_PDF_BYTES + 1)], 'huge.pdf', { type: 'application/pdf' });
+  const snap = await runStackPipeline(
+    { kind: 'pdf', file: big },
+    { readPdf: async () => { read = true; return []; } },
+  );
+  assert.equal(read, false);
+  assert.equal(snap.error?.code, 'invalid_file');
+  assert.match(snap.error?.message ?? '', /up to 50 MB/);
+});
+
+test('extract: long letters keep their ending (payment terms) when trimmed', async () => {
+  let sent = '';
+  const extract = createFetchExtractLetter(async (_url, init) => {
+    sent = (JSON.parse(String(init?.body)) as { text: string }).text;
+    return Response.json(noticeFixture.result);
+  });
+  const text = `${'Terms clause. '.repeat(3000)}\nAmount due: EUR 980.00 by 2 Feb 2027`;
+  const group = { id: 'g', kind: 'payment_demand' as const, pages: [1, 2, 3], startPage: 1, text, why: '', injectionDetected: false };
+  const res = await extract(group as Parameters<typeof extract>[0]);
+  assert.equal(res.ok, true);
+  assert.ok(sent.length <= STACK_MAX_EXTRACT_CHARS);
+  assert.match(sent, /Amount due: EUR 980\.00 by 2 Feb 2027$/);
 });
 
 /* ------------------------------------------------------------------------- */

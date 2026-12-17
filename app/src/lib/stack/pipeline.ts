@@ -22,7 +22,9 @@ import {
   STACK_CLASSIFY_ENDPOINT,
   STACK_MAX_ACTIONABLE,
   STACK_MAX_EXTRACT_CHARS,
+  STACK_MAX_BATCH_PAGES,
   STACK_MAX_IMAGES,
+  STACK_MAX_PDF_BYTES,
   STACK_MAX_PDF_PAGES,
   truncatePageForClassify,
 } from './types.ts';
@@ -185,10 +187,9 @@ export function createFetchClassifyBatch(fetchImpl: typeof fetch = fetch): Class
 
 export function createFetchExtractLetter(fetchImpl: typeof fetch = fetch): ExtractLetterFn {
   return async (group, signal) => {
-    const text =
-      group.text.length > STACK_MAX_EXTRACT_CHARS
-        ? group.text.slice(0, STACK_MAX_EXTRACT_CHARS - 24).trimEnd()
-        : group.text;
+    // Keep the opening and the end of long letters: totals, deadlines and
+    // payment details usually sit at the end.
+    const text = truncatePageForClassify(group.text, STACK_MAX_EXTRACT_CHARS);
     let res: Response;
     try {
       res = await fetchImpl('/api/extract', {
@@ -214,6 +215,14 @@ export function createFetchExtractLetter(fetchImpl: typeof fetch = fetch): Extra
       return { ok: false, code: 'failed' };
     }
   };
+}
+
+/**
+ * A photo the user chose on purpose but OCR found (almost) no text on. It must
+ * not be filed under "pages you can ignore": it may be a letter we failed to read.
+ */
+function unreadablePhoto(page: StackReadPage): boolean {
+  return page.source === 'image-ocr' && page.text.replace(/[^\p{L}\p{N}]/gu, '').length < 8;
 }
 
 /** Run an array of async jobs with bounded concurrency and abort support. */
@@ -247,7 +256,8 @@ export async function runStackPipeline(
   const now = options.now ?? defaultNow;
   const ocrConcurrency = clamp(options.ocrConcurrency, STACK_DEFAULT_OCR_CONCURRENCY, 1, STACK_MAX_OCR_CONCURRENCY);
   const modelConcurrency = clamp(options.modelConcurrency, STACK_DEFAULT_MODEL_CONCURRENCY, 1, STACK_MAX_MODEL_CONCURRENCY);
-  const batchSize = clamp(options.batchSize, STACK_CLASSIFY_BATCH_SIZE, 1, 10);
+  // One slot is kept for the previous page, sent as context (see makeBatch).
+  const batchSize = clamp(options.batchSize, STACK_CLASSIFY_BATCH_SIZE, 1, STACK_MAX_BATCH_PAGES - 1);
   const fetchImpl = options.fetchImpl ?? fetch;
   const classifyBatch = options.classifyBatch ?? createFetchClassifyBatch(fetchImpl);
   const extractLetter = options.extractLetter ?? createFetchExtractLetter(fetchImpl);
@@ -350,6 +360,17 @@ export async function runStackPipeline(
         return snapshot();
       }
     }
+  } else if (input.file.size > STACK_MAX_PDF_BYTES) {
+    stage = 'error';
+    fatalError = {
+      code: 'invalid_file',
+      actual: Math.ceil(input.file.size / (1024 * 1024)),
+      limit: STACK_MAX_PDF_BYTES / (1024 * 1024),
+      message: `This PDF is ${Math.ceil(input.file.size / (1024 * 1024))} MB. Stack reader handles PDFs up to ${STACK_MAX_PDF_BYTES / (1024 * 1024)} MB.`,
+      recovery: ['Split the PDF into smaller parts and try again.'],
+    };
+    emit();
+    return snapshot();
   } else if (input.file.size === 0) {
     stage = 'error';
     fatalError = {
@@ -377,7 +398,18 @@ export async function runStackPipeline(
   // and run up to `modelConcurrency` classify calls concurrently even while OCR runs.
   const pendingClassifyPages: StackClassifyPageInput[] = [];
   const inFlightClassify = new Set<Promise<void>>();
-  const queuedBatches: StackClassifyPageInput[][] = [];
+  type QueuedBatch = { pages: StackClassifyPageInput[]; own: Set<number>; attempt: number };
+  const queuedBatches: QueuedBatch[] = [];
+  let classifyFailures = 0;
+
+  // Each batch also carries the page just before it, as context, so the model
+  // can tell whether its first page continues a letter from the previous batch.
+  // Only the batch's own pages take their classification from this call.
+  const makeBatch = (own: StackClassifyPageInput[]): QueuedBatch => {
+    const prev = pagesByIndex.get(own[0].index - 1);
+    const pages = prev ? [{ index: prev.index, text: prev.text }, ...own] : own;
+    return { pages, own: new Set(own.map((p) => p.index)), attempt: 1 };
+  };
   let activeClassifyCount = 0;
   let classifyStart: number | null = null;
 
@@ -406,35 +438,31 @@ export async function runStackPipeline(
       if (classifyStart === null) classifyStart = now();
       const promise = (async () => {
         try {
-          const outcome = await classifyBatch(batch, controller.signal);
+          const outcome = await classifyBatch(batch.pages, controller.signal);
           if (controller.signal.aborted) return;
           if (!outcome.ok) {
             if (outcome.code === 'rate_limited') failFatal(makeRateLimitedStackError());
             else if (outcome.code === 'live_disabled') failFatal(makeLiveDisabledStackError());
             else if (outcome.code === 'cancelled') failFatal(makeCancelledError());
-            else {
-              failFatal({
-                code: 'classify_failed',
-                message: 'Owly could not triage these pages right now. Nothing was guessed.',
-                recovery: ['Try again in a moment.', 'Or drop a single letter instead.'],
-              });
+            else if (batch.attempt < 2) {
+              // One failed batch must not sink the stack: retry it once, then
+              // leave its pages unclassified so they are flagged for review.
+              queuedBatches.push({ ...batch, attempt: batch.attempt + 1 });
+            } else {
+              classifyFailures += 1;
             }
             return;
           }
           if (outcome.response.meta.routed_model) modelSet.add(outcome.response.meta.routed_model);
           recordCost(outcome.response.meta.cost_usd);
           for (const cls of outcome.response.pages) {
-            classifications[cls.index] = cls;
+            if (batch.own.has(cls.index)) classifications[cls.index] = cls;
           }
           classifyMs = classifyStart !== null ? Math.max(0, Math.round(now() - classifyStart)) : classifyMs;
           emit();
         } catch (err) {
           if (isAbortError(err, controller.signal)) return;
-          failFatal({
-            code: 'classify_failed',
-            message: 'Owly could not triage these pages right now. Nothing was guessed.',
-            recovery: ['Try again in a moment.'],
-          });
+          classifyFailures += 1;
         } finally {
           activeClassifyCount -= 1;
           pumpClassifyQueue();
@@ -459,8 +487,7 @@ export async function runStackPipeline(
         }
       }
       if (!contiguous) break;
-      const batch = pendingClassifyPages.splice(0, batchSize);
-      queuedBatches.push(batch);
+      queuedBatches.push(makeBatch(pendingClassifyPages.splice(0, batchSize)));
       pumpClassifyQueue();
     }
   };
@@ -468,7 +495,7 @@ export async function runStackPipeline(
   const flushRemainingClassify = () => {
     pendingClassifyPages.sort((a, b) => a.index - b.index);
     while (pendingClassifyPages.length > 0) {
-      queuedBatches.push(pendingClassifyPages.splice(0, batchSize));
+      queuedBatches.push(makeBatch(pendingClassifyPages.splice(0, batchSize)));
     }
     pumpClassifyQueue();
   };
@@ -534,6 +561,13 @@ export async function runStackPipeline(
     flushRemainingClassify();
     await waitForAllClassify();
     if (classifyStart !== null) classifyMs = Math.max(0, Math.round(now() - classifyStart));
+    if (!fatalError && classifyFailures > 0 && Object.keys(classifications).length === 0) {
+      failFatal({
+        code: 'classify_failed',
+        message: 'Owly could not triage these pages right now. Nothing was guessed.',
+        recovery: ['Try again in a moment.', 'Or drop a single letter instead.'],
+      });
+    }
 
     if (controller.signal.aborted || fatalError) {
       if (!fatalError) {
@@ -551,13 +585,21 @@ export async function runStackPipeline(
         index: page.index,
         label: page.label,
         text: page.text,
-        classification: classifications[page.index] ?? {
-          index: page.index,
-          kind: 'deadline_or_action' as const,
-          language: 'other' as const,
-          why: 'Could not triage this page automatically; flagged for review.',
-          continues_previous: false,
-        },
+        classification: unreadablePhoto(page)
+          ? {
+              index: page.index,
+              kind: 'informational' as const,
+              language: 'other' as const,
+              why: 'Owly could not read any text on this photo. Check it yourself or retake it.',
+              continues_previous: false,
+            }
+          : classifications[page.index] ?? {
+              index: page.index,
+              kind: 'deadline_or_action' as const,
+              language: 'other' as const,
+              why: 'Could not triage this page automatically; flagged for review.',
+              continues_previous: false,
+            },
       }));
 
     const grouped = groupClassifiedPages(classifiedInputs);

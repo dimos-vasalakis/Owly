@@ -340,6 +340,21 @@ try {
     await page.close();
   }
   console.log(`PASS fixture (c): 5 photos via browser Tesseract OCR -> 2 notices found, 3 ignored (${timings.fixtureC_ms} ms)`);
+
+  // === Sample stack link on the intake page loads the same 30-page PDF ===
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Try a 30-page stack/ }).click();
+    await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 30_000 });
+    assert.match(await page.getByTestId('stack-summary').innerText(), /30 pages read in .* · 1 needs you · 1 payment/);
+    assert.match(await page.locator('.stack-letter').first().innerText(), /Page 17/);
+    assert.deepEqual(errors, [], 'sample stack page errors');
+    await page.close();
+  }
+  console.log('PASS sample stack link: "Try a 30-page stack" -> page 17 payment notice');
   console.log(`Screenshots saved to: ${outDir}`);
   console.log(`TIMINGS_JSON=${JSON.stringify({ mode: useLive ? 'live' : 'stubbed-model-real-browser-ocr', ...timings })}`);
 } finally {

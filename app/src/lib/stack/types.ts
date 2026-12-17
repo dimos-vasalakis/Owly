@@ -12,6 +12,8 @@ export const STACK_CLASSIFY_ENDPOINT = '/api/stack/classify' as const;
 export const STACK_MAX_PDF_PAGES = 60;
 export const STACK_MAX_IMAGES = 12;
 export const STACK_MAX_ACTIONABLE = 5;
+/** Largest PDF read in the browser (keeps phones from running out of memory). */
+export const STACK_MAX_PDF_BYTES = 50 * 1024 * 1024;
 
 /** Client batches pages into classify calls to stay well inside rate limits. */
 export const STACK_CLASSIFY_BATCH_SIZE = 5;

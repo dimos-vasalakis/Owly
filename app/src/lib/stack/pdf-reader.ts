@@ -51,6 +51,17 @@ const abortIf = (signal?: AbortSignal) => {
 type PdfJsModule = typeof import('pdfjs-dist');
 let pdfjsConfigured = false;
 
+/** Self-hosted pdf.js data (never a CDN): decoders for scanned images and standard fonts. */
+function pdfDocumentParams(data: Uint8Array) {
+  const base = new URL('/pdfjs/', location.href).href;
+  return {
+    data,
+    wasmUrl: `${base}wasm/`,
+    standardFontDataUrl: `${base}standard_fonts/`,
+    iccUrl: `${base}iccs/`,
+  };
+}
+
 async function loadPdfJs(): Promise<PdfJsModule> {
   const pdfjs = await import('pdfjs-dist');
   if (!pdfjsConfigured) {
@@ -116,7 +127,7 @@ export async function renderPdfPageAsJpeg(
   try {
     const pdfjs = await loadPdfJs();
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const loadingTask = pdfjs.getDocument({ data: bytes });
+    const loadingTask = pdfjs.getDocument(pdfDocumentParams(bytes));
     const doc = await loadingTask.promise;
     try {
       if (pageNumber < 1 || pageNumber > doc.numPages) return null;
@@ -147,7 +158,7 @@ export async function readPdfInBrowser(
   const bytes = new Uint8Array(await file.arrayBuffer());
   abortIf(opts.signal);
 
-  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const loadingTask = pdfjs.getDocument(pdfDocumentParams(bytes));
   const onAbort = () => {
     void loadingTask.destroy();
   };

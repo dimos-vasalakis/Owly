@@ -88,6 +88,7 @@ export function StackView({
   const [language, setLanguage] = useState<CardLanguage>('en');
   const copy = STACK_COPY[language];
   const { stage, telemetry, actionable, informational, irrelevant, error } = snapshot;
+  const errorText = error ? copy.errorText(error) ?? { message: error.message, recovery: error.recovery } : null;
   const isRunning = stage === 'reading' || stage === 'classifying' || stage === 'extracting';
 
   const headingText =
@@ -218,16 +219,16 @@ export function StackView({
         ) : null}
       </header>
 
-      {error ? (
+      {errorText ? (
         <section className="stack-error" role="alert">
           <div className="stack-error-icon" aria-hidden="true">
             <AlertTriangleIcon size={20} />
           </div>
           <div className="stack-error-body">
-            <p className="stack-error-msg">{error.message}</p>
-            {error.recovery.length > 0 ? (
+            <p className="stack-error-msg">{errorText.message}</p>
+            {errorText.recovery.length > 0 ? (
               <ul className="stack-error-list">
-                {error.recovery.map((step) => (
+                {errorText.recovery.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ul>
