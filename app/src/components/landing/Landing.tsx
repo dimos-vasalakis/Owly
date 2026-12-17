@@ -207,7 +207,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
         <figure className="lp-notice" data-ui>
           <GlassMascot className="lp-owl" size={112} label="PlainPaper owl" />
-          <div className="lp-paper" aria-label="Sample final payment notice, as PlainPaper marks it">
+          <div className="lp-paper" aria-label="Sample final payment notice, with the facts PlainPaper checks">
             <p className="lp-paper-head">
               <span>NORTH QUAY HOUSING</span>
               <span>Rent Accounts · 12 Harbour Row · Dublin 2</span>
@@ -231,11 +231,11 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
               </li>
               <li style={{ '--d': 3 } as CSSProperties}>
                 <mark>IBAN IE91 NQHB 9311 5204 8711 93</mark>
-                <span className="lp-tag">Checksum valid</span>
+                <span className="lp-tag">IBAN checksum</span>
               </li>
             </ul>
           </div>
-          <figcaption className="lp-caption">The sample notice, as PlainPaper marks it.</figcaption>
+          <figcaption className="lp-caption">The sample notice, with the facts PlainPaper checks.</figcaption>
         </figure>
       </section>
 
