@@ -64,6 +64,7 @@ function json(res: ServerResponse, status: number, body: unknown, extra: Record<
 export default function handler(req: IncomingMessage, res: ServerResponse) {
   const path = (req.url ?? '').split('?')[0];
   if (!ROUTES.has(path)) return json(res, 404, { error: 'not_found' });
+  req.url = path; // the inner handler matches exact paths
   const off = process.env.OWLY_LIVE === '0' || !process.env.FIREWORKS_API_KEY;
   if (path === '/api/health') {
     if (off) return json(res, 200, { live: false });
