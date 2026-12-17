@@ -311,3 +311,17 @@ button.step-btn:focus-visible { box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) {
   .bar-dot[data-state='working'] { animation: none; }
 }
+
+/* Intake: the file picker is the label; the native control stays focusable but unseen. */
+.file-trigger { position: relative; }
+.file-trigger input[type='file'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-trigger:focus-within { box-shadow: var(--focus); }
+.drawer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-6); }
+.drawer-link--primary { color: var(--highlight); }
