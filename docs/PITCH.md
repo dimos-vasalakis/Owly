@@ -1,21 +1,25 @@
-# PlainPaper — Same amount. Wrong receipt.
+# PlainPaper — Vet the notice. Triage the receipts. Same amount, wrong receipt.
 
-**PlainPaper checks a receipt against a bill, shows you the printed evidence, and helps you ask whether the payment was credited.**
+**PlainPaper vets confusing official notices for traps, triages candidate bank receipts in parallel against the printed lines, and only lets you export a reply while the paper supports it.**
+
+> **Target demo cut (Decision 0005 — pending #17 and #10):** Record only beats implemented and verified on the frozen UI. If any Decision 0005 upgrade is cut before freeze, drop that beat and fall back to the verified two-document `A + B → C → B` flow in [`README.md`](../README.md).
 
 ## The 30-second pitch
 
-Your dad gets a final notice for €1,240. You find a receipt for exactly that amount. Even the six digits from the bill appear on the receipt. But look closer: that's the bank's transaction ID. The actual payment reference is one digit off.
+Your dad gets a scary final notice in English demanding €1,240. He speaks Greek and swears he already paid it—and in his camera roll are four or five receipts, two of them for exactly €1,240.
 
-PlainPaper puts the two printed lines side by side. Try another receipt. If the details match and the transfer predates the notice, you can review a request asking the issuer to check the account. Swap the receipt and the old reply disappears. Nothing gets sent automatically.
+First, PlainPaper vets the notice on the actual printed ink: verified deadline, bank checksum, phone check, and instant Greek or Spanish reading locked to the English lines. Then you tap **I already paid** and drop his stack of receipts. Using Fireworks Ultra-Fast, PlainPaper checks them in parallel in seconds: it blocks a cropped scan, rejects a wrong billing period, and catches a decoy where the bill's six digits appear—but as the **bank transaction ID**, while the actual **payment reference** is one digit off (`842719` vs. `842718`).
+
+Only the matching completed receipt unlocks a cautious English reply asking whether the payment was credited. Remove or swap that receipt, and the draft and approval disappear immediately. Nothing is ever sent automatically.
 
 ## The live take
 
-Use the [local setup](../README.md) and `node scripts/print-v3-demo-kit.ts --id-collision`. Photograph the fictional sheets. Keep both labels readable on screen. Rehearse with a new `--ref` value. Don't show secrets or real personal data.
+Use the [local setup](../README.md) and `node scripts/print-v3-demo-kit.ts --id-collision`. Photograph the fictional sheets (plus any cropped/decoy sheets for the stack). Keep both labels readable on screen. Rehearse with a new `--ref` value. Don't show secrets or real personal data.
 
-1. Hold up the notice and two receipts. “They both say €1,240. Which one belongs in the reply?”
-2. Upload A and B. Inspect both references and show the draft. “It asks whether the payment was credited. A receipt alone can't tell us that.” Approve without sending.
-3. Replace B with C in one continuous shot. The old approval disappears **when the document changes**, before the new verdict. Show the highlighted `9` versus `8`. Point at the bank transaction ID on C: “Right digits, wrong field.”
-4. Restore B and review again. Show print preview. “The evidence changed, so I had to approve the reply again.”
-5. Show one actual Nexus coding-agent contribution with a sanitized artifact and the registered model option. End with “My favorite feature about Fireworks Nexus is…” and an example the speaker can substantiate.
+1. **The problem (0–12s):** Hold up the final notice and the stack of receipts. “My dad gets a final notice for €1,240 in English. He speaks Greek and has four receipts—two for the exact same amount. Which one belongs in the reply?”
+2. **Vet the notice + `EN · ES · ΕΛ` (12–28s):** Upload the notice. Show the verified facts anchored to the printed ink (and deterministic safety checks). Flip to **ΕΛ** or **ES** in place so dad can read the verdict immediately while tapping a fact still zooms to the English ink.
+3. **Parallel receipt triage via Fireworks Ultra-Fast (28–50s):** Tap **I already paid** (no re-upload) and drop the candidate receipts together. Show the parallel Fireworks Ultra-Fast run triaging the stack (state only the measured #11 timing): cropped receipt blocked, decoy C flagged with `842719` vs. `842718` (*“Right digits, wrong field — bank transaction ID, not payment reference”*), and matching receipt B isolated.
+4. **Evidence-gated reply + synchronous revocation (50–78s):** Inspect B's matching lines and open the cited English draft (*“It asks whether the payment was credited — only the issuer can confirm the balance”*). Approve without sending. Now remove/replace B with decoy C in one continuous shot: the draft and approval disappear **immediately**, before any new model response finishes. Restore B and review again; show print preview.
+5. **Proof + Nexus close (78–110s):** Flash one measured result (V2 38-letter trap/deadline benchmark + V3 parallel triage & held-out photo result with exact sample sizes and limits). Show one actual Nexus coding-agent contribution with a sanitized artifact and the registered model option. End with **“My favorite feature about Fireworks Nexus is…”** and an example the speaker can substantiate.
 
-Use human narration. Label any offline playback. Don't call a fixture run a live accuracy test. Live comparison is local on macOS, one English bill and one receipt at a time. The separate single-letter reader is a fallback, not a second story for the video.
+Use human narration. Label any offline playback. Don't call a fixture run a live accuracy test. Live reading is local on macOS (one-page English bills and receipts, EUR for the demo). Keep **“Only the issuer can confirm your balance.”** visible throughout.
