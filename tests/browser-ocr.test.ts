@@ -211,3 +211,16 @@ test('readPhoto: a failed device read sends nothing and asks for a better photo'
   assert.equal(result.kind, 'failure');
   assert.equal(result.kind === 'failure' && result.failure, 'needs_better_scan');
 });
+
+test('hosted rate limit (429 JSON): both photo flows say to wait, not "network" or "malformed"', async () => {
+  const limited: typeof fetch = async () => Response.json({ error: 'rate_limited' }, { status: 429 });
+  const file = new File([jpeg()], 'letter.jpg', { type: 'image/jpeg' });
+  const { result } = await readPhoto(file, { fetchImpl: limited, browserReader: async () => payload() as never });
+  assert.equal(result.kind, 'failure');
+  assert.match(result.kind === 'failure' ? result.message : '', /a lot of letters/);
+
+  const { readCaseDocument } = await import('../app/src/lib/case/read.ts');
+  const caseRead = await readCaseDocument(file, 'receipt', { fetchImpl: limited, browserReader: async () => payload() });
+  assert.equal(caseRead.ok, false);
+  assert.equal(!caseRead.ok && caseRead.error.code, 'rate_limited');
+});

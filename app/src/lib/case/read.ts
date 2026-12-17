@@ -109,6 +109,16 @@ function cancelledError(): CaseReadError {
   );
 }
 
+function rateLimitedError(): CaseReadError {
+  return makeClientError(
+    'rate_limited',
+    'Too many document reads are already in progress. Please wait a moment and try again.',
+    ['Wait a few seconds for the current read to finish, then try again.'],
+    true,
+    429,
+  );
+}
+
 function networkError(httpStatus?: number): CaseReadError {
   return makeClientError(
     'network_error',
@@ -606,20 +616,14 @@ export const readCaseDocument: ReadCaseDocumentFn = async (
   } catch (error) {
     if (isAbortError(error, options.signal)) return { ok: false, error: cancelledError() };
     if (response.status === 503) return { ok: false, error: liveDisabledError() };
-    if (response.status === 429) {
-      return {
-        ok: false,
-        error: makeClientError(
-          'rate_limited',
-          'Too many document reads are already in progress. Please wait a moment and try again.',
-          ['Wait a few seconds for the current read to finish, then try again.'],
-          true,
-          429,
-        ),
-      };
-    }
+    if (response.status === 429) return { ok: false, error: rateLimitedError() };
     if (!response.ok) return { ok: false, error: networkError(response.status) };
     return { ok: false, error: malformedError() };
+  }
+
+  // The hosted per-visitor limiter answers 429 with a small JSON body.
+  if (response.status === 429 && !(isRecord(body) && 'contract_version' in body)) {
+    return { ok: false, error: rateLimitedError() };
   }
 
   if (options.signal?.aborted) {

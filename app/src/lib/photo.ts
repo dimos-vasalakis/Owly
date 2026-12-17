@@ -134,6 +134,14 @@ function networkFailureResult(): ExtractionResult {
   );
 }
 
+function rateLimitedResult(): ExtractionResult {
+  return failureResult(
+    'needs_human_review',
+    'Owly is reading a lot of letters from this connection right now, so nothing was read. Nothing was guessed.',
+    ['Wait a minute, then try again.', 'Or use one of the sample letters.'],
+  );
+}
+
 function deviceReadFailedResult(): ExtractionResult {
   return failureResult(
     'needs_better_scan',
@@ -309,6 +317,7 @@ export async function readPhoto(file: File, opts: PhotoReadOptions = {}): Promis
   if (response.status === 503 || (isRecord(body) && body.error === 'live_disabled')) {
     return finish({ result: liveDisabledResult() });
   }
+  if (response.status === 429) return finish({ result: rateLimitedResult() });
 
   opts.onStep?.('extracting');
   const parsed = parseWireBody(body);

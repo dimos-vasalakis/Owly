@@ -61,13 +61,27 @@ async function toCanvas(file: Blob): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-async function jpegBase64(canvas: HTMLCanvasElement): Promise<string> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+async function jpegBase64(canvas: HTMLCanvasElement, quality = 0.88): Promise<string> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
   if (!blob) throw new Error('no_jpeg');
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+/** Base64 image budget: the JSON body must stay under the server's 4 MB cap. */
+const MAX_IMAGE_BASE64 = 3_400_000;
+
+function scaled(source: HTMLCanvasElement, factor: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(source.width * factor));
+  canvas.height = Math.max(1, Math.round(source.height * factor));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no_canvas');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -104,9 +118,11 @@ export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Prom
   const read = async (c: HTMLCanvasElement) => (await worker.recognize(c, {}, { blocks: true, text: false })).data;
   let data = await read(canvas);
   abortIf(signal);
-  if (data.confidence < 75) {
+  // Blank or non-text photos have nothing to turn upright: don't re-read them.
+  if (data.confidence < 75 && (data.blocks?.length ?? 0) > 0) {
     const upright = canvas;
     for (const turns of [1, 3, 2] as const) {
+      if (turns === 2 && data.confidence >= 60) break; // upside down is rare; only when still weak
       const candidate = rotated(upright, turns);
       const attempt = await read(candidate);
       abortIf(signal);
@@ -145,13 +161,22 @@ export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Prom
       }
     }
   }
+  // Keep the request under the host's body limit (boxes are relative, so a
+  // smaller copy of the image still lines up).
+  let image = canvas;
+  let encoded = await jpegBase64(image);
+  for (let i = 0; i < 3 && encoded.length > MAX_IMAGE_BASE64; i++) {
+    image = scaled(image, 0.75);
+    encoded = await jpegBase64(image, 0.8);
+  }
+  if (encoded.length > MAX_IMAGE_BASE64) throw new Error('photo_too_large');
   return {
-    image_base64: await jpegBase64(canvas),
+    image_base64: encoded,
     mime_type: 'image/jpeg',
     ocr: {
       text: parts.join('\n'),
-      width: canvas.width,
-      height: canvas.height,
+      width: image.width,
+      height: image.height,
       lines,
       average_confidence: lines.length ? confidenceSum / lines.length / 100 : 0,
     },
