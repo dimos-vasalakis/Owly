@@ -1,6 +1,6 @@
 /* Landing page ("Daylight Owl"): the parts Tailwind utilities don't say well.
    Layout and spacing live in Landing.tsx as utilities; this file holds the
-   materials: the highlighter stroke, the owl perches, the odometer, the
+   materials: the highlighter stroke, the owl perches, the
    till and its paper, the border beam and the ribbon track.
    Everything that moves is still under prefers-reduced-motion. */
 
@@ -133,42 +133,6 @@
 }
 .lp .frame::before { left: -4.5px; }
 .lp .frame::after { right: -4.5px; }
-
-/* ---------- Odometer ---------- */
-
-.lp .odo {
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #f4f6f9, #cfd5dd 55%, #b8c0cb);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(61, 71, 87, 0.25),
-    0 0 0 1px rgba(61, 71, 87, 0.28),
-    0 14px 28px -14px rgba(31, 63, 112, 0.55);
-}
-.lp .odo-window {
-  background: #0b111c;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.6);
-}
-.lp .odo-drum {
-  border-radius: 3px;
-  background: linear-gradient(180deg, #05080e 0%, #2a3342 22%, #3a4456 50%, #2a3342 78%, #05080e 100%);
-}
-.lp .odo-screw {
-  position: relative;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #fff, #a3acb8 60%, #6b7584);
-  box-shadow: 0 0 0 1px rgba(61, 71, 87, 0.35);
-}
-.lp .odo-screw::after { content: ''; position: absolute; inset: 4px 1.5px; background: rgba(61, 71, 87, 0.6); transform: rotate(35deg); }
-.lp .odo--dim .odo-window { color: #b8c1cf; }
-
-/* ---------- Benchmark bars ---------- */
-
-.lp .bar-ink { background: linear-gradient(90deg, #26324a, #0d1626); }
-.lp .bar-silver { background: linear-gradient(90deg, #dde1e7, #c3cad4); }
 
 /* ---------- Receipts and the till ---------- */
 
