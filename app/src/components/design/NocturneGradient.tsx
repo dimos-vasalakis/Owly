@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Nocturne: the night-sky ground behind every PlainPaper screen. Owls work
- * at night; the moon is the reading lamp.
+ * Lamplight: the ground behind every PlainPaper screen. A desk at night with
+ * one reading lamp, so the white paper is the brightest thing on screen.
  *
- * A full-screen WebGL fragment shader. A vertical ink ramp (near-black
- * indigo, indigo, steel blue, a teal haze, a deep sea-green floor) is bent by
- * domain-warped value noise so the bands drift like slow cloud. Plum wisps
- * ride the high points of the field, and a warm moon glow sits in the upper
- * right, warped by the same field so it breathes with the clouds. Instead of
+ * A full-screen WebGL fragment shader. A near-black ink ramp (ink, slate,
+ * desk) is bent by domain-warped value noise so the bands drift like slow
+ * smoke. Warm smoke rides the high points near the lamp, and a warm pool of
+ * light sits in the upper right, warped by the same field so it breathes. Instead of
  * a hatch, a faint paper-fibre texture (stretched noise at two angles) and
  * per-frame grain make it read as printed paper rather than a CSS gradient.
  *
@@ -55,16 +54,18 @@ float fbm(vec2 p, int octaves) {
   return sum;
 }
 
-// Ink ramp, sky to floor.
+// Ink ramp, top to floor: a desk at night, almost black, with a cool slate
+// mid-band so the lamp has something to fall on. No hue saturation: the only
+// colour on the page belongs to the evidence (highlighter) and traps (crimson).
 vec3 ink(float x) {
   x = clamp(x, 0.0, 1.0) * 6.0;
-  vec3 c = vec3(0.020, 0.024, 0.086);                                  // night ink
-  c = mix(c, vec3(0.051, 0.078, 0.259), smoothstep(0.0, 1.0, x));      // indigo
-  c = mix(c, vec3(0.122, 0.184, 0.478), smoothstep(1.0, 2.0, x));      // deep blue
-  c = mix(c, vec3(0.180, 0.361, 0.561), smoothstep(2.0, 3.0, x));      // steel blue
-  c = mix(c, vec3(0.247, 0.561, 0.580), smoothstep(3.0, 4.0, x));      // teal haze
-  c = mix(c, vec3(0.114, 0.310, 0.353), smoothstep(4.0, 5.0, x));      // sea green
-  c = mix(c, vec3(0.020, 0.071, 0.090), smoothstep(5.0, 6.0, x));      // floor
+  vec3 c = vec3(0.020, 0.022, 0.035);                                  // night ink
+  c = mix(c, vec3(0.039, 0.047, 0.075), smoothstep(0.0, 1.0, x));      // ink blue-black
+  c = mix(c, vec3(0.067, 0.082, 0.122), smoothstep(1.0, 2.0, x));      // slate
+  c = mix(c, vec3(0.094, 0.110, 0.149), smoothstep(2.0, 3.0, x));      // lit slate
+  c = mix(c, vec3(0.071, 0.082, 0.110), smoothstep(3.0, 4.0, x));      // shadow
+  c = mix(c, vec3(0.043, 0.047, 0.063), smoothstep(4.0, 5.0, x));      // desk
+  c = mix(c, vec3(0.016, 0.018, 0.024), smoothstep(5.0, 6.0, x));      // floor
   return c;
 }
 
@@ -84,19 +85,19 @@ void main() {
   float x = uv.y * 0.9 + 0.06 + (field - 0.5) * 1.1 + (warpB.y - 0.5) * 0.3;
   vec3 col = ink(x);
 
-  // Plum wisps on the crests of the field.
-  float wisp = smoothstep(0.55, 0.78, field) * (1.0 - smoothstep(0.55, 0.95, uv.y));
-  col = mix(col, vec3(0.380, 0.220, 0.560), wisp * 0.45);
+  // Warm smoke on the crests of the field, only near the lamp's height.
+  float wisp = smoothstep(0.58, 0.8, field) * (1.0 - smoothstep(0.35, 0.9, uv.y));
+  col = mix(col, vec3(0.200, 0.165, 0.125), wisp * 0.35);
 
-  // The moon: a warm glow upper right, its edge warped by the clouds.
+  // The reading lamp: a warm pool upper right, its edge warped by the smoke.
   float aspect = res.x / res.y;
   vec2 moonAt = vec2(0.28 * aspect, 0.2);
   vec2 d = vec2(uv.x, uv.y) - moonAt + (warpA - 0.5) * 0.12;
   float r = length(d * vec2(1.0, 1.15));
-  float halo = exp(-r * r * 9.0);
-  float core = exp(-r * r * 60.0);
-  col = mix(col, vec3(0.988, 0.808, 0.471), halo * 0.55);
-  col = mix(col, vec3(1.0, 0.953, 0.800), core * 0.7);
+  float halo = exp(-r * r * 5.0);
+  float core = exp(-r * r * 40.0);
+  col = mix(col, vec3(0.860, 0.640, 0.330), halo * 0.30);
+  col = mix(col, vec3(1.0, 0.900, 0.700), core * 0.38);
 
   // Paper fibre: stretched noise at two angles, a whisper of texture.
   vec2 f1 = vec2(frag.x * 0.92 + frag.y * 0.39, frag.y * 0.92 - frag.x * 0.39);
@@ -170,7 +171,7 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
     };
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let clock = 277.0; // a start frame with a clear moon
+    let clock = 277.0; // a start frame with a clear lamp pool
     let last = performance.now();
     let raf = 0;
     let onScreen = true;

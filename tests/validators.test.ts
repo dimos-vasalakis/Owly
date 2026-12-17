@@ -134,6 +134,8 @@ test('amount: two values for the same label conflict', () => {
 
 test('amount: parser reads $ and euro amounts', () => {
   assert.deepEqual(findAmountsInText('pay $412.00 or 148,60 ευρώ'), ['412.00', '148.60']);
+  assert.deepEqual(findAmountsInText('Amount requested: EUR 1,240.00'), ['1240.00']);
+  assert.deepEqual(findAmountsInText('EURO-ZONE 12'), []);
 });
 
 test('missing fields: urgent card with no actions is an error', () => {
