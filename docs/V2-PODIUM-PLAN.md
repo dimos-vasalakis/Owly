@@ -173,7 +173,7 @@
 >   - Nexus notes: `evaluation/nexus/notes/` has none yet.
 >   - Printed rehearsal.
 >   - Video.
->   - HackerSquad submission before Dec 21 07:59 UTC.
+>   - HackerSquad submission before Dec 21 04:59 UTC.
 
 ### Scope
 1. **Automated Live Benchmark (`scripts/benchmark.ts`, `evaluation/benchmark/`)**
@@ -218,4 +218,4 @@
    - Capture desktop 16:9 screenshots (and optional mobile shot) into `evaluation/screenshots/v2/` and inspect for zero secrets or real personal data.
 3. **Benchmark & Submission Receipts (Milestone 4):**
    - `node scripts/benchmark.ts --live` completes all 30–40 cases and writes `evaluation/benchmark/latest.md` + `latest.jsonl` with real measured metrics (no fabricated numbers).
-   - Verify every teammate's redacted Nexus usage proof exists in `evaluation/nexus/notes/` and that the HackerSquad entry shows **Submitted** before **Dec 21, 07:59 UTC**.
+   - Verify every teammate's redacted Nexus usage proof exists in `evaluation/nexus/notes/` and that the HackerSquad entry shows **Submitted** before **Dec 21, 04:59 UTC**.

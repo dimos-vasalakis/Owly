@@ -126,7 +126,7 @@ Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH
 - Live reading in the web demo: a local proxy (`scripts/live-server.ts`)
   keeps the key server-side. Every result is labeled **Live AI reading** or
   **Sample playback · no AI call**.
-- Submission deadline: **Dec 21, 2026 07:59 UTC / 09:59 Athens**.
+- Submission deadline: **Dec 21, 2026 04:59 UTC / 06:59 Athens**.
 - Demo: use human narration and the [V3 demo sequence](docs/PITCH.md).
 
 ## Run locally

@@ -19,7 +19,7 @@ update `docs/PRODUCT-SPEC.md` in the same PR.
   concrete build example.
 - Length, presenter rules, languages, and captions are still pending. Recheck
   before recording.
-- Deadline: **Dec 21, 2026 07:59 UTC**. The HackerSquad page still says “Not
+- Deadline: **Dec 21, 2026 04:59 UTC**. The HackerSquad page still says “Not
   announced yet”; use the official site.
 
 ## Pending organizer questions
