@@ -668,6 +668,242 @@ export const CASE_FIXTURE_AMBIGUOUS_REF: CaseDocument = buildFixtureDocument({
 });
 
 /* ------------------------------------------------------------------------- */
+/* M17-0 4-receipt triage stack fixtures (matching B, wrong-field C,         */
+/* cropped D, wrong-period E)                                                */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * Wrong-field decoy C: prints the bill's payment reference digits (`842719`)
+ * as its Bank Transaction ID, while its actual Payment reference is `842718`.
+ */
+export const CASE_FIXTURE_TRIAGE_WRONG_FIELD_C: CaseDocument = buildFixtureDocument({
+  contentDigest: '17c9a8b2e4f1053d9a2c8e74b1f60392c5d8e4a1f0b73629d4c1e8a5b20f37c1',
+  role: 'receipt',
+  detectedRole: 'receipt',
+  sourceLabel: 'Receipt C · Harborview Bank wrong-field decoy (fixture)',
+  rawLines: [
+    'HARBORVIEW BANK — TRANSFER RECEIPT',
+    'Status: Completed',
+    'Completed: 8 Dec 2026',
+    'Recipient: North Quay Housing',
+    'Amount: EUR 1,240.00',
+    'Payment reference: 842718',
+    'Bank Transaction ID: 842719',
+    'Keep this receipt for your records.',
+  ],
+  factSpecs: [
+    {
+      field: 'payment_status',
+      rawValue: 'Completed',
+      labelQuote: 'Status: ',
+      contextQuote: 'Status: Completed',
+      typedValue: { kind: 'payment_status', state: 'completed' },
+    },
+    {
+      field: 'completed_date',
+      rawValue: '8 Dec 2026',
+      labelQuote: 'Completed: ',
+      contextQuote: 'Completed: 8 Dec 2026',
+      typedValue: { kind: 'date', iso: '2026-12-08' },
+    },
+    {
+      field: 'recipient',
+      rawValue: 'North Quay Housing',
+      labelQuote: 'Recipient: ',
+      contextQuote: 'Recipient: North Quay Housing',
+      typedValue: {
+        kind: 'party',
+        display: 'North Quay Housing',
+        normalized: 'north quay housing',
+      },
+    },
+    {
+      field: 'amount',
+      rawValue: 'EUR 1,240.00',
+      labelQuote: 'Amount: ',
+      contextQuote: 'Amount: EUR 1,240.00',
+      typedValue: {
+        kind: 'money',
+        minorUnits: 124000,
+        currency: 'EUR',
+        formatted: '€1,240.00',
+      },
+    },
+    {
+      field: 'payment_reference',
+      rawValue: '842718',
+      labelQuote: 'Payment reference: ',
+      contextQuote: 'Payment reference: 842718',
+      typedValue: { kind: 'reference', verbatim: '842718' },
+    },
+    {
+      field: 'transaction_id',
+      rawValue: '842719',
+      labelQuote: 'Bank Transaction ID: ',
+      contextQuote: 'Bank Transaction ID: 842719',
+      typedValue: { kind: 'reference', verbatim: '842719' },
+    },
+  ],
+});
+
+/**
+ * Cropped receipt D: bottom edge cropped off before the payment reference line.
+ * Must classify as `insufficient`, never as a conflict or match.
+ */
+export const CASE_FIXTURE_TRIAGE_CROPPED_D: CaseDocument = buildFixtureDocument({
+  contentDigest: '28d0b9c3f502164e0b3d9f85c20714a3d6e9f5b201c8473ae5d2f9b6c31048d2',
+  role: 'receipt',
+  detectedRole: 'receipt',
+  sourceLabel: 'Receipt D · Harborview Bank cropped receipt (fixture)',
+  rawLines: [
+    'HARBORVIEW BANK — TRANSFER RECEIPT',
+    'Status: Completed',
+    'Completed: 8 Dec 2026',
+    'Recipient: North Quay Housing',
+    'Amount: EUR 1,240.00',
+  ],
+  factSpecs: [
+    {
+      field: 'payment_status',
+      rawValue: 'Completed',
+      labelQuote: 'Status: ',
+      contextQuote: 'Status: Completed',
+      typedValue: { kind: 'payment_status', state: 'completed' },
+    },
+    {
+      field: 'completed_date',
+      rawValue: '8 Dec 2026',
+      labelQuote: 'Completed: ',
+      contextQuote: 'Completed: 8 Dec 2026',
+      typedValue: { kind: 'date', iso: '2026-12-08' },
+    },
+    {
+      field: 'recipient',
+      rawValue: 'North Quay Housing',
+      labelQuote: 'Recipient: ',
+      contextQuote: 'Recipient: North Quay Housing',
+      typedValue: {
+        kind: 'party',
+        display: 'North Quay Housing',
+        normalized: 'north quay housing',
+      },
+    },
+    {
+      field: 'amount',
+      rawValue: 'EUR 1,240.00',
+      labelQuote: 'Amount: ',
+      contextQuote: 'Amount: EUR 1,240.00',
+      typedValue: {
+        kind: 'money',
+        minorUnits: 124000,
+        currency: 'EUR',
+        formatted: '€1,240.00',
+      },
+    },
+    {
+      field: 'payment_reference',
+      status: 'unresolved',
+      rawValue: '',
+      labelQuote: null,
+      typedValue: null,
+      note: 'Payment reference line is cropped out of the photo.',
+    },
+  ],
+});
+
+/**
+ * Wrong-period receipt E: valid receipt from a previous billing cycle
+ * (`8 Nov 2026`, ref `791044`) — must classify as `conflict` and never merge
+ * across billing periods.
+ */
+export const CASE_FIXTURE_TRIAGE_WRONG_PERIOD_E: CaseDocument = buildFixtureDocument({
+  contentDigest: '39e1c0d40613275f1c4e0a96d31825b4e7f0a6c312d9584bf6e3a0c7d42159e3',
+  role: 'receipt',
+  detectedRole: 'receipt',
+  sourceLabel: 'Receipt E · Harborview Bank prior-period receipt 791044 (fixture)',
+  rawLines: [
+    'HARBORVIEW BANK — TRANSFER RECEIPT',
+    'Status: Completed',
+    'Completed: 8 Nov 2026',
+    'Recipient: North Quay Housing',
+    'Amount: EUR 1,240.00',
+    'Payment reference: 791044',
+    'Bank Transaction ID: TXN-55110902',
+    'Keep this receipt for your records.',
+  ],
+  factSpecs: [
+    {
+      field: 'payment_status',
+      rawValue: 'Completed',
+      labelQuote: 'Status: ',
+      contextQuote: 'Status: Completed',
+      typedValue: { kind: 'payment_status', state: 'completed' },
+    },
+    {
+      field: 'completed_date',
+      rawValue: '8 Nov 2026',
+      labelQuote: 'Completed: ',
+      contextQuote: 'Completed: 8 Nov 2026',
+      typedValue: { kind: 'date', iso: '2026-11-08' },
+    },
+    {
+      field: 'recipient',
+      rawValue: 'North Quay Housing',
+      labelQuote: 'Recipient: ',
+      contextQuote: 'Recipient: North Quay Housing',
+      typedValue: {
+        kind: 'party',
+        display: 'North Quay Housing',
+        normalized: 'north quay housing',
+      },
+    },
+    {
+      field: 'amount',
+      rawValue: 'EUR 1,240.00',
+      labelQuote: 'Amount: ',
+      contextQuote: 'Amount: EUR 1,240.00',
+      typedValue: {
+        kind: 'money',
+        minorUnits: 124000,
+        currency: 'EUR',
+        formatted: '€1,240.00',
+      },
+    },
+    {
+      field: 'payment_reference',
+      rawValue: '791044',
+      labelQuote: 'Payment reference: ',
+      contextQuote: 'Payment reference: 791044',
+      typedValue: { kind: 'reference', verbatim: '791044' },
+    },
+    {
+      field: 'transaction_id',
+      rawValue: 'TXN-55110902',
+      labelQuote: 'Bank Transaction ID: ',
+      contextQuote: 'Bank Transaction ID: TXN-55110902',
+      typedValue: { kind: 'reference', verbatim: 'TXN-55110902' },
+    },
+  ],
+});
+
+/**
+ * Deterministic 4-receipt triage stack against Sheet A:
+ * - B: exact match (`match_ready`)
+ * - C: wrong-field decoy (`conflict` — bill ref digits appear only in Bank Transaction ID)
+ * - D: cropped receipt (`insufficient` — payment reference missing)
+ * - E: prior-period receipt (`conflict` — different payment reference from prior month)
+ */
+export const CASE_TRIAGE_STACK_FIXTURE = {
+  bill: CASE_FIXTURE_SHEET_A,
+  candidates: [
+    { candidateId: 'cand-c', label: 'Receipt C (wrong-field decoy)', document: CASE_FIXTURE_TRIAGE_WRONG_FIELD_C },
+    { candidateId: 'cand-d', label: 'Receipt D (cropped)', document: CASE_FIXTURE_TRIAGE_CROPPED_D },
+    { candidateId: 'cand-b', label: 'Receipt B (matching)', document: CASE_FIXTURE_SHEET_B },
+    { candidateId: 'cand-e', label: 'Receipt E (prior period)', document: CASE_FIXTURE_TRIAGE_WRONG_PERIOD_E },
+  ],
+} as const;
+
+/* ------------------------------------------------------------------------- */
 /* Convenience bundle for M1–M6 consumers                                    */
 /* ------------------------------------------------------------------------- */
 
@@ -678,4 +914,7 @@ export const CASE_FIXTURES = {
   conflictingIds: CASE_FIXTURE_CONFLICTING_IDS,
   refusedHostile: CASE_FIXTURE_REFUSED_HOSTILE,
   ambiguousRef: CASE_FIXTURE_AMBIGUOUS_REF,
+  triageWrongFieldC: CASE_FIXTURE_TRIAGE_WRONG_FIELD_C,
+  triageCroppedD: CASE_FIXTURE_TRIAGE_CROPPED_D,
+  triageWrongPeriodE: CASE_FIXTURE_TRIAGE_WRONG_PERIOD_E,
 } as const;
