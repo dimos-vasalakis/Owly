@@ -3,7 +3,7 @@
 Status: **draft for owner review. Do not paste into HackerSquad until Nikolas approves.**
 Every claim below links to evidence. Anything not yet evidenced is marked.
 
-> **Demo cut:** [bill and receipt](PITCH.md). No automatic payment or filing.
+> **Demo cut:** [vet the notice, check the receipts, review the reply](PITCH.md). No automatic payment or filing.
 
 ## Required form fields (from the HackerSquad builder guide)
 
@@ -47,7 +47,7 @@ PlainPaper vets official notices for traps, triages candidate receipts in parall
 live announcements, high-contrast and large-text modes, deterministic `EN · ES · ΕΛ` copy switching, no color-only
 meaning. Designed for accessibility; not yet validated with disabled users.
 
-*(Note to submitter before pasting: verify #17 and #10 landed on the final SHA; if any Decision 0005 upgrade was cut before freeze, trim the corresponding wording in Tagline, What we built, How it works, and Accessibility so every claim matches the submitted commit.)*
+*(Note to submitter before pasting: #17 and #10 are built; confirm both are on the final SHA. Until #11 reports, describe the receipts as read "in parallel", with no speed figure.)*
 
 **Nexus — complete before submitting.** Name the actual coding agent and registered model option, one concrete task, the resulting change and how it was tested. Separate coding-agent evidence from runtime inference.
 
@@ -67,7 +67,7 @@ Only the comparison row below tests the V3 case flow. Earlier reader and CLI evi
 | Claim | Evidence | Type |
 | --- | --- | --- |
 | Comparison, stale approvals and export checks | `tests/case-integration.test.ts`, `scripts/case-acceptance.mjs` | stubbed OCR and models |
-| Parallel multi-receipt triage & EN/ES/ΕΛ verdict copy | _pending #17 and #10_ (`docs/decisions/0005-v3-parallel-triage-and-unified-flow.md`) | planned |
+| Parallel multi-receipt triage & EN/ES/ΕΛ verdict copy | `tests/case-triage*.test.ts`, `scripts/triage-acceptance.mjs` (unified journey, desktop + mobile, axe) | unit + browser, samples |
 | Live parallel fan-out & held-out photo benchmark | _pending #11_ | planned |
 | V2 38-letter live benchmark vs. naive LLM | `evaluation/benchmark/latest.md` and `latest.jsonl` | live benchmark |
 | Live extraction via Nexus | `evaluation/nexus/matrix-live.md` and `matrix-live.jsonl` (five synthetic CLI cases) | live CLI |
@@ -76,7 +76,7 @@ Only the comparison row below tests the V3 case flow. Earlier reader and CLI evi
 | Safe refusals (cropped, blurry, conflicting, empty, malformed) | `evaluation/results/latest.md` | mock |
 | Prompt-injection defense | `docs/SECURITY-HOSTILE-DOCUMENTS.md`, evaluation results | unit + mock |
 | Malformed model output rejected | `npm run evaluate` (`Malformed output` check) and `tests/live.test.ts` | mock + unit |
-| Accessibility | `docs/ACCESSIBILITY-TEST-NOTES.md` and `evaluation/a11y/`; V3 screen-reader pass _pending #10_ | automated + manual keyboard |
+| Accessibility | `docs/ACCESSIBILITY-TEST-NOTES.md` and `evaluation/a11y/`; unified journey axe-clean in `scripts/triage-acceptance.mjs`; V3 screen-reader pass pending | automated + manual keyboard |
 | Privacy / data path | `docs/LIVE-RUNTIME.md` (current live browser path); `docs/DATA-PATH-REVIEW.md` (historical sample-only review) | review |
 | Fixtures are synthetic | `samples/FIXTURES.md` | review |
 | Cost, routing, and latency to response headers | `evaluation/nexus/matrix-live.md`; small synthetic CLI sample only | live CLI |

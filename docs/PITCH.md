@@ -2,7 +2,9 @@
 
 **PlainPaper vets confusing official notices for traps, triages candidate bank receipts in parallel against the printed lines, and only lets you export a reply while the paper supports it.**
 
-> **Target demo cut (Decision 0005 — pending #17 and #10):** Record only beats implemented and verified on the frozen UI. If any Decision 0005 upgrade is cut before freeze, drop that beat and fall back to the verified two-document `A + B → C → B` flow in [`README.md`](../README.md).
+> **Demo cut (Decision 0005):** #17 (parallel triage engine and `EN · ES · ΕΛ` copy) and #10 (the unified journey) are built. Record only beats verified on the frozen UI, and state parallel timing only from the measured #11 run.
+>
+> **No-key rehearsal path:** open `/app?sample=en-final-notice-north-quay` → **I already paid: check my receipts** → **Add the four sample receipts** → open **Demo kit** → **Swap B for decoy C** → **Restore B**. Every step there is sample playback with no OCR or model call, and the screen says so. `?mode=case` keeps the earlier single-pair flow. Add `?concurrency=1` to a live run to measure the same stack read one at a time.
 
 ## The 30-second pitch
 
