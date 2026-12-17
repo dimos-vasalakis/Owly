@@ -1,9 +1,9 @@
 {
   "meta": {
-    "generatedAt": "2026-12-17T13:24:24.082Z",
-    "commit": "3d51a68",
-    "branch": "design/ink-lock",
-    "baseUrl": "http://127.0.0.1:5198",
+    "generatedAt": "2026-12-17T15:06:28.481Z",
+    "commit": "512344e",
+    "branch": "daylight-owl",
+    "baseUrl": "http://localhost:5200",
     "axeVersion": "4.14.1",
     "playwrightVersion": "1.66.0",
     "axeTags": [
@@ -23,13 +23,13 @@
   "runs": [
     {
       "view": "intake",
-      "url": "http://127.0.0.1:5198/app",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 6
+          "nodes": 1
         }
       ],
       "passCount": 43,
@@ -41,13 +41,13 @@
     {
       "view": "result",
       "sample": "en-insurance-denial-clean",
-      "url": "http://127.0.0.1:5198/app",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 13
+          "nodes": 8
         }
       ],
       "passCount": 43,
@@ -59,15 +59,9 @@
     {
       "view": "refusal",
       "sample": "en-cropped-deadline",
-      "url": "http://127.0.0.1:5198/app",
+      "url": "http://localhost:5200/app",
       "violations": [],
-      "incomplete": [
-        {
-          "id": "color-contrast",
-          "impact": "serious",
-          "nodes": 5
-        }
-      ],
+      "incomplete": [],
       "passCount": 38,
       "testEngine": {
         "name": "axe-core",
@@ -78,7 +72,7 @@
       "view": "result-high-contrast",
       "sample": "en-insurance-denial-clean",
       "contrast": "high",
-      "url": "http://127.0.0.1:5198/app",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
@@ -106,13 +100,13 @@
         "clientWidth": 1280,
         "overflowing": false
       },
-      "url": "http://127.0.0.1:5198/app",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 12
+          "nodes": 7
         }
       ],
       "passCount": 43,
@@ -129,13 +123,13 @@
         "clientWidth": 390,
         "overflowing": false
       },
-      "url": "http://127.0.0.1:5198/app",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 5
+          "nodes": 3
         }
       ],
       "passCount": 43,

@@ -13,7 +13,7 @@ import { CaseWorkspace } from './components/case/CaseWorkspace';
 import { TriageWorkspace, type NoticeSource, type TriagePhase } from './components/triage/TriageWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
-import { NocturneGradient } from './components/design/NocturneGradient';
+import { DaylightSky } from './components/design/DaylightSky';
 import { Landing } from './components/landing/Landing';
 
 type ResultViewState = { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number };
@@ -92,7 +92,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = route === 'landing' ? 'PlainPaper · Vet the notice. Check the receipts.' : 'PlainPaper';
+    document.title = route === 'landing' ? 'PlainPaper · The owl reads the fine print before you pay' : 'PlainPaper';
   }, [route]);
 
   const go = (next: Route) => {
@@ -304,7 +304,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       </a>
 
       <div className="ws" data-view={view.name}>
-        <NocturneGradient className="ws-ground" />
+        <DaylightSky className="ws-ground" />
         <AppHeader prefs={prefs} owl={owlFor(view, phase)} progress={progress} onHome={home} onLanding={onLanding} />
 
         <div className="ws-main">

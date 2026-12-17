@@ -15,8 +15,8 @@
   margin-top: var(--s-6);
   padding: var(--s-5) var(--s-6);
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 212, 59, 0.35);
-  background: linear-gradient(180deg, rgba(255, 212, 59, 0.08), rgba(255, 212, 59, 0.02));
+  border: 1px solid #f1dc8f;
+  background: linear-gradient(180deg, #fff8dc, #fffdf4);
 }
 .paid-bridge-text { flex: 1 1 18rem; min-width: 0; }
 .paid-bridge-title { font-family: var(--font-display); font-weight: 400; font-size: var(--text-2xl); line-height: 1.1; }
@@ -61,7 +61,7 @@
   padding: 0.05em 0.3em;
   border-radius: 3px;
   background: var(--highlight);
-  color: #16140b;
+  color: var(--ink);
 }
 
 /* ---------- The stack ---------- */
@@ -125,8 +125,9 @@
 .rc-diff {
   padding: 0 0.12em;
   border-radius: 2px;
-  background: var(--danger);
-  color: #16140b;
+  background: var(--danger-soft);
+  color: var(--danger);
+  box-shadow: inset 0 -2px 0 var(--danger);
   font-weight: 700;
 }
 
@@ -139,7 +140,7 @@
 .rc-skeleton span {
   height: 0.875rem;
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.05));
+  background: linear-gradient(90deg, #eef2f7, #f8fafc, #eef2f7);
   background-size: 200% 100%;
   animation: rc-shimmer 1.2s linear infinite;
 }
@@ -163,7 +164,7 @@
   color: var(--text-2);
   cursor: pointer;
 }
-.rc-drop:hover { background: rgba(255, 255, 255, 0.04); }
+.rc-drop:hover { background: var(--surface-hover); }
 .rc-drop:focus-within { box-shadow: var(--focus); }
 .rc-drop-title { font-weight: 600; color: var(--text); }
 .rc-drop-hint { font-size: var(--text-sm); color: var(--text-3); }
@@ -179,7 +180,7 @@
   padding: var(--s-3) var(--s-4);
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: rgba(0, 0, 0, 0.25);
+  background: var(--surface-sunken);
   font-size: var(--text-sm);
 }
 .ledger-title { font-weight: 600; color: var(--text); }
@@ -227,7 +228,7 @@
 
 /* ---------- Demo kit and bottom line ---------- */
 
-.demo-kit { border-radius: var(--radius-lg); border: 1px solid var(--border); background: rgba(0, 0, 0, 0.2); }
+.demo-kit { border-radius: var(--radius-lg); border: 1px solid var(--border); background: var(--surface-sunken); }
 .demo-kit > summary {
   display: flex;
   align-items: center;
@@ -270,8 +271,8 @@
 /* A visible note when files do not fit or the stack is full. */
 .stack-note {
   margin: var(--s-2) 0 0;
-  color: var(--warning, #ffd27a);
+  color: var(--warning);
   font-size: var(--text-base);
 }
 .stack-title:focus { outline: none; }
-.stack-title:focus-visible { outline: 2px solid var(--highlight); outline-offset: 4px; border-radius: 4px; }
+.stack-title:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 4px; }

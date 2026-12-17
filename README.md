@@ -17,7 +17,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page: the headline Vet the notice. Check the receipts. beside a final payment notice with its amount, deadline and reference highlighted"></td>
+    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with glass owls between the words and fine print highlighted, above a product window showing the sample notice"></td>
     <td width="50%"><img src="docs/img/app.png" alt="PlainPaper receipts screen: four receipts checked against the notice, one match, one with the right digits in the wrong field, one from another month, one cropped"></td>
   </tr>
   <tr>
@@ -289,30 +289,33 @@ tests/            node:test suites for the engine, validators and case flow
 
 | Path | What lives there |
 |------|------------------|
-| `app/src/components/landing/` | Landing page (`/`): display lines, glass mascots, benchmark table |
-| `app/src/components/design/` | Design primitives: `NocturneGradient` (WebGL night ground), `GlassMascot`, `OwlMark` |
-| `app/src/components/WorkspaceNavigation.tsx` | App chrome (`/app`): the floating glass sidebar card with the live owl |
+| `app/src/components/landing/` | Landing page (`/`): the serif headline with glass owls, the product window, the owl coin (`OwlCoin`), benchmark, receipt printer |
+| `app/src/components/design/` | Design primitives: `DaylightSky` (WebGL morning sky), `GlassMascot`, `OwlMark` |
+| `app/src/components/ui/` | Components rebuilt after 21st.dev authors: odometer, text decode, border beam, infinite ribbon, receipt printer |
+| `app/src/components/AppHeader.tsx` | App chrome (`/app`): the live owl, the three-step stepper and display settings |
 | `app/src/components/` | Intake, result, source letter, export gate and the bill-and-receipt case screens |
 | `app/src/avatar-gen/` | Mascot shapes (`gallery/owl.json`, `gallery/receipt.json`) on the vendored `oba` engine |
 | `app/src/lib/` | Trust engine: extraction contract, validators, IBAN, injection, case comparison |
-| `app/src/workspace.css`, `app/src/landing.css` | Dark-glass theme for the app and the landing page styles |
-| `app/src/styles/` | Base tokens and screen styles, including high-contrast and large-text modes |
+| `app/src/workspace.css`, `app/src/landing.css` | Daylight app shell and the landing page materials (Tailwind utilities do the layout) |
+| `app/src/styles/` | Tokens, screen styles and `index.css`, which layers the hand-written CSS under Tailwind's utilities |
 
 ## Design
 
-Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=`, `?mode=triage` and `?mode=case` always open the app. The direction is called **Ink Lock**; [PRODUCT.md](PRODUCT.md) records it.
+Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=`, `?mode=triage` and `?mode=case` always open the app. The direction is called **Daylight Owl**; [PRODUCT.md](PRODUCT.md) records it.
 
-- **Materials:** the letter is the hero. Near-black ink ground, white paper, highlighter yellow for evidence only, crimson for traps and conflicts only. No frosted glass.
-- **Ground:** `NocturneGradient` is a WebGL shader: ink and slate with warm smoke and one lamp glow, plus a faint paper-fibre texture. One still frame under reduced motion; a flat fallback without WebGL.
-- **Mascot:** one animated glass owl, drawn live by the `oba` avatar engine from a single silhouette (`app/src/avatar-gen/gallery/owl.json`). In the app's top bar it shows the run: working while reading, waiting when the result needs your eyes, blocked on a refusal.
+- **The owl, and why:** the owl is Athena's bird, and Athens struck it on the silver tetradrachm with an olive sprig, a crescent moon and the letters ΑΘΕ. Traders took the "owls" on sight because the stamp vouched for the metal. PlainPaper reads Greek and reads money, and its owl vouches only for what it can point to on the page. The landing page strikes PlainPaper's owl on a silver coin (`OwlCoin`).
+- **Materials:** an Aegean morning sky behind white paper and white app windows, Aegean-ink text, highlighter yellow for evidence only, crimson for traps and conflicts only, silver for the owl coin and the plain-model baseline.
+- **Ground:** `DaylightSky` is a WebGL shader: pale blue sky, slow white cloud banks with peach undersides low down, a warm sun and a faint paper grain. One still frame under reduced motion; a flat fallback without WebGL.
+- **Mascot:** one animated glass owl, drawn live by the `oba` avatar engine from a single silhouette (`app/src/avatar-gen/gallery/owl.json`). In the app's top bar it sits on a small silver disc and shows the run: working while reading, waiting when the result needs your eyes, blocked on a refusal.
 - **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
-- **App shell:** a top bar with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one solid ink panel. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
-- **Landing:** "colour chapters". Each section is one of PlainPaper's materials, floor to ceiling: the notice under the lamp, the three steps on paper with real app crops, the benchmark as bars on ink, a receipt you can test on highlighter yellow, the refusals on crimson.
-- **Accessibility:** high contrast drops the lamp for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page and app at 390, 768 and 1440 px, in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
+- **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
+- **Landing:** the editorial headline with glass owls between the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, the owl coin, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
+- **Components:** rebuilt from the previews of MIT components on 21st.dev: Mechanical Odometer (@cipriantitire), Stamp (@designali-in), Infinite Ribbon (@edwinvakayil), Text Decode (@erictsai83), Border Beam (@hyperiux) and Receipt Print (@systra-tools).
+- **Accessibility:** high contrast drops the sky for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page at 390 and 1440 px, on the app in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
 
 ## Credits
 
-- Visual lineage: the first PlainPaper shell was modelled on [Arcy](https://github.com/trusebass/Arcy-ArcticHack26) (ArcticHack26): an animated ground, glass mascots, big display type. Ink Lock replaces that look with PlainPaper's own materials; the shader, app shell and landing page are new code.
+- Visual lineage: the first PlainPaper shell was modelled on [Arcy](https://github.com/trusebass/Arcy-ArcticHack26) (ArcticHack26): an animated ground, glass mascots, big display type. Daylight Owl keeps the mood (a painted sky, a glass mascot) in PlainPaper's own palette, type and layout; the shader, app shell and landing page are new code. The landing page also takes cues from [Aside](https://aside.com)'s light sky hero and framed sections.
 - Glass owl: open-bot-avatar (`oba`) by Dominik Scholz, MIT, vendored in `app/src/avatar-gen/oba/` with its LICENSE.
 - Fonts: Geist, Geist Mono and Instrument Serif (SIL OFL) via `@fontsource`.
 

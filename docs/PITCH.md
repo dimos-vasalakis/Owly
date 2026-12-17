@@ -14,6 +14,12 @@ First, PlainPaper vets the notice on the actual printed ink: verified deadline, 
 
 Only the matching completed receipt unlocks a cautious English reply asking whether the payment was credited. Remove or swap that receipt, and the draft and approval disappear immediately. Nothing is ever sent automatically.
 
+## Why an owl (one line for the video)
+
+Say it over the landing page's owl coin, at the start of beat 1 or before the Nexus close in beat 5. It takes about eight seconds:
+
+> “The owl is Athena's bird. Athens stamped it on its silver coins, and traders across the Mediterranean took those ‘owls’ on sight because the stamp vouched for the metal. PlainPaper reads Greek and reads money, and its owl vouches only for what it can point to on the page.”
+
 ## The live take
 
 Use the [local setup](../README.md) and `node scripts/print-v3-demo-kit.ts --id-collision`. Photograph the fictional sheets (plus any cropped/decoy sheets for the stack). Keep both labels readable on screen. Rehearse with a new `--ref` value. Don't show secrets or real personal data.

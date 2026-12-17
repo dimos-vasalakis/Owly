@@ -1,19 +1,18 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Lamplight: the ground behind every PlainPaper screen. A desk at night with
- * one reading lamp, so the white paper is the brightest thing on screen.
+ * Daylight: the ground behind every PlainPaper screen. An Aegean morning sky,
+ * painted rather than rendered: pale blue at the top, slow white cloud banks,
+ * a warm sun low on the right and a peach horizon, so white paper and white
+ * app windows sit on it like sheets laid out in the sun.
  *
- * A full-screen WebGL fragment shader. A near-black ink ramp (ink, slate,
- * desk) is bent by domain-warped value noise so the bands drift like slow
- * smoke. Warm smoke rides the high points near the lamp, and a warm pool of
- * light sits in the upper right, warped by the same field so it breathes. Instead of
- * a hatch, a faint paper-fibre texture (stretched noise at two angles) and
- * per-frame grain make it read as printed paper rather than a CSS gradient.
+ * A full-screen WebGL fragment shader. Domain-warped value noise shapes the
+ * clouds (soft tops, faint blue undersides), a paper-fibre texture and
+ * per-frame grain keep it from reading as a CSS gradient.
  *
  * Quiet by design: it pauses when the tab is hidden or the canvas is off
  * screen, renders a single still frame under prefers-reduced-motion, caps the
- * pixel ratio at 1.5, and the CSS fallback (.nocturne-fallback) shows the same
+ * pixel ratio at 1.5, and the CSS fallback (.sky-fallback) shows the same
  * palette when WebGL is unavailable. High-contrast mode hides it entirely.
  */
 const VERT = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
@@ -54,18 +53,14 @@ float fbm(vec2 p, int octaves) {
   return sum;
 }
 
-// Ink ramp, top to floor: a desk at night, almost black, with a cool slate
-// mid-band so the lamp has something to fall on. No hue saturation: the only
-// colour on the page belongs to the evidence (highlighter) and traps (crimson).
-vec3 ink(float x) {
-  x = clamp(x, 0.0, 1.0) * 6.0;
-  vec3 c = vec3(0.020, 0.022, 0.035);                                  // night ink
-  c = mix(c, vec3(0.039, 0.047, 0.075), smoothstep(0.0, 1.0, x));      // ink blue-black
-  c = mix(c, vec3(0.067, 0.082, 0.122), smoothstep(1.0, 2.0, x));      // slate
-  c = mix(c, vec3(0.094, 0.110, 0.149), smoothstep(2.0, 3.0, x));      // lit slate
-  c = mix(c, vec3(0.071, 0.082, 0.110), smoothstep(3.0, 4.0, x));      // shadow
-  c = mix(c, vec3(0.043, 0.047, 0.063), smoothstep(4.0, 5.0, x));      // desk
-  c = mix(c, vec3(0.016, 0.018, 0.024), smoothstep(5.0, 6.0, x));      // floor
+// Sky ramp, top to floor: Aegean blue, washed blue, marble, peach, mist.
+vec3 sky(float x) {
+  x = clamp(x, 0.0, 1.0) * 4.0;
+  vec3 c = vec3(0.600, 0.792, 0.937);                                  // Aegean sky
+  c = mix(c, vec3(0.808, 0.898, 0.973), smoothstep(0.0, 1.0, x));      // washed blue
+  c = mix(c, vec3(0.957, 0.957, 0.945), smoothstep(1.0, 2.0, x));      // marble
+  c = mix(c, vec3(0.976, 0.871, 0.800), smoothstep(2.0, 3.0, x));      // peach
+  c = mix(c, vec3(0.925, 0.937, 0.965), smoothstep(3.0, 4.0, x));      // mist
   return c;
 }
 
@@ -74,46 +69,51 @@ void main() {
   float scale = min(res.x, res.y);
   // uv: x centred, y = 0 at the top, 1 at the bottom (aspect-corrected).
   vec2 uv = vec2((frag.x - 0.5 * res.x) / scale, (res.y - frag.y) / res.y);
-  vec2 q = vec2(uv.x * 0.8, uv.y * 1.1);
-  float t = time * 0.04;
+  vec2 q = vec2(uv.x * 0.9, uv.y * 1.6);
+  float t = time * 0.035;
 
-  vec2 warpA = vec2(fbm(q + vec2(0.0, t), 3), fbm(q + vec2(5.2, -t * 0.7), 3));
-  vec2 warpB = vec2(fbm(q + 1.7 * warpA + vec2(1.7, 9.2) + t * 0.6, 3),
-                    fbm(q + 1.7 * warpA + vec2(8.3, 2.8) - t * 0.4, 3));
-  float field = fbm(q + 1.5 * warpB, 4);
+  vec2 warpA = vec2(fbm(q + vec2(t, 0.0), 3), fbm(q + vec2(5.2, 1.3 - t * 0.5), 3));
+  vec2 warpB = vec2(fbm(q + 1.6 * warpA + vec2(1.7, 9.2) + t * 0.5, 3),
+                    fbm(q + 1.6 * warpA + vec2(8.3, 2.8) - t * 0.3, 3));
+  float field = fbm(q + 1.4 * warpB, 5);
 
-  float x = uv.y * 0.9 + 0.06 + (field - 0.5) * 1.1 + (warpB.y - 0.5) * 0.3;
-  vec3 col = ink(x);
+  // Stretch the noise so cloud banks read as shapes, not haze.
+  float f = clamp((field - 0.3) / 0.42, 0.0, 1.0);
+  float x = uv.y * 0.92 + (f - 0.5) * 0.32 + (warpB.y - 0.5) * 0.18;
+  vec3 col = sky(x);
 
-  // Warm smoke on the crests of the field, only near the lamp's height.
-  float wisp = smoothstep(0.58, 0.8, field) * (1.0 - smoothstep(0.35, 0.9, uv.y));
-  col = mix(col, vec3(0.200, 0.165, 0.125), wisp * 0.35);
+  // Cloud banks: soft white crests with blue-grey undersides; low clouds
+  // catch the morning and turn peach, as in a watercolour.
+  float band = 0.55 + 0.45 * smoothstep(0.0, 0.35, uv.y);
+  float cloud = smoothstep(0.42, 0.86, f) * band;
+  float under = smoothstep(0.22, 0.46, f) * (1.0 - smoothstep(0.46, 0.8, f));
+  vec3 cloudTint = mix(vec3(1.0, 0.998, 0.995), vec3(1.0, 0.905, 0.86), smoothstep(0.45, 0.95, uv.y));
+  col = mix(col, col * vec3(0.9, 0.935, 0.99), under * 0.4);
+  col = mix(col, cloudTint, cloud * 0.92);
 
-  // The reading lamp: a warm pool upper right, its edge warped by the smoke.
+  // The sun: a warm white glow low on the right, breathing with the clouds.
   float aspect = res.x / res.y;
-  vec2 moonAt = vec2(0.28 * aspect, 0.2);
-  vec2 d = vec2(uv.x, uv.y) - moonAt + (warpA - 0.5) * 0.12;
-  float r = length(d * vec2(1.0, 1.15));
-  float halo = exp(-r * r * 5.0);
-  float core = exp(-r * r * 40.0);
-  col = mix(col, vec3(0.860, 0.640, 0.330), halo * 0.30);
-  col = mix(col, vec3(1.0, 0.900, 0.700), core * 0.38);
+  vec2 sunAt = vec2(0.34 * aspect, 0.3);
+  vec2 d = uv - sunAt + (warpA - 0.5) * 0.1;
+  float r = length(d * vec2(1.0, 1.2));
+  col = mix(col, vec3(1.0, 0.953, 0.870), exp(-r * r * 3.0) * 0.45);
+  col = mix(col, vec3(1.0, 0.992, 0.965), exp(-r * r * 22.0) * 0.5);
 
   // Paper fibre: stretched noise at two angles, a whisper of texture.
   vec2 f1 = vec2(frag.x * 0.92 + frag.y * 0.39, frag.y * 0.92 - frag.x * 0.39);
   vec2 f2 = vec2(frag.x * 0.5 - frag.y * 0.87, frag.y * 0.5 + frag.x * 0.87);
   float fibre = noise(f1 * vec2(0.035, 0.9) / dpr) * 0.6 + noise(f2 * vec2(0.03, 0.8) / dpr) * 0.4;
-  col *= 1.0 - (fibre - 0.5) * 0.09;
+  col *= 1.0 - (fibre - 0.5) * 0.012;
 
   // Film grain, re-seeded every frame.
   float seed = mod(frame, 509.0);
   float grain = rand(frag + seed * vec2(13.7, 5.3)) - 0.5;
-  col += grain * 0.022;
+  col += grain * 0.012;
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
-export function NocturneGradient({ speed = 1, className }: { speed?: number; className?: string }) {
+export function DaylightSky({ speed = 1, className }: { speed?: number; className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const speedRef = useRef(speed);
   speedRef.current = speed;
@@ -123,7 +123,7 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
     if (!canvas) return;
     const gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
     if (!gl) {
-      canvas.dataset.nocturne = 'unsupported';
+      canvas.dataset.sky = 'unsupported';
       return;
     }
 
@@ -145,7 +145,7 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
       gl.deleteShader(fs);
     };
     if (!vs || !fs || !program || !buffer) {
-      canvas.dataset.nocturne = 'unsupported';
+      canvas.dataset.sky = 'unsupported';
       return cleanup;
     }
     gl.attachShader(program, vs);
@@ -153,7 +153,7 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
     gl.bindAttribLocation(program, 0, 'p');
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      canvas.dataset.nocturne = 'unsupported';
+      canvas.dataset.sky = 'unsupported';
       return cleanup;
     }
     gl.useProgram(program);
@@ -171,7 +171,7 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
     };
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let clock = 277.0; // a start frame with a clear lamp pool
+    let clock = 140.0; // a start frame with open sky above the headline
     let last = performance.now();
     let raf = 0;
     let onScreen = true;
@@ -195,7 +195,7 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
       gl.uniform1f(u.frame, moving ? Math.floor(now / 80) : 1);
       gl.uniform1f(u.dpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      canvas.dataset.nocturne = moving ? 'animated' : 'still';
+      canvas.dataset.sky = moving ? 'animated' : 'still';
       if (moving) raf = requestAnimationFrame(draw);
     };
     const wake = () => {
@@ -225,9 +225,9 @@ export function NocturneGradient({ speed = 1, className }: { speed?: number; cla
   }, []);
 
   return (
-    <div className={['nocturne', className].filter(Boolean).join(' ')} aria-hidden="true">
-      <div className="nocturne-fallback" />
-      <canvas ref={canvasRef} className="nocturne-canvas" />
+    <div className={['sky', className].filter(Boolean).join(' ')} aria-hidden="true">
+      <div className="sky-fallback" />
+      <canvas ref={canvasRef} className="sky-canvas" />
     </div>
   );
 }

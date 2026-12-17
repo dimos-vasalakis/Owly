@@ -1,9 +1,9 @@
 {
   "meta": {
-    "generatedAt": "2026-12-17T13:24:24.082Z",
-    "commit": "3d51a68",
-    "branch": "design/ink-lock",
-    "baseUrl": "http://127.0.0.1:5198",
+    "generatedAt": "2026-12-17T15:06:28.481Z",
+    "commit": "512344e",
+    "branch": "daylight-owl",
+    "baseUrl": "http://localhost:5200",
     "axeVersion": "4.14.1",
     "playwrightVersion": "1.66.0",
     "axeTags": [

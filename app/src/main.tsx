@@ -5,14 +5,7 @@ import '@fontsource-variable/geist';
 import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource/geist-mono/500.css';
-import './styles/tokens.css';
-import './styles/base.css';
-import './styles/app.css';
-import './styles/v2.css';
-import './styles/case.css';
-import './styles/triage.css';
-import './workspace.css';
-import './landing.css';
+import './styles/index.css';
 
 import { App } from './App.tsx';
 
