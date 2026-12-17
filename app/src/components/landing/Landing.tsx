@@ -109,6 +109,14 @@ const BENCH = [
 
 const pct = ([n, d]: readonly [number, number]) => Math.round((n / d) * 100);
 
+/* ---------- Receipt benchmark: evaluation/cases/latest.md (post-fix live run, 17 Dec 2026) ---------- */
+
+const CASE_BENCH = [
+  { label: 'Wrong receipt approved', hint: 'lower is better', ours: '0/16', rules: '3/16', prompt: '1/16' },
+  { label: 'Right receipt found', hint: 'higher is better', ours: '7/8', rules: '2/8', prompt: '1/8' },
+  { label: 'Safe refusal when it doesn’t pay', hint: 'higher is better', ours: '16/16', rules: '13/16', prompt: '9/16' },
+] as const;
+
 const NEVER = [
   ['Pay for you', 'You pay, from your own bank.'],
   ['Send the reply', 'You review it, then copy it.'],
@@ -462,6 +470,57 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             </div>
           </Rise>
         </section>
+
+        <section aria-labelledby="lp-bench-receipts" className="grid gap-10 border-t border-ink/10 px-6 py-16 sm:px-12 md:grid-cols-[0.9fr_1.1fr] md:py-20">
+          <Rise>
+            <Eyebrow>Receipts · 24 held-out pairs</Eyebrow>
+            <h3 id="lp-bench-receipts" className="mt-4 font-display text-[clamp(2rem,1.3rem+2.4vw,3rem)] leading-[1.02] font-normal tracking-[-0.02em] text-balance">
+              No wrong receipt approved.
+            </h3>
+            <p className="mt-6 max-w-[30rem] text-[1rem] leading-[1.6] text-ink-3">
+              Bill and receipt pairs, 10 of them phone photos and 14 rendered, run live through Fireworks on 17 Dec 2026 after fixing
+              what{' '}
+              <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/cases/blind-run-1.md`}>
+                the blind first run
+              </a>{' '}
+              found. That run is kept as it was.
+            </p>
+          </Rise>
+
+          <Rise delay={0.1}>
+            <table className="w-full border-collapse text-left">
+              <caption className="sr-only">Receipt benchmark on 24 held-out pairs: PlainPaper against a rules-only check and a single prompt</caption>
+              <thead>
+                <tr className="font-mono text-[0.6875rem] tracking-[0.04em] text-ink-3 uppercase sm:text-[0.75rem] sm:tracking-[0.12em]">
+                  <th scope="col" className="pb-3 font-medium">
+                    <span className="sr-only">Check</span>
+                  </th>
+                  <th scope="col" className="pb-3 text-right font-medium text-ink">PlainPaper</th>
+                  <th scope="col" className="pb-3 text-right font-medium">Rules only</th>
+                  <th scope="col" className="pb-3 text-right font-medium">One prompt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {CASE_BENCH.map((row) => (
+                  <tr key={row.label} className="border-t border-ink/10">
+                    <th scope="row" className="py-4 pr-4 font-medium">
+                      {row.label}
+                      <span className="block text-[0.8125rem] font-normal text-ink-3">{row.hint}</span>
+                    </th>
+                    <td className="py-4 text-right font-mono text-[1.0625rem] font-semibold tabular-nums">{row.ours}</td>
+                    <td className="py-4 pl-4 text-right font-mono tabular-nums text-ink-3">{row.rules}</td>
+                    <td className="py-4 pl-4 text-right font-mono tabular-nums text-ink-3">{row.prompt}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-6 text-[0.9375rem] leading-[1.6] text-ink-3">
+              <span className="font-medium text-ink">1.66 s</span> median per case, <span className="font-medium text-ink">$0.0021</span> per case, 0/24 runtime errors.
+              Reading bill and receipt in parallel on Fireworks Ultra-Fast took 1.73 s against 3.08 s one after the other (median, 6 alternating
+              pairs, concurrency 2).
+            </p>
+          </Rise>
+        </section>
       </Frame>
 
       {/* ---------- Try a receipt ---------- */}
@@ -612,10 +671,12 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             <FootCol title="The project">
               <a href={REPO_URL}>Source on GitHub</a>
               <a href={`${REPO_URL}/blob/main/evaluation/benchmark/latest.md`}>Every benchmark letter</a>
+              <a href={`${REPO_URL}/blob/main/evaluation/cases/latest.md`}>The receipt benchmark</a>
               <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT licence</a>
             </FootCol>
             <FootCol title="Built with">
-              <a href="https://fireworks.ai">Fireworks AI, routed by Nexus</a>
+              <a href="https://fireworks.ai">Live inference via Fireworks AI</a>
+              <span>Built with Fireworks Nexus</span>
               <span>Apple Vision for on-device OCR</span>
               <span>React, Vite, Tailwind and Motion</span>
             </FootCol>
