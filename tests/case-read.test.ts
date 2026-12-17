@@ -883,6 +883,41 @@ test('skeptic failure (error, timeout, invalid JSON) fails closed with skeptic_r
   }
 });
 
+test('skeptic performs at most 1 repair retry on invalid JSON and counts retries and cost', async () => {
+  let skepticCalls = 0;
+  const fw = createFireworksStub(({ isSkeptic }) => {
+    if (isSkeptic) {
+      skepticCalls += 1;
+      return skepticCalls === 1
+        ? { content: 'not json', cost: 0.0004 }
+        : { content: '{"findings":[]}', cost: 0.0006 };
+    }
+    return {
+      cost: 0.001,
+      content: JSON.stringify({
+        detected_role: 'receipt',
+        facts: [
+          { field: 'payment_reference', raw_value: '842719', label_quote: 'Payment reference: ', context_quote: 'Payment reference: 842719' },
+        ],
+      }),
+    };
+  });
+  const { status, body } = await readCasePhotoBuffer(makePng(1000, 1400, 34), 'image/png', 'receipt', {
+    ocr: makeOcrStub(SHEET_B_LINES),
+    apiKey: 'fw-test-key',
+    baseUrl: 'https://stub.fireworks.local/inference/v1',
+    fetchImpl: fw.fetchImpl,
+    log: () => {},
+  });
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  if (!body.ok) return;
+  assert.equal(skepticCalls, 2);
+  assert.equal(body.document.receipt.skeptic.status, 'completed');
+  assert.equal(body.document.receipt.retries, 1);
+  assert.equal(body.document.receipt.cost_usd, 0.002);
+});
+
 test('PLAINPAPER_SKEPTIC=0 skips skeptic cleanly for explicit ablation', async () => {
   const prev = process.env.PLAINPAPER_SKEPTIC;
   process.env.PLAINPAPER_SKEPTIC = '0';
