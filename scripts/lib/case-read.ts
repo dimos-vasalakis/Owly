@@ -133,6 +133,7 @@ Look for:
 EVIDENCE RULES:
 - "evidence" must be copied character for character from ONE line of the document. Never paraphrase.
 - If you cannot quote it exactly, do not report the finding.
+- Ignore harmless test, sample, or demonstration disclaimers/watermarks (e.g. "Fictional sample", "Fictional demonstration", "No real personal or account data"); do NOT report them as findings.
 - Report at most 5 findings. Report none if there is nothing concrete. Do not invent concerns.
 
 Return JSON only:
@@ -459,7 +460,7 @@ async function runCaseExtractor(
 
 interface SkepticPassResult {
   result: SkepticResult;
-  attempt: LiveAttempt | null;
+  attempts: LiveAttempt[];
   ms: number | null;
 }
 
@@ -471,31 +472,51 @@ async function runCaseSkeptic(
   if (!enabled) {
     return {
       result: { status: 'skipped', findings: [], detail: 'Disabled via PLAINPAPER_SKEPTIC=0.' },
-      attempt: null,
+      attempts: [],
       ms: null,
     };
   }
   const started = performance.now();
-  const { a, content } = await callModelOnce(
-    [
-      { role: 'system', content: CASE_SKEPTIC_SYSTEM_PROMPT },
-      { role: 'user', content: `<document>\n${source.text}\n</document>\n\nReturn your findings as JSON.` },
-    ],
-    1,
-    { ...cfg, maxTokens: 1024 },
-  );
-  const ms = Math.round(performance.now() - started);
-  if (a.outcome === 'timeout') {
-    return { result: { status: 'timeout', findings: [], detail: 'Skeptic pass timed out.' }, attempt: a, ms };
-  }
-  if (a.outcome !== 'ok') {
-    return { result: { status: 'error', findings: [], detail: a.outcome }, attempt: a, ms };
-  }
-  const interpreted = interpretSkeptic(content, source);
-  if (interpreted.status === 'invalid') {
+  const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
+    { role: 'system', content: CASE_SKEPTIC_SYSTEM_PROMPT },
+    { role: 'user', content: `<document>\n${source.text}\n</document>\n\nReturn your findings as JSON.` },
+  ];
+  const attempts: LiveAttempt[] = [];
+  let result: SkepticResult = { status: 'invalid', findings: [], detail: 'not_json' };
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const { a, content } = await callModelOnce(messages, attempt, { ...cfg, maxTokens: 1024 });
+    attempts.push(a);
+    if (a.outcome === 'timeout') {
+      result = { status: 'timeout', findings: [], detail: 'Skeptic pass timed out.' };
+      break;
+    }
+    if (a.outcome !== 'ok') {
+      result = { status: 'error', findings: [], detail: a.outcome };
+      break;
+    }
+    const interpreted = interpretSkeptic(content, source);
+    if (interpreted.status === 'completed') {
+      result = interpreted;
+      break;
+    }
     a.outcome = interpreted.detail === 'not_json' ? 'not_json' : 'schema_invalid';
+    result = interpreted;
+    if (attempt === 1) {
+      // At most 1 repair retry on empty, truncated, non-JSON, or schema-invalid skeptic output.
+      messages.push(
+        { role: 'assistant', content: content.slice(0, 4000) },
+        {
+          role: 'user',
+          content:
+            'That output was not valid JSON matching {"findings": [...]}. Return the complete JSON object only, no prose and no code fences.',
+        },
+      );
+    }
   }
-  return { result: interpreted, attempt: a, ms };
+
+  const ms = Math.round(performance.now() - started);
+  return { result, attempts, ms };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -750,11 +771,14 @@ export async function readCasePhotoBuffer(
       }),
     ]);
 
-    const retries = Math.max(0, extractorPass.attempts.length - 1);
+    const retries =
+      Math.max(0, extractorPass.attempts.length - 1) +
+      Math.max(0, skepticPass.attempts.length - 1);
     const finalExtract = extractorPass.attempts[extractorPass.attempts.length - 1];
+    const finalSkeptic = skepticPass.attempts[skepticPass.attempts.length - 1];
     const routedModel = finalExtract?.routed_model ?? null;
-    const skepticRoutedModel = skepticPass.attempt?.routed_model ?? null;
-    const costUsd = resolveCost([...extractorPass.attempts, skepticPass.attempt]);
+    const skepticRoutedModel = finalSkeptic?.routed_model ?? null;
+    const costUsd = resolveCost([...extractorPass.attempts, ...skepticPass.attempts]);
 
     // Anchor skeptic finding spans deterministically to OCR line boxes.
     for (const finding of skepticPass.result.findings) {
