@@ -13,7 +13,7 @@ npm --prefix app ci
 npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
-Open `http://localhost:5188/?mode=case` → **Load sample pair** → A + B. Inspect the reference, approve the request, replace B with C, then restore B. The old draft and approval must disappear immediately on replacement. Restoring B requires fresh review. This is a **sample**, not live inference.
+Open `http://localhost:5188/` (the landing page) → **Try the €1,240 notice**. On the vetted notice choose **I already paid: check my receipts** → **Add the four sample receipts**. B matches; C has `842719` in the bank-transaction-ID field; D is cropped; E is from another month. Approve the reply, open **Demo kit** → **Swap B for decoy C**: the draft and approval disappear at once. **Restore B** needs a fresh review. This is a **sample**, not live inference. The earlier single-pair flow stays at `/?mode=case`.
 
 **The story:** Someone gets a final notice for €1,240 after making a transfer. Two receipts show the same amount. Which one should they send? In the *special printed challenge*, even the right digits appear on the wrong receipt: transaction ID `842719`, payment reference `842718`. Show the labels, not just the digits. The ordinary sample demonstrates the digit change; generate the collision separately with `node scripts/print-v3-demo-kit.ts --id-collision` (Playwright Chromium). Print from `/tmp/plainpaper-v3-demo-kit`. Keep rehearsal pages out of the benchmark.
 
@@ -45,7 +45,7 @@ The live comparison uses local Mac Vision OCR, parallel Fireworks extraction and
 | `node scripts/case-kit-ocr.mjs` → 30/30 fields | Mac Vision on five rendered sheets with known candidates |
 | `node scripts/case-benchmark.ts --offline --no-write` → 24/24 expected verdicts, zero false supports or stale exports | Fixture behavior only; **no live V3 score yet** |
 
-**Not shipped:** the unified notice-vetting → receipt-triage journey (#10), the parallel multi-receipt triage engine + deterministic `EN · ES · ΕΛ` comparison copy (#17, [Decision 0005](decisions/0005-v3-parallel-triage-and-unified-flow.md)), measured live photo & parallel fan-out results (#11), final judge verification (#12), video (#13) and submission confirmation (#14). Static builds are sample-only for comparison. [Live setup](../README.md#try-the-two-document-check) needs macOS, Swift, server-side credentials and explicit spend approval. OCR text leaves the machine. Use fictional pages, never personal documents.
+**Shipped since:** the parallel multi-receipt triage engine + deterministic `EN · ES · ΕΛ` copy (#17, [Decision 0005](decisions/0005-v3-parallel-triage-and-unified-flow.md)) and the unified notice → receipts → reply journey in the Ink Lock look (#10, branch `design-ink-lock`; browser proof: `node scripts/triage-acceptance.mjs`). **Not shipped:** measured live photo & parallel fan-out results (#11; use `?concurrency=1` for the sequential baseline), final judge verification (#12), video (#13) and submission confirmation (#14). Static builds are sample-only for comparison. [Live setup](../README.md#live-photos) needs macOS, Swift, server-side credentials and explicit spend approval. OCR text leaves the machine. Use fictional pages, never personal documents.
 
 ## Who does what (Athens time, proposed owners)
 
@@ -62,7 +62,7 @@ The live comparison uses local Mac Vision OCR, parallel Fireworks extraction and
 
 Work on separate feature branches. Post **done / evidence / blocked / next** on the issue. Use small reviewed PRs; never post account evidence in this public repo. Older issue numbers in historical plans are not this queue.
 
-## Product brief for #10 & #17 · proposed (Decision 0005), not current behavior
+## Product brief for #10 & #17 · Decision 0005, now built
 
 **One unified story: vet the final notice, then triage your receipts in seconds.** Start with a final notice (V2 trust engine: verified deadline, IBAN mod-97, sourced phone directory, ink-anchored prompt-injection blocking, and instant `EN · ES · ΕΛ` reading locked to the English ink). Offer **"I already paid — check my receipts"** without re-uploading the notice. Let the user drop **3–5 candidate receipts/statements** at once and fan out Fireworks Ultra-Fast in parallel across the stack, classifying each candidate (`match`, `conflict`, `insufficient`, `blocked`), then show the verdict, both source lines, deterministic `EN · ES · ΕΛ` verdict toggle, and one next action. Keep the drafted reply in English for the issuer. Keep standalone letter reading reachable, and hide samples, Paper Lab, and diagnostics behind demo controls with a discoverable no-key route. Preserve keyboard focus, readable mobile text, and non-color cues.
 
@@ -74,4 +74,4 @@ Work on separate feature branches. Post **done / evidence / blocked / next** on 
 
 ## Eligibility is a separate gate
 
-[Official rules](https://ultra-fast-buildathon.fireworks.ai/rules) and [video checklist](https://ultra-fast-buildathon.fireworks.ai/what-to-submit), checked Dec 17: cutoff **Monday Dec 21, 07:59 UTC / 09:59 Athens**. Recheck before recording and submitting. Final scoring weights were pending. Human speaker required, native language allowed, no AI voiceover. Show a real run, design, coding agent, model option and concrete Nexus example; finish with the required phrase in [PITCH](PITCH.md). Confirm acceptable real input with organizers. Keep each builder's redacted dashboard, savings and contribution note in the designated private channel. A saved draft is not submission.
+[Official rules](https://ultra-fast-buildathon.fireworks.ai/rules) and [video checklist](https://ultra-fast-buildathon.fireworks.ai/what-to-submit), checked Dec 17: cutoff **Monday Dec 21, 04:59 UTC / 06:59 Athens**. Recheck before recording and submitting. Final scoring weights were pending. Human speaker required, native language allowed, no AI voiceover. Show a real run, design, coding agent, model option and concrete Nexus example; finish with the required phrase in [PITCH](PITCH.md). Confirm acceptable real input with organizers. Keep each builder's redacted dashboard, savings and contribution note in the designated private channel. A saved draft is not submission.

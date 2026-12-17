@@ -46,10 +46,11 @@ src/lib/verify.ts     deterministic checks: evidence spans, dates, amounts,
 src/lib/extract.ts    extraction adapter (mock); swap for Fireworks client
 src/components/       Intake, Processing, ResultView, ActionCardView,
                       SourceDocument, ExportGate, FailureView, icons
-src/styles/           tokens.css (themes), base.css, app.css, v2.css, case.css
+src/styles/           index.css (cascade layers + Tailwind), tokens.css (themes), base.css, app.css, v2.css, case.css, triage.css
 src/components/landing/   the landing page at /
-src/components/design/    NocturneGradient (WebGL night ground), GlassMascot, OwlMark
-src/components/WorkspaceNavigation.tsx   floating glass sidebar with the live owl
+src/components/design/    DaylightSky (WebGL morning sky), GlassMascot, OwlMark
+src/components/ui/        components rebuilt after 21st.dev authors (odometer, ribbon, beam…)
+src/components/AppHeader.tsx   top bar: the live owl, the three-step stepper, display settings
 src/avatar-gen/       owl and receipt shapes (gallery/) on the vendored oba engine
 src/workspace.css     dark-glass theme for /app (skipped in high contrast)
 src/landing.css       landing page styles

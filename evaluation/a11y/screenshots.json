@@ -1,9 +1,9 @@
 {
   "meta": {
-    "generatedAt": "2026-12-15T17:40:18.816Z",
-    "commit": "cbc12d5",
-    "branch": "ui/redesign-polish",
-    "baseUrl": "http://localhost:5199",
+    "generatedAt": "2026-12-17T15:06:28.481Z",
+    "commit": "512344e",
+    "branch": "daylight-owl",
+    "baseUrl": "http://localhost:5200",
     "axeVersion": "4.14.1",
     "playwrightVersion": "1.66.0",
     "axeTags": [
@@ -24,50 +24,50 @@
     {
       "name": "intake",
       "file": "evaluation/screenshots/a11y/intake.png",
-      "commit": "cbc12d5",
-      "sha256": "2eb01aab9cdf4d9cfda912be0a4ee06c95464230283606bfdf1ccc8db0177abb"
+      "commit": "512344e",
+      "sha256": "17a805cadb9c37e50946d2a8139fb31039fcc702b7cc2fe0038563174283fb37"
     },
     {
       "name": "focus-evidence",
       "file": "evaluation/screenshots/a11y/focus-evidence.png",
-      "commit": "cbc12d5",
-      "sha256": "6e7cb7593b2ae4d0c53cc2fc08e93ec1f7625bfdaed9970b4bd3086873a2529e"
+      "commit": "512344e",
+      "sha256": "c5f7f3e4cafbb90ce5415ba07db57c5c3528db58d34586bf624ece9fd449752e"
     },
     {
       "name": "focus-evidence-viewport",
       "file": "evaluation/screenshots/a11y/focus-evidence-viewport.png",
-      "commit": "cbc12d5",
-      "sha256": "5ecd2a54e92684a3cad16c2721b3c94145e095d20d05b64613e9519d074cfbc9"
+      "commit": "512344e",
+      "sha256": "2a2af3142f00beaca783ea388ae705477b9bafc05900ad681f3962802e517042"
     },
     {
       "name": "refusal",
       "file": "evaluation/screenshots/a11y/refusal.png",
-      "commit": "cbc12d5",
-      "sha256": "e5cc7d97f59c83a8e3aa6a8a0ae38f537f6b21af842c16fa857e52008c3810e0"
+      "commit": "512344e",
+      "sha256": "12e8268c96b15413cab23769c64301f1eef8233102ab8f7b71ebb027b4f57646"
     },
     {
       "name": "high-contrast",
       "file": "evaluation/screenshots/a11y/high-contrast.png",
-      "commit": "cbc12d5",
-      "sha256": "f3cf83f9916d78836a1a7bf0402944381e2fcc59861be4c1e5dbaef8e480f4d7"
+      "commit": "512344e",
+      "sha256": "d201559e475c44a194f76f8ac9a971063df9fdddf4386666dfcefb982cd9721b"
     },
     {
       "name": "large-text",
       "file": "evaluation/screenshots/a11y/large-text.png",
-      "commit": "cbc12d5",
-      "sha256": "c6794bd6549699e08ab66419b095e2e1ed77c48569f7f0521635bdcd09451b68"
+      "commit": "512344e",
+      "sha256": "8e365e743a2652bc8ea63cd203bddfcc6b1b89ab8d8bfdb0bc23dfc522d8eded"
     },
     {
       "name": "narrow-width",
       "file": "evaluation/screenshots/a11y/narrow-width.png",
-      "commit": "cbc12d5",
-      "sha256": "9cc06f61a9021ca69f25821cf493b63b106aa630769f9248fda6478ed5992c6f"
+      "commit": "512344e",
+      "sha256": "aff8de6c1a3d7808b6098d521790d984343a059221238e2192a69d018b7786b4"
     },
     {
       "name": "narrow-width-intake",
       "file": "evaluation/screenshots/a11y/narrow-width-intake.png",
-      "commit": "cbc12d5",
-      "sha256": "9ed9e26bf6547501ef647ded8fc65747fbfd2645b69d1def5e233a1152fd6acc"
+      "commit": "512344e",
+      "sha256": "2e126cecc5e13c3d93a2436e5abc5d637d4415f3bce8a73feec022fc01be86e7"
     }
   ]
 }

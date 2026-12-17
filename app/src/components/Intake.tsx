@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from 'react';
-import { FIXTURES } from '../lib/fixtures';
+import { FIXTURES, NOTICE_FIXTURE_ID } from '../lib/fixtures';
 import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
@@ -146,13 +146,13 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
 
   const composer = (
     <form className="composer" onSubmit={submit} aria-label="Paste a letter">
-      <label htmlFor="letter-text" className="composer-label">Your letter</label>
+      <label htmlFor="letter-text" className="composer-label">The notice or letter</label>
       <textarea
         id="letter-text"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Paste the full text of the letter…"
+        placeholder="Paste the full text of the notice or letter…"
         aria-describedby="live-line"
       />
       <div className="composer-actions">
@@ -183,9 +183,9 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
     >
       <section className="intake-hero" aria-labelledby="intake-title">
         <h1 id="intake-title" className="intake-title" data-view-heading tabIndex={-1}>
-          {photoMode ? <>Photograph or drop <span className="hl">a letter</span></> : <>Drop or paste <span className="hl">a letter</span></>}
+          {photoMode ? <>Photograph or drop <span className="hl">the notice</span></> : <>Drop or paste <span className="hl">the notice</span></>}
         </h1>
-        <p className="intake-lead">See what it says, what to do, and by when. Every fact is marked on the page.</p>
+        <p className="intake-lead">See what it says, what to do and by when, then check your receipts against it. Every fact is marked on the page.</p>
 
         {photoMode && photoFile && photoPreviewUrl ? (
           <section className="confirm" aria-labelledby="photo-confirm-title">
@@ -239,6 +239,9 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
       </section>
 
       <nav className="drawer-links" aria-label="Other ways to start">
+        <button type="button" className="drawer-link drawer-link--primary" onClick={() => onFixture(NOTICE_FIXTURE_ID)}>
+          Try the €1,240 final notice <ArrowRightIcon size={14} />
+        </button>
         <button type="button" className="drawer-link" aria-expanded={drawer === 'samples'} aria-controls="drawer-samples" onClick={() => toggle('samples')}>
           Try a sample letter <ChevronDownIcon size={14} />
         </button>
@@ -277,16 +280,15 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
       {onCompareCase ? (
         <section className="case-entry-card" aria-labelledby="case-entry-heading">
           <div className="case-entry-copy">
-            <span className="case-entry-eyebrow">Two-document check</span>
             <h2 id="case-entry-heading" className="case-entry-title">
-              Does a payment receipt match this bill?
+              Already paid? Check the receipts first.
             </h2>
             <p className="case-entry-desc">
-              Put a bill and a receipt side by side, highlight the exact differing digit, and review a cautious reply.
+              Add up to five receipts. PlainPaper reads them in parallel and finds the one whose payment reference matches the notice, digit by digit.
             </p>
           </div>
           <button type="button" className="btn btn--secondary" onClick={onCompareCase}>
-            Compare a bill &amp; receipt
+            Check receipts
             <ArrowRightIcon size={16} />
           </button>
         </section>

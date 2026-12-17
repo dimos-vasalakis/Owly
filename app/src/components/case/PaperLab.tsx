@@ -15,6 +15,8 @@ import type { CaseDocumentRole, CaseLiveIntake } from '../../lib/case/types.ts';
 
 export interface PaperLabProps {
   livePhotoEnabled: boolean;
+  /** Hide "send bill & receipt": the caller already has its bill (the vetted notice). */
+  receiptOnly?: boolean;
   onSubmitPhoto: (role: CaseDocumentRole, file: Blob | File, intake: CaseLiveIntake) => void;
 }
 
@@ -65,7 +67,7 @@ function triggerPngDownload(blob: Blob, filename: string): void {
  * (`POST /api/case/read`) — or downloads the exact same PNG bytes for manual
  * upload verification.
  */
-export function PaperLab({ livePhotoEnabled, onSubmitPhoto }: PaperLabProps) {
+export function PaperLab({ livePhotoEnabled, receiptOnly = false, onSubmitPhoto }: PaperLabProps) {
   const [config, setConfig] = useState<PaperLabConfig>(DEFAULT_PAPER_LAB_CONFIG);
   const [sharedRefInput, setSharedRefInput] = useState<string>(
     DEFAULT_PAPER_LAB_CONFIG.billReference,
@@ -504,16 +506,16 @@ export function PaperLab({ livePhotoEnabled, onSubmitPhoto }: PaperLabProps) {
       {/* Actions */}
       <div className="case-paper-lab-actions">
         <div className="actions">
-          <button
-            type="button"
-            className="btn btn--primary btn--sm"
-            disabled={!livePhotoEnabled || busyAction !== null || !billValid || !receiptValid}
-            onClick={() => void handleSendBothLive()}
-          >
-            {busyAction === 'send-both'
-              ? 'Rendering PNGs…'
-              : 'Send bill & receipt to live reader'}
-          </button>
+          {receiptOnly ? null : (
+            <button
+              type="button"
+              className="btn btn--primary btn--sm"
+              disabled={!livePhotoEnabled || busyAction !== null || !billValid || !receiptValid}
+              onClick={() => void handleSendBothLive()}
+            >
+              {busyAction === 'send-both' ? 'Rendering PNGs…' : 'Send bill & receipt to live reader'}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--secondary btn--sm"

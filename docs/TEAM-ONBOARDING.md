@@ -10,7 +10,7 @@ The submission must be understandable to a non-technical judge in under two minu
 
 ## Event requirements (sourced)
 
-- Deadline: **Dec 21, 2026 07:59 UTC / 09:59 Athens**.
+- Deadline: **Dec 21, 2026 04:59 UTC / 06:59 Athens**.
 - Public GitHub repo required.
 - Demo video on HackerSquad: explain the problem, run the project on screen with
   a real input, and show a specific way Nexus was used.

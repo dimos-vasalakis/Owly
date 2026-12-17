@@ -4,7 +4,7 @@
 
 <h1 align="center">PlainPaper Access</h1>
 
-<p align="center"><b>The owl reads the fine print before you pay.</b></p>
+<p align="center"><b>Vet the notice. Check the receipts.</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/buildathon-Fireworks%20Ultra--fast-ff7a2f" alt="Fireworks Ultra-fast Buildathon">
@@ -17,44 +17,59 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page: serif headline and glass owls under a moonlit night sky"></td>
-    <td width="50%"><img src="docs/img/app.png" alt="PlainPaper app: verdict on the left, the original letter on the right"></td>
+    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with glass owls between the words and fine print highlighted, above a product window showing the sample notice"></td>
+    <td width="50%"><img src="docs/img/app.png" alt="PlainPaper receipts screen: four receipts checked against the notice, one match, one with the right digits in the wrong field, one from another month, one cropped"></td>
   </tr>
   <tr>
     <td align="center">Landing page (<code>/</code>)</td>
-    <td align="center">App (<code>/app</code>)</td>
+    <td align="center">Receipts, checked against the notice (<code>/app</code>)</td>
   </tr>
 </table>
 
-**Contents:** [Try it](#try-the-two-document-check) | [Single letter](#single-letter-mode) | [Benchmark](#benchmark-naive-llm-vs-plainpaper-v2) | [Run locally](#run-locally) | [Design](#design) | [Repo map](#repository-map) | [Credits](#credits)
+**Contents:** [Try it in 60 seconds](#try-it-in-60-seconds) | [How it works](#how-it-works) | [Live photos](#live-photos) | [Benchmark](#benchmark-naive-llm-vs-plainpaper-v2) | [Run locally](#run-locally) | [Design](#design) | [Repo map](#repository-map) | [Credits](#credits)
 
-**Vet the notice. Check the receipt.** PlainPaper vets confusing official notices for traps (verified deadlines, IBAN checksums, sourced phone checks, prompt-injection blocking, and `EN · ES · ΕΛ` ink-locked reading), compares printed bill and receipt details side by side, and helps you ask the issuer whether a payment was credited. Change the evidence and the old reply is withdrawn immediately.
+A final notice says you owe €1,240. You think you paid, and your camera roll holds four receipts, two of them for exactly €1,240. **PlainPaper vets the notice for traps, finds the receipt that really pays it, and drafts a careful reply you review yourself.** Every fact is marked on the printed line. Change the evidence and the reply is withdrawn at once. It never pays, never sends, and never says your balance is settled: only the issuer can confirm that.
 
-> **Current build vs. final sprint target:** The shipped build below provides both the V2 single-letter trust engine and the V3 two-document bill-and-receipt comparison. [Decision 0005](docs/decisions/0005-v3-parallel-triage-and-unified-flow.md) and [FINAL-SPRINT.md](docs/FINAL-SPRINT.md) track the final sprint unification: V2 notice vetting → "I already paid" → parallel multi-receipt triage (3–5 candidates via Fireworks Ultra-Fast) → deterministic `EN · ES · ΕΛ` comparison verdicts.
+## Try it in 60 seconds
 
-## Try the two-document check
-
-From the repository root with Node 22.18+ and npm:
+No key, no OCR, no model call. From the repository root with Node 22.18+ and npm:
 
 ```sh
 npm --prefix app ci
 npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
-Open `http://localhost:5188/?mode=case` or choose **Compare a bill & receipt** on the home screen. Open **Load sample pair**, select A + B, inspect the payment reference and approve the reply. Swap to C. The last digit changes from 9 to 8; the draft and approval disappear. Restore B and review again. Samples require no key, OCR or model call.
+1. Open `http://localhost:5188/` and choose **Try the €1,240 notice**.
+2. The notice is vetted: deadline, amount and payment reference are marked on the page, the IBAN and phone checks run, and the verdict flips to `ES` or `ΕΛ` in place.
+3. Choose **I already paid: check my receipts**, then **Add the four sample receipts**. Receipt B matches. Receipt C prints `842719`, but as the bank's transaction ID; its payment reference is `842718`. D is cropped and needs a retake. E is from another month.
+4. Review the cited reply and tick the review box. Open **Demo kit** → **Swap B for decoy C**: the draft and your approval disappear immediately. **Restore B** asks for a fresh review.
 
-**Live photo demo:** macOS with Vision and the Swift toolchain, web dependencies installed, and a local `.env` containing `FIREWORKS_API_KEY`. Stop the sample server first. Live reads send OCR text to Fireworks and may incur charges. Use fictional pages only. In separate terminals:
+The screen labels all of this as sample playback. The earlier single-pair comparison stays at `/?mode=case`.
+
+## How it works
+
+| Step | What PlainPaper does | Where |
+|---|---|---|
+| Vet the notice | Deterministic checks on the printed text: dates printed on the page, IBAN mod-97, phone numbers against an official directory, printed instructions to the AI flagged as hostile. `EN · ES · ΕΛ` verdict copy never changes a verified fact. | `app/src/lib/verify.ts`, `iban.ts`, `traps.ts` |
+| Check the receipts | Up to five receipts read in parallel (bounded concurrency, default 4), each compared with the notice field by field: recipient, amount and currency, payment reference (distinct from bank transaction IDs), completed status and date. Each receipt gets match, conflict, retake or blocked. | `app/src/lib/case/read-batch.ts`, `triage-state.ts`, `compare.ts` |
+| Review the reply | Only a matching completed receipt unlocks a reply built from allowlisted sentences, each citing a printed line. Swapping, removing or deselecting the receipt withdraws the draft and approval synchronously, before any new read finishes. | `app/src/components/case/ResponseReview.tsx`, `triage-state.ts` |
+
+Browser proof, no key needed: `node scripts/triage-acceptance.mjs` runs the whole journey on desktop and phone, with axe at 0 violations in the default, large-text and high-contrast views.
+
+## Live photos
+
+**Needs:** macOS with Vision and the Swift toolchain, web dependencies installed, and a local `.env` containing `FIREWORKS_API_KEY`. Stop the sample server first. Live reads send OCR text to Fireworks and may incur charges. Use fictional pages only. In separate terminals:
 
 ```sh
 VITE_PLAINPAPER_JUDGE_PHOTO=1 node --env-file=.env scripts/live-server.ts
 VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
-Open `http://127.0.0.1:5188/?mode=case`. Use Paper Lab to generate images or run `node scripts/print-v3-demo-kit.ts --id-collision` with Playwright Chromium installed. Print the sheets from `/tmp/plainpaper-v3-demo-kit`, photograph them and upload A and B, then replace B with C. On this special C, the bill reference really appears, but as the **bank transaction ID**. The payment reference differs. Try `--ref 007582` to change the test value.
+Open `http://127.0.0.1:5188/app`, photograph the notice, then choose **I already paid** and drop the receipts. The run ledger shows wall time, the sum of the individual reads, models and cost for that run. Add `?concurrency=1` to read the same stack one at a time for comparison. Print fictional sheets with `node scripts/print-v3-demo-kit.ts --id-collision` (Playwright Chromium) from `/tmp/plainpaper-v3-demo-kit`; `--ref 007582` changes the test value.
 
-**Limits:** One English bill and one receipt at a time, one page each; use EUR for the demo. Unsupported fields can require a retake. Matching text cannot authenticate a document or prove settlement. You can copy or print a reviewed request; the app never sends it. Already exported copies cannot be withdrawn. Static builds offer sample comparison, not live photo reading.
+**Limits:** English, single-page notices and receipts; use EUR for the demo. Unsupported fields can require a retake. Matching text cannot authenticate a document or prove settlement. You can copy or print a reviewed request; the app never sends it. Already exported copies cannot be withdrawn. Static builds offer samples, not live photo reading.
 
-**Verify offline:** `npm test`, `npm run build:web`, `node scripts/case-acceptance.mjs` (Chromium; stubbed OCR and model), `node scripts/case-kit-ocr.mjs` (macOS Vision on five rendered sheets with known candidates, no model), `node scripts/case-benchmark.ts --offline --no-write` (24 fixture pairs, **not** a live accuracy measurement). See [evaluation protocol](evaluation/cases/README.md) and [demo pitch](docs/PITCH.md).
+**Verify offline:** `npm test`, `npm run build:web`, `node scripts/triage-acceptance.mjs`, `node scripts/case-acceptance.mjs` (stubbed OCR and model), `node scripts/case-kit-ocr.mjs` (macOS Vision on five rendered sheets, no model), `node scripts/case-benchmark.ts --offline --no-write` (24 fixture pairs, **not** a live accuracy measurement). See [evaluation protocol](evaluation/cases/README.md) and [demo pitch](docs/PITCH.md).
 
 ## Single-letter mode
 
@@ -126,7 +141,7 @@ Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH
 - Live reading in the web demo: a local proxy (`scripts/live-server.ts`)
   keeps the key server-side. Every result is labeled **Live AI reading** or
   **Sample playback · no AI call**.
-- Submission deadline: **Dec 21, 2026 07:59 UTC / 09:59 Athens**.
+- Submission deadline: **Dec 21, 2026 04:59 UTC / 06:59 Athens**.
 - Demo: use human narration and the [V3 demo sequence](docs/PITCH.md).
 
 ## Run locally
@@ -274,30 +289,35 @@ tests/            node:test suites for the engine, validators and case flow
 
 | Path | What lives there |
 |------|------------------|
-| `app/src/components/landing/` | Landing page (`/`): display lines, glass mascots, benchmark table |
-| `app/src/components/design/` | Design primitives: `NocturneGradient` (WebGL night ground), `GlassMascot`, `OwlMark` |
-| `app/src/components/WorkspaceNavigation.tsx` | App chrome (`/app`): the floating glass sidebar card with the live owl |
+| `app/src/components/landing/` | Landing page (`/`): the serif headline with glass owls, the product window, the owl coin (`OwlCoin`), benchmark, receipt printer |
+| `app/src/components/design/` | Design primitives: `DaylightSky` (WebGL morning sky), `GlassMascot`, `OwlMark` |
+| `app/src/components/ui/` | Components rebuilt after 21st.dev authors: odometer, text decode, border beam, infinite ribbon, receipt printer |
+| `app/src/components/AppHeader.tsx` | App chrome (`/app`): the live owl, the three-step stepper and display settings |
 | `app/src/components/` | Intake, result, source letter, export gate and the bill-and-receipt case screens |
 | `app/src/avatar-gen/` | Mascot shapes (`gallery/owl.json`, `gallery/receipt.json`) on the vendored `oba` engine |
 | `app/src/lib/` | Trust engine: extraction contract, validators, IBAN, injection, case comparison |
-| `app/src/workspace.css`, `app/src/landing.css` | Dark-glass theme for the app and the landing page styles |
-| `app/src/styles/` | Base tokens and screen styles, including high-contrast and large-text modes |
+| `app/src/workspace.css`, `app/src/landing.css` | Daylight app shell and the landing page materials (Tailwind utilities do the layout) |
+| `app/src/styles/` | Tokens, screen styles and `index.css`, which layers the hand-written CSS under Tailwind's utilities |
 
 ## Design
 
-Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=` and `?mode=case` always open the app.
+Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=`, `?mode=triage` and `?mode=case` always open the app. The direction is called **Daylight Owl**; [PRODUCT.md](PRODUCT.md) records it.
 
-- **Ground:** `NocturneGradient` is a WebGL shader: a night sky for a night bird. Ink and indigo drift into a teal haze over domain-warped noise, with plum wisps and a warm moon glow upper right. A faint paper-fibre texture and film grain sit on top. It shows one still frame under reduced motion and pauses when hidden. If WebGL is missing, a CSS gradient stands in.
-- **Mascot:** the owl is one silhouette path plus an eye pair (`app/src/avatar-gen/gallery/owl.json`), drawn as live glass by the `oba` avatar engine. Its eyes follow the pointer. In the app sidebar it shows the run: it works while reading, waits when a card needs your eyes, and is blocked on a refusal.
-- **Type:** Instrument Serif (upright and italic) for the landing headline and the intake title, Geist Mono for small labels, Geist for everything else. All self-hosted through `@fontsource`. The key phrase wears PlainPaper's yellow highlighter, the same mark the app uses for evidence.
-- **Layout:** the landing page has a floating glass nav pill, a flush-left editorial headline with glass mascots between the words, an owl perched in the moonlight, and a torn paper receipt that scrolls through the checks. The app is two floating glass cards: the sidebar (owl, status, checks, a way home) and the main card.
-- **Accessibility:** high-contrast mode drops the gradient and glass for pure black and white. The letter always stays on white paper. Text colours on glass are solid, not alpha. axe reports 0 violations on the landing page (desktop, phone, high contrast) and on every screen in `scripts/a11y-audit.mjs`.
+- **The owl, and why:** the owl is Athena's bird, and Athens struck it on the silver tetradrachm with an olive sprig, a crescent moon and the letters ΑΘΕ. Traders took the "owls" on sight because the stamp vouched for the metal. PlainPaper reads Greek and reads money, and its owl vouches only for what it can point to on the page. The landing page strikes PlainPaper's owl on a silver coin (`OwlCoin`).
+- **Materials:** an Aegean morning sky behind white paper and white app windows, Aegean-ink text, highlighter yellow for evidence only, crimson for traps and conflicts only, silver for the owl coin and the plain-model baseline.
+- **Ground:** `DaylightSky` is a WebGL shader: pale blue sky, slow white cloud banks with peach undersides low down, a warm sun and a faint paper grain. One still frame under reduced motion; a flat fallback without WebGL.
+- **Mascot:** one animated glass owl, drawn live by the `oba` avatar engine from a single silhouette (`app/src/avatar-gen/gallery/owl.json`). In the app's top bar it sits on a small silver disc and shows the run: working while reading, waiting when the result needs your eyes, blocked on a refusal.
+- **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
+- **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
+- **Landing:** the editorial headline with glass owls between the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, the owl coin, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
+- **Components:** rebuilt from the previews of MIT components on 21st.dev: Mechanical Odometer (@cipriantitire), Stamp (@designali-in), Infinite Ribbon (@edwinvakayil), Text Decode (@erictsai83), Border Beam (@hyperiux) and Receipt Print (@systra-tools).
+- **Accessibility:** high contrast drops the sky for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page at 390 and 1440 px, on the app in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
 
 ## Credits
 
-- Inspired by [Arcy](https://github.com/trusebass/Arcy-ArcticHack26) (ArcticHack26): an animated gradient ground, glass mascots, big display type and a glass app shell. PlainPaper's take is its own: a night palette with a moon, an owl, an editorial serif, the highlighter and the receipt. The landing page, gradient shader and app shell are new code.
-- Glass mascots: open-bot-avatar (`oba`) by Dominik Scholz, MIT, vendored in `app/src/avatar-gen/oba/` with its LICENSE.
-- Fonts: Geist, Geist Mono and Instrument Serif via `@fontsource`.
+- Visual lineage: the first PlainPaper shell was modelled on [Arcy](https://github.com/trusebass/Arcy-ArcticHack26) (ArcticHack26): an animated ground, glass mascots, big display type. Daylight Owl keeps the mood (a painted sky, a glass mascot) in PlainPaper's own palette, type and layout; the shader, app shell and landing page are new code. The landing page also takes cues from [Aside](https://aside.com)'s light sky hero and framed sections.
+- Glass owl: open-bot-avatar (`oba`) by Dominik Scholz, MIT, vendored in `app/src/avatar-gen/oba/` with its LICENSE.
+- Fonts: Geist, Geist Mono and Instrument Serif (SIL OFL) via `@fontsource`.
 
 ## License
 

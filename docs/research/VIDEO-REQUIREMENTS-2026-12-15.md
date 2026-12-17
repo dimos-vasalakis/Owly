@@ -1,5 +1,7 @@
 # Final submission video requirements — re-check (issue #9)
 
+> **Update (checked 2026-12-17):** the organisers moved the deadline. The rules page now says "Sunday, December 20 at 8:59 PM PST (Monday, December 21 at 04:59 UTC)". The 07:59 UTC times below are the earlier rule, kept as a record.
+
 Checked: 2026-12-15. Sources accessed the same day.
 
 ## Sources

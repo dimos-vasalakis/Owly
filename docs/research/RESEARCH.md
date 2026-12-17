@@ -50,7 +50,7 @@ Ultra-fast models (DeepSeek V4.1 Flash, 1200 tok/s) are open-weight — so open-
 - Dec 17: rest day (Booster challenge still runs 17:00 UTC)
 - Dec 19: final Booster; organizers say "test your build and record your demo" this day
 - Dec 20 18:00 UTC: submission office hours
-- **Dec 21 07:59 UTC (09:59 Athens): HARD DEADLINE**
+- **Dec 21 04:59 UTC (06:59 Athens): HARD DEADLINE**
 - Dec 21 18:30 UTC: judging begins
 
 ## RULES NUANCES

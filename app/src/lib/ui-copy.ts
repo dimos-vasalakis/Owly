@@ -19,6 +19,8 @@ export interface UiCopy {
   passed: string;
   relative: (days: number) => string;
   nextTitle: string;
+  /** The bridge from a vetted notice to receipt triage. */
+  alreadyPaid: { title: string; body: string; cta: string };
   pill: { checked: string; blocked: string; fullPage: string; person: string; conflict: string; warnings: string };
   phoneTrapTitle: string;
   conflictTitle: string;
@@ -55,6 +57,11 @@ const EN: UiCopy = {
   passed: 'This date has already passed.',
   relative: (d) => d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d > 1 ? `In ${d} days` : d === -1 ? 'Yesterday' : `${-d} days ago`,
   nextTitle: 'What to do next',
+  alreadyPaid: {
+    title: 'Already paid this?',
+    body: 'Check your receipts against this notice. You won’t need to upload the notice again.',
+    cta: 'I already paid: check my receipts',
+  },
   pill: { checked: 'Found on page', blocked: 'Blocked', fullPage: 'Needs full page', person: 'Needs a person', conflict: 'Contradicts itself', warnings: 'Check first' },
   phoneTrapTitle: 'Don’t call the number on this letter',
   conflictTitle: 'This letter contradicts itself',
@@ -107,6 +114,11 @@ const ES: UiCopy = {
   passed: 'Esta fecha ya pasó.',
   relative: (d) => d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d > 1 ? `En ${d} días` : d === -1 ? 'Ayer' : `Hace ${-d} días`,
   nextTitle: 'Qué hacer ahora',
+  alreadyPaid: {
+    title: '¿Ya lo pagó?',
+    body: 'Compare sus recibos con este aviso. No tendrá que volver a subir el aviso.',
+    cta: 'Ya pagué: revisar mis recibos',
+  },
   pill: { checked: 'Encontrado en la página', blocked: 'Bloqueado', fullPage: 'Falta la página entera', person: 'Necesita una persona', conflict: 'Se contradice', warnings: 'Compruebe antes' },
   phoneTrapTitle: 'No llame al número de esta carta',
   conflictTitle: 'Esta carta se contradice',
@@ -159,6 +171,11 @@ const EL: UiCopy = {
   passed: 'Αυτή η ημερομηνία έχει ήδη περάσει.',
   relative: (d) => d === 0 ? 'Σήμερα' : d === 1 ? 'Αύριο' : d > 1 ? `Σε ${d} ημέρες` : d === -1 ? 'Χθες' : `Πριν από ${-d} ημέρες`,
   nextTitle: 'Τι να κάνετε τώρα',
+  alreadyPaid: {
+    title: 'Το έχετε ήδη πληρώσει;',
+    body: 'Ελέγξτε τις αποδείξεις σας με αυτή την ειδοποίηση. Δεν χρειάζεται να ανεβάσετε ξανά την ειδοποίηση.',
+    cta: 'Έχω ήδη πληρώσει: έλεγχος αποδείξεων',
+  },
   pill: { checked: 'Βρέθηκε στη σελίδα', blocked: 'Μπλοκαρίστηκε', fullPage: 'Χρειάζεται όλη η σελίδα', person: 'Χρειάζεται άνθρωπο', conflict: 'Αντιφάσκει', warnings: 'Ελέγξτε πρώτα' },
   phoneTrapTitle: 'Μην καλέσετε τον αριθμό της επιστολής',
   conflictTitle: 'Η επιστολή αντιφάσκει',

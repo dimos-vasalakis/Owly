@@ -12,8 +12,11 @@
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource/geist-mono": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "motion": "^15.0.3",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

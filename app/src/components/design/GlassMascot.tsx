@@ -13,6 +13,7 @@ export function GlassMascot({
   size,
   label = '',
   followPointer = true,
+  color,
   className,
   style,
 }: {
@@ -22,6 +23,8 @@ export function GlassMascot({
   size?: number;
   label?: string;
   followPointer?: boolean;
+  /** Glass tint; defaults to the daylight silver in avatar-gen/entry.ts. */
+  color?: string;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -31,7 +34,7 @@ export function GlassMascot({
   useEffect(() => {
     if (!host.current) return;
     try {
-      avatar.current = mountMascot(host.current, { shape, state, mood, label, followPointer });
+      avatar.current = mountMascot(host.current, { shape, state, mood, label, followPointer, color });
     } catch {
       avatar.current = null;
     }
@@ -39,9 +42,9 @@ export function GlassMascot({
       avatar.current?.destroy();
       avatar.current = null;
     };
-    // Shape, label and pointer following are fixed for a mounted mascot.
+    // Shape, label, tint and pointer following are fixed for a mounted mascot.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape, label, followPointer]);
+  }, [shape, label, followPointer, color]);
 
   useEffect(() => {
     avatar.current?.update({ state, mood });

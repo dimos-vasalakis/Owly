@@ -1,9 +1,9 @@
 {
   "meta": {
-    "generatedAt": "2026-12-15T17:40:18.816Z",
-    "commit": "cbc12d5",
-    "branch": "ui/redesign-polish",
-    "baseUrl": "http://localhost:5199",
+    "generatedAt": "2026-12-17T15:06:28.481Z",
+    "commit": "512344e",
+    "branch": "daylight-owl",
+    "baseUrl": "http://localhost:5200",
     "axeVersion": "4.14.1",
     "playwrightVersion": "1.66.0",
     "axeTags": [
@@ -23,7 +23,7 @@
   "runs": [
     {
       "view": "intake",
-      "url": "http://localhost:5199/",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
@@ -32,7 +32,7 @@
           "nodes": 1
         }
       ],
-      "passCount": 38,
+      "passCount": 43,
       "testEngine": {
         "name": "axe-core",
         "version": "4.14.1"
@@ -41,16 +41,16 @@
     {
       "view": "result",
       "sample": "en-insurance-denial-clean",
-      "url": "http://localhost:5199/",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 3
+          "nodes": 8
         }
       ],
-      "passCount": 45,
+      "passCount": 43,
       "testEngine": {
         "name": "axe-core",
         "version": "4.14.1"
@@ -59,10 +59,10 @@
     {
       "view": "refusal",
       "sample": "en-cropped-deadline",
-      "url": "http://localhost:5199/",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [],
-      "passCount": 35,
+      "passCount": 38,
       "testEngine": {
         "name": "axe-core",
         "version": "4.14.1"
@@ -72,16 +72,16 @@
       "view": "result-high-contrast",
       "sample": "en-insurance-denial-clean",
       "contrast": "high",
-      "url": "http://localhost:5199/",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 2
+          "nodes": 7
         }
       ],
-      "passCount": 45,
+      "passCount": 43,
       "testEngine": {
         "name": "axe-core",
         "version": "4.14.1"
@@ -93,17 +93,23 @@
       "textsize": "large",
       "size": {
         "body": "19px",
-        "h1": "33.25px"
+        "h1": "42.75px"
       },
       "overflow": {
         "scrollWidth": 1280,
         "clientWidth": 1280,
         "overflowing": false
       },
-      "url": "http://localhost:5199/",
+      "url": "http://localhost:5200/app",
       "violations": [],
-      "incomplete": [],
-      "passCount": 45,
+      "incomplete": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "nodes": 7
+        }
+      ],
+      "passCount": 43,
       "testEngine": {
         "name": "axe-core",
         "version": "4.14.1"
@@ -117,16 +123,16 @@
         "clientWidth": 390,
         "overflowing": false
       },
-      "url": "http://localhost:5199/",
+      "url": "http://localhost:5200/app",
       "violations": [],
       "incomplete": [
         {
           "id": "color-contrast",
           "impact": "serious",
-          "nodes": 1
+          "nodes": 3
         }
       ],
-      "passCount": 45,
+      "passCount": 43,
       "testEngine": {
         "name": "axe-core",
         "version": "4.14.1"

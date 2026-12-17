@@ -1,12 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ command, isPreview }) => {
   const judgePhoto = command === 'serve' && !isPreview && process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1';
   const proxyPort = Number(process.env.PLAINPAPER_PROXY_PORT ?? 8787);
   const localProxy = { target: `http://127.0.0.1:${proxyPort}`, changeOrigin: false };
   return {
-    plugins: [react(), {
+    plugins: [react(), tailwindcss(), {
       name: 'plainpaper-judge-loopback',
       configResolved(config) {
         if (judgePhoto && config.server.host !== '127.0.0.1') {

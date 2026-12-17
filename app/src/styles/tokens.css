@@ -1,10 +1,14 @@
-/* PlainPaper design tokens — "Paper & Ink".
-   Identity: a sheet of paper and a highlighter. Warm paper ground, white
-   surfaces, ink-black actions and text, and ONE accent: highlighter yellow,
-   spent only on evidence (the proof that a fact came from the letter).
-   Two faces: Geist for the interface, a book serif for the letter itself.
+/* PlainPaper design tokens: "Daylight Owl" (2026-12-17).
+   Athena's owl over an Aegean morning: a pale painted sky behind everything
+   (DaylightSky), white paper and white app windows on it, Aegean-ink text.
+   The owl on the Athenian silver coin vouched for the metal; PlainPaper's
+   owl vouches for the numbers, so the accents are few and earned:
+   highlighter yellow for evidence only, crimson for traps only, silver for
+   the owl coin and the plain-model baseline.
+   Two faces: Instrument Serif for headlines, Geist for the interface, a book
+   serif for the letter itself, Geist Mono only for verified digits.
    Status colours mark state only; every status pairs an icon and a word.
-   Themes: default light; [data-contrast='high'] on <html>; text scale via
+   Themes: default daylight; [data-contrast='high'] on <html>; text scale via
    [data-textsize='large'] (all sizes are rem, so the whole UI scales).
    Reading text never drops below 16px. */
 
@@ -14,7 +18,13 @@
   /* Type: interface sans + letter serif (system serif, no download). */
   --font-sans: 'Geist Variable', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-serif: 'Iowan Old Style', 'New York', ui-serif, Charter, 'Bitstream Charter', Georgia, 'Times New Roman', serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  /* Display: view headlines and the landing page. */
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+
+  /* Aegean ink: text and primary actions on the daylight sky. */
+  --ink: #0d1626;
+  --silver: #c3cad4;
 
   --root-size: 16px;
   --text-xs: 0.75rem;    /* 12 — tags only */
@@ -44,22 +54,22 @@
   --radius-lg: 16px;
   --radius-full: 999px;
 
-  /* Warm paper neutrals. text-3 keeps ≥ 5.5:1 on canvas. */
-  --canvas: #f5f4ef;
+  /* Marble neutrals, cool. text-3 keeps ≥ 5.5:1 on canvas and white. */
+  --canvas: #f4f7fb;
   --surface: #ffffff;
-  --surface-sunken: #fafaf7;
-  --surface-hover: #f0efe9;
-  --border: #e7e5dd;
-  --border-strong: #d2cfc4;
-  --text: #16150f;
-  --text-2: #3c3a33;
-  --text-3: #5d5a50;
+  --surface-sunken: #f7f9fc;
+  --surface-hover: #eef2f7;
+  --border: #e2e7ee;
+  --border-strong: #c9d1dc;
+  --text: #0d1626;
+  --text-2: #354052;
+  --text-3: #586273;
 
   /* Ink: primary actions, focus, links, selection. */
-  --brand: #16150f;
-  --brand-hover: #34322b;
-  --brand-soft: #f0efe9;
-  --brand-border: #d2cfc4;
+  --brand: #0d1626;
+  --brand-hover: #26324a;
+  --brand-soft: #eef2f7;
+  --brand-border: #c9d1dc;
   --on-brand: #ffffff;
 
   /* The one accent: highlighter yellow. Evidence only. */
@@ -90,22 +100,22 @@
   --success-soft: #eff8f2;
   --success-border: #bfe2cd;
   --live: #12a150;
-  --neutral: #3c3a33;
-  --neutral-soft: #f0efe9;
-  --neutral-border: #e7e5dd;
+  --neutral: #354052;
+  --neutral-soft: #eef2f7;
+  --neutral-border: #e2e7ee;
 
   /* Evidence: highlighter marks in the letter. */
   --mark: rgba(255, 212, 59, 0.3);
   --mark-line: #d4a106;
   --mark-active: var(--highlight);
   --mark-active-line: #b98a00;
-  --mark-active-text: #16150f;
+  --mark-active-text: #0d1626;
 
   /* Elevation: hairline shadow; soft lift for overlays; real paper for the letter. */
-  --shadow-xs: 0 1px 2px rgba(22, 21, 15, 0.04);
-  --shadow-sm: 0 1px 2px rgba(22, 21, 15, 0.04), 0 2px 8px -2px rgba(22, 21, 15, 0.06);
-  --shadow-md: 0 16px 40px -12px rgba(22, 21, 15, 0.2), 0 2px 6px -2px rgba(22, 21, 15, 0.06);
-  --shadow-paper: 0 1px 1px rgba(22, 21, 15, 0.04), 0 12px 32px -16px rgba(22, 21, 15, 0.22);
+  --shadow-xs: 0 1px 2px rgba(13, 22, 38, 0.05);
+  --shadow-sm: 0 1px 2px rgba(13, 22, 38, 0.05), 0 4px 12px -4px rgba(13, 22, 38, 0.08);
+  --shadow-md: 0 24px 48px -16px rgba(31, 63, 112, 0.22), 0 2px 6px -2px rgba(13, 22, 38, 0.06);
+  --shadow-paper: 0 1px 1px rgba(13, 22, 38, 0.04), 0 18px 40px -18px rgba(31, 63, 112, 0.3);
 
   --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand);
 
@@ -118,10 +128,10 @@
   --header-h: 3.75rem;
   --strip-h: 3rem;
   --highlight-soft: rgba(255, 212, 59, 0.22);
-  --desk: #ebe9e1;
-  --strip-bg: #16150f;
-  --strip-text: #f5f4ef;
-  --strip-muted: #b9b6aa;
+  --desk: #edf1f6;
+  --strip-bg: #0d1626;
+  --strip-text: #f4f7fb;
+  --strip-muted: #b4bfcf;
   --dur-zoom: 640ms;
   --page-max: 78rem;
 }

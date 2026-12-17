@@ -2,7 +2,9 @@
 
 **PlainPaper vets confusing official notices for traps, triages candidate bank receipts in parallel against the printed lines, and only lets you export a reply while the paper supports it.**
 
-> **Target demo cut (Decision 0005 — pending #17 and #10):** Record only beats implemented and verified on the frozen UI. If any Decision 0005 upgrade is cut before freeze, drop that beat and fall back to the verified two-document `A + B → C → B` flow in [`README.md`](../README.md).
+> **Demo cut (Decision 0005):** #17 (parallel triage engine and `EN · ES · ΕΛ` copy) and #10 (the unified journey) are built. Record only beats verified on the frozen UI, and state parallel timing only from the measured #11 run.
+>
+> **No-key rehearsal path:** open `/app?sample=en-final-notice-north-quay` → **I already paid: check my receipts** → **Add the four sample receipts** → open **Demo kit** → **Swap B for decoy C** → **Restore B**. Every step there is sample playback with no OCR or model call, and the screen says so. `?mode=case` keeps the earlier single-pair flow. Add `?concurrency=1` to a live run to measure the same stack read one at a time.
 
 ## The 30-second pitch
 
@@ -11,6 +13,12 @@ Your dad gets a scary final notice in English demanding €1,240. He speaks Gree
 First, PlainPaper vets the notice on the actual printed ink: verified deadline, bank checksum, phone check, and instant Greek or Spanish reading locked to the English lines. Then you tap **I already paid** and drop his stack of receipts. Using Fireworks Ultra-Fast, PlainPaper checks them in parallel in seconds: it blocks a cropped scan, rejects a wrong billing period, and catches a decoy where the bill's six digits appear—but as the **bank transaction ID**, while the actual **payment reference** is one digit off (`842719` vs. `842718`).
 
 Only the matching completed receipt unlocks a cautious English reply asking whether the payment was credited. Remove or swap that receipt, and the draft and approval disappear immediately. Nothing is ever sent automatically.
+
+## Why an owl (one line for the video)
+
+Say it over the landing page's owl coin, at the start of beat 1 or before the Nexus close in beat 5. It takes about eight seconds:
+
+> “The owl is Athena's bird. Athens stamped it on its silver coins, and traders across the Mediterranean took those ‘owls’ on sight because the stamp vouched for the metal. PlainPaper reads Greek and reads money, and its owl vouches only for what it can point to on the page.”
 
 ## The live take
 

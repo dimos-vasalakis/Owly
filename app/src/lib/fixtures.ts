@@ -100,6 +100,85 @@ const insuranceDenialCard: ActionCard = {
   failure_state: 'none',
 };
 
+/**
+ * The demo story's final notice. Same issuer, amount, due date and payment
+ * reference as the comparison fixture Sheet A (tests/case-fixtures.ts), so a
+ * vetted sample notice hands off to receipt triage as that bill.
+ */
+export const NOTICE_FIXTURE_ID = 'en-final-notice-north-quay';
+
+const finalNoticeText = `${FIXTURE_HEADER}
+
+NORTH QUAY HOUSING
+Rent Accounts · 12 Harbour Row · Dublin 2
+
+FINAL PAYMENT NOTICE
+Notice ID: NQH-2026-99104
+Issued: 14 Dec 2026
+
+Dear Mr. Papadakis,
+
+Our records show an unpaid balance on your rent account.
+
+Amount requested: EUR 1,240.00
+Due date: 18 Jan 2027
+Payment reference: 842719
+
+Pay by bank transfer to IBAN IE91 NQHB 9311 5204 8711 93 and quote the payment reference.
+
+If payment is not received by the due date, we will pass the debt to a collection agency.
+
+If you have already paid, send us your bank receipt showing the payment reference.
+
+Rent Accounts Team
+North Quay Housing`;
+
+const finalNoticeCard: ActionCard = {
+  document_type: 'Final payment notice from North Quay Housing',
+  summary_plain_language:
+    'North Quay Housing says €1,240.00 of rent is unpaid. Pay it by 18 January 2027, quoting payment reference 842719. If you already paid, send them the bank receipt that shows that reference.',
+  urgency: 'act_now',
+  deadline: {
+    date: '2027-01-18',
+    evidence: 'Due date: 18 Jan 2027',
+    confidence: 'high',
+  },
+  amounts: [
+    {
+      label: 'Amount requested',
+      value: 'EUR 1,240.00',
+      evidence: 'Amount requested: EUR 1,240.00',
+      confidence: 'high',
+    },
+  ],
+  sender: {
+    name: 'North Quay Housing, Rent Accounts',
+    evidence: 'NORTH QUAY HOUSING',
+  },
+  required_actions: [
+    {
+      text: 'If you have not paid yet, pay €1,240.00 by 18 January 2027 and quote payment reference 842719.',
+      evidence: 'Pay by bank transfer to IBAN IE91 NQHB 9311 5204 8711 93 and quote the payment reference.',
+    },
+    {
+      text: 'If you already paid, find the bank receipt that shows payment reference 842719 and send it to North Quay Housing.',
+      evidence: 'If you have already paid, send us your bank receipt showing the payment reference.',
+    },
+  ],
+  things_not_to_do: [
+    'Do not pay twice. Check your receipts first.',
+    'Do not send a receipt that only shows the same amount: the payment reference must match.',
+  ],
+  consequence_if_ignored:
+    'If nothing reaches them by 18 January 2027, they say the debt goes to a collection agency.',
+  warning_signs: [],
+  questions_for_a_human: [
+    'Did my transfer quote payment reference 842719?',
+  ],
+  uncertainties: [],
+  failure_state: 'none',
+};
+
 const greekLetterText = `${FIXTURE_HEADER}
 
 ΔΙΟΙΚΗΣΗ ΑΣΦΑΛΙΣΕΩΝ ΠΡΟΣΩΠΙΚΩΝ ΑΤΥΧΗΜΑΤΩΝ
@@ -315,6 +394,18 @@ const emptyScanText = `${FIXTURE_HEADER}
 [scan quality: unusable — no text detected]`;
 
 export const FIXTURES: Fixture[] = [
+  {
+    id: NOTICE_FIXTURE_ID,
+    title: 'Final payment notice, €1,240',
+    blurb: 'A rent final notice with a deadline, a bank account and a payment reference. Vet it, then check your receipts.',
+    source: {
+      text: finalNoticeText,
+      label: 'North Quay Housing final notice — complete',
+      language: 'en',
+    },
+    result: { kind: 'card', card: finalNoticeCard, source: { text: finalNoticeText, label: 'North Quay Housing final notice — complete', language: 'en' } },
+    expect: { accepted: true, injection: false },
+  },
   {
     id: 'en-insurance-denial-clean',
     title: 'Insurance denial, clean scan',

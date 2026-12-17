@@ -619,6 +619,8 @@ export function findAmountsInText(text: string): string[] {
   const patterns = [
     /[$€£]\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/g,
     /(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)\s?(?:euro|euros|eur|€|ευρώ)/gi,
+    // Currency code first, as banks and utilities print it: "EUR 1,240.00".
+    /(?<![\p{L}])EUR\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/giu,
   ];
   for (const re of patterns) {
     for (const m of text.matchAll(re)) {
