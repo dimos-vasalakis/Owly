@@ -20,6 +20,7 @@ import { DaylightSky } from './components/design/DaylightSky';
 import { Landing } from './components/landing/Landing';
 import { PHOTO_INTAKE } from './lib/browser-ocr';
 import { runStackPipeline } from './lib/stack/pipeline';
+import { loadSampleStack } from './lib/stack/sample';
 import { STACK_COPY } from './lib/stack/copy';
 import { buildCaseBillFromStackLetter } from './lib/stack/handoff';
 import { formatPageRange } from './lib/stack/grouping';
@@ -71,18 +72,25 @@ function routeFromLocation(): Route {
 function owlFor(view: View, phase: TriagePhase): OwlStatus {
   switch (view.name) {
     case 'processing':
-      return { state: 'working', mood: 'neutral', label: 'Reading the notice' };
+      return { state: 'working', mood: 'neutral', label: 'Reading the document' };
     case 'stack': {
       const { stage, telemetry, actionable } = view.snapshot;
-      if (stage === 'reading' || stage === 'classifying' || stage === 'extracting') {
-        return { state: 'working', mood: 'neutral', label: `Reading stack (${telemetry.pagesRead}/${telemetry.totalPages || '…'})` };
+      if (stage === 'reading' || stage === 'classifying') {
+        return { state: 'working', mood: 'neutral', label: `Reading pages (${telemetry.pagesRead}/${telemetry.totalPages || '…'})` };
       }
-      if (stage === 'error') return { state: 'blocked', mood: 'neutral', label: 'Could not read stack' };
-      if (stage === 'cancelled') return { state: 'waiting', mood: 'neutral', label: 'Stack stopped' };
+      if (stage === 'extracting') return { state: 'working', mood: 'neutral', label: 'Summarising documents' };
+      if (stage === 'error') return { state: 'blocked', mood: 'neutral', label: 'Could not read these pages' };
+      if (stage === 'cancelled') return { state: 'waiting', mood: 'neutral', label: 'Reading stopped' };
+      if (telemetry.scamCount > 0) {
+        return { state: 'blocked', mood: 'neutral', label: telemetry.scamCount === 1 ? '1 looks like a scam' : `${telemetry.scamCount} look like scams` };
+      }
       return {
         state: 'idle',
         mood: 'happy',
-        label: actionable.length > 0 ? `${actionable.length} ${actionable.length === 1 ? 'letter needs' : 'letters need'} you` : 'Stack checked',
+        label:
+          actionable.length > 0
+            ? `${actionable.length} ${actionable.length === 1 ? 'needs' : 'need'} you`
+            : `${telemetry.documentCount} ${telemetry.documentCount === 1 ? 'document' : 'documents'} read`,
       };
     }
     case 'triage':
@@ -128,6 +136,7 @@ function initialStackSnapshot(input: StackInput): StackProgressSnapshot {
     actionable: [],
     informational: [],
     irrelevant: [],
+    summaries: {},
     telemetry: {
       totalPages,
       pagesRead: 0,
@@ -139,6 +148,9 @@ function initialStackSnapshot(input: StackInput): StackProgressSnapshot {
       actionableExtracted: 0,
       paymentCount: 0,
       irrelevantCount: 0,
+      documentCount: 0,
+      documentsSummarized: 0,
+      scamCount: 0,
       wallTimeMs: 0,
       readMs: 0,
       classifyMs: 0,
@@ -400,9 +412,26 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     openTriage({ kind: 'document', document: billDoc }, returnTo, fromKey);
   }
 
-  // Deep links are text sample playback, never photo reads.
+  // Deep links are text sample playback, never photo reads. `?stack=sample`
+  // reads the demo PDF bundle through the live stack reader.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get('stack') === 'sample') {
+      let cancelled = false;
+      const start = window.setTimeout(() => {
+        void loadSampleStack().then(
+          (input) => {
+            if (!cancelled) void runStack(input);
+          },
+          // The intake stays open; its own sample button explains the failure.
+          (error: unknown) => console.warn('Owly: the sample bundle could not be loaded', error),
+        );
+      }, 0);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(start);
+      };
+    }
     const id = params.get('sample');
     if (!id || !APP_SAMPLES.some((f) => f.id === id)) return;
     // &fast=1 skips the simulated latency; same validator path as the UI.

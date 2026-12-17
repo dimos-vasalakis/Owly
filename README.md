@@ -4,7 +4,7 @@
 
 <h1 align="center">Owly</h1>
 
-<p align="center"><b>Vet the notice. Check the receipts.</b> · <a href="https://meetowly.com"><b>meetowly.com</b></a> (no-key sample demo)</p>
+<p align="center"><b>Read the paperwork. Catch the scams. Check what you paid.</b> · <a href="https://meetowly.com"><b>meetowly.com</b></a> (no-key sample demo)</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/buildathon-Fireworks%20Ultra--fast-ff7a2f" alt="Fireworks Ultra-fast Buildathon">
@@ -16,7 +16,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/landing.png" alt="Owly landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with the pixel owl beside the words and fine print highlighted, above a product window showing the sample notice"></td>
+    <td width="50%"><img src="docs/img/landing.png" alt="Owly landing page on a pale morning sky: the headline The owl reads the fine print for you, with the pixel owl beside the words and fine print highlighted, above a product window showing the sample notice"></td>
     <td width="50%"><img src="docs/img/app.png" alt="Owly receipts screen: four receipts checked against the notice, one match, one with the right digits in the wrong field, one from another month, one cropped"></td>
   </tr>
   <tr>
@@ -27,7 +27,9 @@
 
 **Contents:** [Try it in 60 seconds](#try-it-in-60-seconds) | [How it works](#how-it-works) | [Live photos](#live-photos) | [Benchmark](#benchmark-naive-llm-vs-owly-v2) | [Run locally](#run-locally) | [Design](#design) | [Repo map](#repository-map) | [Credits](#credits)
 
-A final notice says you owe €1,240. You think you paid, and your camera roll holds four receipts, two of them for exactly €1,240. **Owly vets the notice for traps, finds the receipt that really pays it, and drafts a careful reply you review yourself.** Every fact is marked on the printed line. Change the evidence and the reply is withdrawn at once. It never pays, never sends, and never says your balance is settled: only the issuer can confirm that.
+Drop a letter, a 60-page PDF or a pile of photos. **Owly sorts the pages into documents, summarises each one page by page, flags likely scams at the top, and when something asks you to pay, checks which of your receipts already did.** Every fact in a summary is tied to the page that prints it, and a fact Owly cannot find on the page is dropped, not shown.
+
+Payment notices get the deepest check. A final notice says you owe €1,240. You think you paid, and your camera roll holds four receipts, two of them for exactly €1,240. Owly vets the notice for traps, finds the receipt that really pays it, and drafts a careful reply you review yourself. Change the evidence and the reply is withdrawn at once. It never pays, never sends, and never says your balance is settled: only the issuer can confirm that. A document rated as a likely scam never offers a receipt check.
 
 ## Try it in 60 seconds
 
@@ -37,6 +39,8 @@ No key, no OCR, no model call. From the repository root with Node 22.18+ and npm
 npm --prefix app ci
 npm --prefix app run dev -- --port 5188 --strictPort
 ```
+
+On [meetowly.com](https://meetowly.com), choose **Read a 24-page bundle**: a tenancy agreement, bank statements, terms, a rent notice, a parcel scam, an insurance renewal, a receipt and filler pages, read live in a few seconds. The scam is flagged at the top, every document is summarised page by page, and the page 9 notice offers **Check your receipt**. Locally, without a key, the samples below play back:
 
 1. Open `http://localhost:5188/` and choose **Try the €1,240 notice**.
 2. The notice is vetted: deadline, amount and payment reference are marked on the page, and the IBAN and phone checks run.
@@ -49,6 +53,7 @@ The screen labels all of this as sample playback. The earlier single-pair compar
 
 | Step | What Owly does | Where |
 |---|---|---|
+| Read every page | PDFs and photos are read in the browser (pdf.js text layer, Tesseract for scans). Pages are classified 5 at a time and grouped into documents. Each document (up to 15 per stack) gets a summary, key points, a line per page and up to 8 facts, each kept only if its value is printed on the cited page. Likely scams and pages with printed orders to the AI are flagged in a banner at the top. | `app/src/lib/stack/`, `scripts/lib/stack-classify.ts`, `stack-summarize.ts` |
 | Vet the notice | Deterministic checks on the printed text: dates printed on the page, IBAN mod-97, phone numbers against an official directory, printed instructions to the AI flagged as hostile. | `app/src/lib/verify.ts`, `iban.ts`, `traps.ts` |
 | Check the receipts | Up to five receipts read in parallel (bounded concurrency, default 4), each compared with the notice field by field: recipient, amount and currency, payment reference (distinct from bank transaction IDs), completed status and date. Each receipt gets match, conflict, retake or blocked. | `app/src/lib/case/read-batch.ts`, `triage-state.ts`, `compare.ts` |
 | Review the reply | Only a matching completed receipt unlocks a reply built from allowlisted sentences, each citing a printed line. Swapping, removing or deselecting the receipt withdraws the draft and approval synchronously, before any new read finishes. | `app/src/components/case/ResponseReview.tsx`, `triage-state.ts` |
@@ -178,7 +183,8 @@ The hosted site reads pasted letters, single photos, multi-page PDFs (up to 60
 pages), and multi-photo stacks (2–12 JPEG/PNG photos) live through the same
 handler as the local live server, built by `node scripts/build-vercel.mjs`
 (Vercel Build Output API: static site plus `/api/health`, `/api/extract`,
-`/api/translate-card`, `/api/photo`, `/api/case/read`, and `/api/stack/classify`).
+`/api/translate-card`, `/api/photo`, `/api/case/read`, `/api/stack/classify` and
+`/api/stack/summarize`).
 
 PDFs are read directly in the visitor's browser with a self-hosted `pdfjs-dist`
 worker (`/pdfjs/pdf.worker.min.mjs`): pages with a real text layer (`>= 40`
@@ -187,10 +193,15 @@ pages and uploaded photos are OCR'd in the visitor's browser with a bounded
 Tesseract worker pool (2–3 workers, English/Greek/Spanish `best_int` models,
 self-hosted under `/tesseract/`). Whole PDFs are never uploaded to the server —
 only per-page OCR text (batched 5 pages per `/api/stack/classify` call) goes on
-to Fireworks Nexus (`model=auto`), and up to 5 actionable letters per stack are
-checked through the existing `/api/extract` trust engine. Any `payment_demand`
-with an extracted amount offers **Check your receipt** to open receipt matching
-pre-filled with that notice. See `evaluation/browser-ocr.md` and
+to Fireworks Nexus (`model=auto`). Each document (up to 15 per stack) is then
+summarised through `/api/stack/summarize` (one call per document, long documents
+trimmed evenly across every page to 24,000 characters), with facts grounded on
+the printed page and a risk rating (none, caution, scam) that must give a
+concrete reason. Up to 5 actionable letters per stack are also checked through
+the existing `/api/extract` trust engine. Any `payment_demand` with an extracted
+amount that is not rated a scam offers **Check your receipt** to open receipt
+matching pre-filled with that notice. `/app?stack=sample` runs the 24-page
+sample bundle directly. See `evaluation/browser-ocr.md` and
 `evaluation/stack-reader.md` for measured timings and OCR accuracy.
 
 | Vercel environment variable | Effect |

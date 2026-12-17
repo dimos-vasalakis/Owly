@@ -2,8 +2,10 @@
 
 Measured 2026-12-18 with `node scripts/stack-acceptance.mjs` against the locally
 served Vercel Build Output API build (`.vercel/output/static` + bundled
-`.vercel/output/functions/api/stack/classify.func/index.mjs`) in headless
-Chromium.
+`.vercel/output/functions/api/stack/*.func/index.mjs`) in headless
+Chromium. Owly reads any paperwork: every document in a stack is summarised page
+by page, likely scams are flagged first, and payment notices keep the full
+checked card and receipt hand-off.
 
 ## Pipeline architecture
 
@@ -16,14 +18,27 @@ Chromium.
    dispatched concurrently (bounded to 6 parallel model calls) to
    `POST /api/stack/classify` (Fireworks `model=auto`, strict JSON validation,
    deterministic `detectInjection` escalation).
-3. **Letter grouping & card verification:** Pure `groupClassifiedPages` merges
-   consecutive non-irrelevant pages (`continues_previous` + shared
-   reference/sender heuristics), orders actionable letters by urgency
-   (`payment_demand` first), and runs up to 5 actionable letters through the
+   Kinds: `payment_demand`, `deadline_or_action` (scams included),
+   `informational` (contracts, statements, terms, receipts, reports) and
+   `irrelevant` (covers, blanks, ads only).
+3. **Document grouping:** Pure `groupClassifiedPages` merges consecutive
+   non-irrelevant pages (`continues_previous` + shared reference/sender
+   heuristics) and orders actionable documents by urgency (`payment_demand`
+   first).
+4. **Summaries for every document:** Up to 15 documents per stack go to
+   `POST /api/stack/summarize`, one call each, run alongside the checked cards
+   under the same concurrency bound. Each returns a title, a summary, key
+   points, one line per page, up to 8 facts and a risk rating. A fact is kept
+   only if its value is printed in the document, and is moved to the page that
+   prints it. A `caution` or `scam` rating needs a concrete reason or is
+   dropped. Printed instructions to the AI replace the prose with a fixed
+   warning and rate the document a scam.
+5. **Checked cards:** Up to 5 actionable documents also run through the
    existing `/api/extract` 3-pass trust engine.
-4. **Receipt hand-off:** Any `payment_demand` letter with an extracted amount
-   (and no hostile flag) unlocks **Check your receipt**, pre-filling
-   `TriageWorkspace` with the vetted notice.
+6. **Receipt hand-off:** Any `payment_demand` with an extracted amount, no
+   hostile flag and no scam rating unlocks **Check your receipt**, pre-filling
+   `TriageWorkspace` with the vetted notice. Scams are listed in a banner at the
+   top of the results.
 
 ## Measured timings (real Chromium + real pdf.js + real Tesseract WASM OCR)
 
@@ -35,14 +50,16 @@ Fireworks network latency.
 
 | Fixture | Input | Browser reading path | End-to-end wall time | Result |
 |---|---|---|---|---|
-| **(a)** `samples/stack/bank-and-terms-30p-text.pdf` | 30-page text PDF, payment notice buried on page 17 | 30 text-layer pages (`pdfjs-dist`), 0 OCR | **223 ms (0.2 s)** | Page 17 surfaced as `payment_demand` (`EUR 1,240.00`, due `18 January 2027`); 29 ignored; receipt hand-off pre-filled ref `842719`; axe 0 (desktop 1280 & mobile 390) |
-| **(b)** `samples/stack/bank-and-terms-30p-scanned-p17.pdf` | Same 30-page PDF, page 17 embedded as a scanned image | 29 text-layer pages + 1 scanned page (`pdf.js` canvas → Tesseract WASM) | **1,322 ms (1.3 s)** | Page 17 surfaced via OCR as `payment_demand` (`EUR 1,240.00`, due `18 January 2027`); receipt hand-off pre-filled ref `842719` |
-| **(c)** `samples/stack/photos/*` | 5 photos (3 irrelevant + 2 synthetic notices) | 5 images across 2 parallel Tesseract WASM workers | **1,827 ms (1.8 s)** | 2 notices surfaced (North Quay payment + Maple Harbor appeal), 3 ignored; receipt hand-off offered on the payment notice |
+| **(a)** `samples/stack/bank-and-terms-30p-text.pdf` | 30-page text PDF, payment notice buried on page 17 | 30 text-layer pages (`pdfjs-dist`), 0 OCR | **228 ms (0.2 s)** | 4 documents: page 17 `payment_demand` (`EUR 1,240.00`, due `18 January 2027`) plus the statement (pages 1–6) and two runs of terms, each summarised; receipt hand-off pre-filled ref `842719`; axe 0 (desktop 1280 & mobile 390) |
+| **(b)** `samples/stack/bank-and-terms-30p-scanned-p17.pdf` | Same 30-page PDF, page 17 embedded as a scanned image | 29 text-layer pages + 1 scanned page (`pdf.js` canvas → Tesseract WASM) | **1,300 ms (1.3 s)** | Page 17 surfaced via OCR as `payment_demand` (`EUR 1,240.00`, due `18 January 2027`); receipt hand-off pre-filled ref `842719` |
+| **(c)** `samples/stack/photos/*` | 5 photos (3 filler + 2 synthetic notices) | 5 images across 2 parallel Tesseract WASM workers | **1,822 ms (1.8 s)** | 2 notices need you (North Quay payment + Maple Harbor appeal), 3 filler pages; receipt hand-off offered on the payment notice |
+| **(d)** `samples/stack/household-paperwork-24p.pdf` (also `/samples/owly-sample-stack.pdf`) | 24-page household bundle: tenancy (2–4), statement (5–8), rent notice (9), terms (10–15), parcel scam (16), insurance renewal (17–18), receipt (19), energy statement (21–22), 4 filler pages | 24 text-layer pages | **219 ms (0.2 s)** | 8 documents, 3 need you; scam banner names page 16 and its card offers no receipt check; page 9 offers **Check your receipt**; renewal rated caution; tenancy summarised page by page with facts tied to pages 2–4; axe 0 (desktop & mobile) |
 
 ## Screenshots
 
 - Desktop (1280×800): [`evaluation/screenshots/stack-overview-desktop.png`](screenshots/stack-overview-desktop.png)
 - Mobile (390×844): [`evaluation/screenshots/stack-overview-mobile.png`](screenshots/stack-overview-mobile.png)
+- 24-page bundle, desktop: [`evaluation/screenshots/stack-bundle-desktop.png`](screenshots/stack-bundle-desktop.png)
 
 ## Reproducing
 
@@ -56,7 +73,8 @@ node scripts/stack-acceptance.mjs --live --out /tmp/plainpaper-stack-acceptance
 
 ## Known limits
 
-- Caps: 60 pages per PDF, 12 photos per multi-image stack, and up to 5
+- Caps: 60 pages per PDF, 12 photos per multi-image stack, up to 15 documents
+  summarised per stack (the rest are listed as not summarised), and up to 5
   actionable letters checked per stack (in urgency order; any additional
   actionable letters are shown as unchecked rather than silently dropped).
 - Text-layer extraction requires selectable text (`>= 40` meaningful
@@ -64,4 +82,8 @@ node scripts/stack-acceptance.mjs --live --out /tmp/plainpaper-stack-acceptance
   upright page, longer if sideways rotation retries trigger).
 - Per-visitor rate limits (`OWLY_RATE_PER_MIN=120`, `OWLY_RATE_PER_DAY=2000`)
   are per Vercel function instance; batching 5 pages per classify call keeps a
-  60-page stack to 12 classify requests + up to 5 extract requests (17 total).
+  60-page stack to 12 classify requests + up to 15 summary requests + up to 5
+  extract requests (32 at most).
+- Summaries are written by the model. Facts are checked against the printed
+  page; the prose and the risk rating are not, so they are shown as a summary,
+  not as a verified card.

@@ -316,7 +316,7 @@ const main = async () => {
     });
     keyboard.push({ step: 'restart-reached', steps: restart.steps, focus: restart.el });
     await page.keyboard.press('Enter');
-    await page.getByRole('heading', { name: /(Photograph or drop|Drop or paste) (a letter|the notice)/ }).waitFor({ timeout: 5000 });
+    await page.getByRole('heading', { name: /(Photograph or drop|Drop or paste|Hand Owly) (a letter|the notice|the document|the paperwork)/ }).waitFor({ timeout: 5000 });
     await page.waitForTimeout(200);
     keyboard.push({ step: 'restarted', focus: await active(page), pass: (await active(page))?.heading === true });
 

@@ -16,8 +16,8 @@ export interface StackCopy {
   extractingTitle: string;
   cancelledTitle: string;
   errorTitle: string;
-  doneTitle: (needYou: number, payments: number) => string;
-  summaryLine: (pages: number, seconds: string, needYou: number, payments: number) => string;
+  doneTitle: (documents: number, needYou: number) => string;
+  summaryLine: (pages: number, seconds: string, documents: number, needYou: number, payments: number) => string;
   progressLine: (read: number, total: number, classified: number) => string;
   ocrBreakdown: (textPages: number, ocrPages: number) => string;
   pageLabel: (range: string, multi: boolean) => string;
@@ -39,7 +39,21 @@ export interface StackCopy {
   informationalHeading: string;
   ignoredToggle: (count: number) => string;
   noUrgentBody: string;
+  noDocumentsBody: string;
   tryAgain: string;
+  photoLabel: (n: number) => string;
+  factPage: (page: number) => string;
+  summarizing: string;
+  summaryFailed: string;
+  notSummarizedNote: (limit: number) => string;
+  keyPointsTitle: string;
+  pagesToggle: (n: number) => string;
+  noPageSummary: string;
+  scamLabel: string;
+  cautionLabel: string;
+  riskReasonsTitle: string;
+  scamBannerTitle: (n: number) => string;
+  scamBannerBody: string;
   intakeDropCta: string;
   intakeDropHint: string;
   intakePdfBtn: string;
@@ -52,25 +66,27 @@ export interface StackCopy {
 
 const EN: StackCopy = {
   backHome: 'New check',
-  backToStack: (range, multi) => (multi ? `Back to stack · Pages ${range}` : `Back to stack · Page ${range}`),
+  backToStack: (range, multi) => (multi ? `Back to documents · Pages ${range}` : `Back to documents · Page ${range}`),
   cancel: 'Stop reading',
   languageLabel: 'Overview language',
-  readingTitle: 'Reading your stack…',
-  classifyingTitle: 'Finding letters that need action…',
-  extractingTitle: 'Checking the letters we found…',
-  cancelledTitle: 'Stack reading stopped',
-  errorTitle: 'Could not read this stack',
-  doneTitle: (needYou, payments) =>
-    needYou === 0
-      ? 'Nothing urgent found'
-      : payments === 1 && needYou === 1
-        ? '1 payment notice found'
-        : `${needYou} ${needYou === 1 ? 'letter needs' : 'letters need'} you`,
-  summaryLine: (pages, seconds, needYou, payments) =>
-    `${pages} ${pages === 1 ? 'page' : 'pages'} read in ${seconds} · ${needYou} ${needYou === 1 ? 'needs' : 'need'} you · ${payments} ${payments === 1 ? 'payment' : 'payments'}`,
+  readingTitle: 'Reading every page…',
+  classifyingTitle: 'Sorting pages into documents…',
+  extractingTitle: 'Summarising and checking each document…',
+  cancelledTitle: 'Reading stopped',
+  errorTitle: 'Could not read these pages',
+  doneTitle: (documents, needYou) =>
+    documents === 0
+      ? 'Nothing to summarise'
+      : needYou === 0
+        ? `${documents} ${documents === 1 ? 'document' : 'documents'}, nothing urgent`
+        : documents === 1
+          ? '1 document needs you'
+          : `${needYou} of ${documents} documents ${needYou === 1 ? 'needs' : 'need'} you`,
+  summaryLine: (pages, seconds, documents, needYou, payments) =>
+    `${pages} ${pages === 1 ? 'page' : 'pages'} read in ${seconds} · ${documents} ${documents === 1 ? 'document' : 'documents'} · ${needYou} ${needYou === 1 ? 'needs' : 'need'} you · ${payments} ${payments === 1 ? 'payment' : 'payments'}`,
   progressLine: (read, total, classified) =>
     total > 0
-      ? `${read} of ${total} pages read · ${classified} triaged`
+      ? `${read} of ${total} pages read · ${classified} sorted`
       : `${read} pages read…`,
   ocrBreakdown: (textPages, ocrPages) =>
     ocrPages > 0 && textPages > 0
@@ -80,29 +96,43 @@ const EN: StackCopy = {
         : `${textPages} text`,
   pageLabel: (range, multi) => (multi ? `Pages ${range}` : `Page ${range}`),
   kinds: {
-    payment_demand: 'Payment demand',
-    deadline_or_action: 'Deadline or action',
+    payment_demand: 'Payment request',
+    deadline_or_action: 'Needs action',
     informational: 'For your records',
-    irrelevant: 'Ignore',
+    irrelevant: 'Filler',
   },
   openCard: 'Open checked card',
   checkReceipt: 'Check your receipt',
   checkingCard: 'Checking facts and traps…',
-  cardFailed: 'Could not check this letter automatically. Check the original page.',
-  skippedCapNote: (limit) => `Not checked yet — Owly checks the ${limit} most urgent letters first.`,
+  cardFailed: 'Could not check this document automatically. Check the original page.',
+  skippedCapNote: (limit) => `Not checked yet. Owly checks the ${limit} most urgent documents first.`,
   hostileWarning: 'Suspicious instructions detected — inspect carefully',
-  blockedTitle: 'Don’t pay or call from this letter',
+  blockedTitle: 'Don’t pay or call from this document',
   blockedBody: 'Owly found a safety warning or hidden instructions on this page. Open the card to inspect the flagged lines.',
   unverifiedNote: 'Check this card with a person before acting on it.',
   trapsCount: (n) => `${n} ${n === 1 ? 'warning' : 'warnings'} to check`,
   deadlineLabel: 'Deadline',
   amountLabel: 'Amount',
   fromLabel: 'From',
-  actionableHeading: 'Letters that need you',
+  actionableHeading: 'Needs you',
   informationalHeading: 'For your records',
-  ignoredToggle: (count) => `${count} ${count === 1 ? 'page' : 'pages'} you can ignore`,
-  noUrgentBody: 'Owly checked every page and found no payment demands or urgent deadlines.',
+  ignoredToggle: (count) => `${count} ${count === 1 ? 'page' : 'pages'} of filler: covers, blanks, ads`,
+  noUrgentBody: 'Nothing here asks you to pay or act. Every document is summarised below.',
+  noDocumentsBody: 'Every page was filler: covers, blank pages or ads.',
   tryAgain: 'Start a new check',
+  photoLabel: (n) => `Photo ${n}`,
+  factPage: (page) => `p. ${page}`,
+  summarizing: 'Summarising…',
+  summaryFailed: 'Could not summarise this document. Open the original pages.',
+  notSummarizedNote: (limit) => `Not summarised. Owly summarises the first ${limit} documents.`,
+  keyPointsTitle: 'Key points',
+  pagesToggle: (n) => `Page by page (${n})`,
+  noPageSummary: 'No summary for this page.',
+  scamLabel: 'Looks like a scam',
+  cautionLabel: 'Check carefully',
+  riskReasonsTitle: 'Why Owly is wary',
+  scamBannerTitle: (n) => (n === 1 ? '1 document looks like a scam' : `${n} documents look like scams`),
+  scamBannerBody: 'Don’t pay, call or reply from it until you have checked with the sender through a number you already trust.',
   errorText: () => null,
   intakeDropCta: 'Choose a photo, several photos, or a PDF',
   intakeDropHint: 'or drop them anywhere · up to 60 PDF pages or 12 JPEG/PNG photos',
@@ -114,22 +144,24 @@ const EN: StackCopy = {
 
 const ES: StackCopy = {
   backHome: 'Nueva revisión',
-  backToStack: (range, multi) => (multi ? `Volver a la pila · Págs. ${range}` : `Volver a la pila · Pág. ${range}`),
+  backToStack: (range, multi) => (multi ? `Volver a los documentos · Págs. ${range}` : `Volver a los documentos · Pág. ${range}`),
   cancel: 'Detener lectura',
   languageLabel: 'Idioma del resumen',
-  readingTitle: 'Leyendo su pila de documentos…',
-  classifyingTitle: 'Buscando cartas que requieren acción…',
-  extractingTitle: 'Comprobando las cartas encontradas…',
+  readingTitle: 'Leyendo cada página…',
+  classifyingTitle: 'Ordenando las páginas en documentos…',
+  extractingTitle: 'Resumiendo y comprobando cada documento…',
   cancelledTitle: 'Lectura detenida',
-  errorTitle: 'No se pudo leer esta pila',
-  doneTitle: (needYou, payments) =>
-    needYou === 0
-      ? 'No se encontró nada urgente'
-      : payments === 1 && needYou === 1
-        ? '1 aviso de pago encontrado'
-        : `${needYou} ${needYou === 1 ? 'carta requiere' : 'cartas requieren'} su atención`,
-  summaryLine: (pages, seconds, needYou, payments) =>
-    `${pages} ${pages === 1 ? 'página leída' : 'páginas leídas'} en ${seconds} · ${needYou} ${needYou === 1 ? 'requiere' : 'requieren'} acción · ${payments} ${payments === 1 ? 'pago' : 'pagos'}`,
+  errorTitle: 'No se pudieron leer estas páginas',
+  doneTitle: (documents, needYou) =>
+    documents === 0
+      ? 'Nada que resumir'
+      : needYou === 0
+        ? `${documents} ${documents === 1 ? 'documento' : 'documentos'}, nada urgente`
+        : documents === 1
+          ? '1 documento requiere su atención'
+          : `${needYou} de ${documents} documentos ${needYou === 1 ? 'requiere' : 'requieren'} su atención`,
+  summaryLine: (pages, seconds, documents, needYou, payments) =>
+    `${pages} ${pages === 1 ? 'página leída' : 'páginas leídas'} en ${seconds} · ${documents} ${documents === 1 ? 'documento' : 'documentos'} · ${needYou} ${needYou === 1 ? 'requiere' : 'requieren'} acción · ${payments} ${payments === 1 ? 'pago' : 'pagos'}`,
   progressLine: (read, total, classified) =>
     total > 0
       ? `${read} de ${total} páginas leídas · ${classified} clasificadas`
@@ -143,28 +175,42 @@ const ES: StackCopy = {
   pageLabel: (range, multi) => (multi ? `Páginas ${range}` : `Página ${range}`),
   kinds: {
     payment_demand: 'Solicitud de pago',
-    deadline_or_action: 'Plazo o acción',
+    deadline_or_action: 'Requiere acción',
     informational: 'Para su archivo',
-    irrelevant: 'Ignorar',
+    irrelevant: 'Relleno',
   },
   openCard: 'Abrir tarjeta verificada',
   checkReceipt: 'Revisar su recibo',
   checkingCard: 'Comprobando datos y trampas…',
-  cardFailed: 'No se pudo comprobar esta carta automáticamente. Revise la página original.',
-  skippedCapNote: (limit) => `Sin comprobar aún — Owly revisa primero las ${limit} cartas más urgentes.`,
+  cardFailed: 'No se pudo comprobar este documento automáticamente. Revise la página original.',
+  skippedCapNote: (limit) => `Sin comprobar aún. Owly revisa primero los ${limit} documentos más urgentes.`,
   hostileWarning: 'Instrucciones sospechosas detectadas — revise con cuidado',
-  blockedTitle: 'No pague ni llame con esta carta',
+  blockedTitle: 'No pague ni llame a partir de este documento',
   blockedBody: 'Owly encontró una advertencia o instrucciones ocultas en esta página. Abra la tarjeta para revisar las líneas marcadas.',
   unverifiedNote: 'Revise esta tarjeta con una persona antes de actuar.',
   trapsCount: (n) => `${n} ${n === 1 ? 'aviso' : 'avisos'} por revisar`,
   deadlineLabel: 'Fecha límite',
   amountLabel: 'Importe',
   fromLabel: 'De',
-  actionableHeading: 'Cartas que requieren su atención',
+  actionableHeading: 'Requiere su atención',
   informationalHeading: 'Para su archivo',
-  ignoredToggle: (count) => `${count} ${count === 1 ? 'página que puede' : 'páginas que puede'} ignorar`,
-  noUrgentBody: 'Owly revisó cada página y no encontró solicitudes de pago ni plazos urgentes.',
+  ignoredToggle: (count) => `${count} ${count === 1 ? 'página' : 'páginas'} de relleno: portadas, en blanco, publicidad`,
+  noUrgentBody: 'Nada aquí le pide pagar ni actuar. Cada documento está resumido abajo.',
+  noDocumentsBody: 'Todas las páginas eran relleno: portadas, páginas en blanco o publicidad.',
   tryAgain: 'Empezar una nueva revisión',
+  photoLabel: (n) => `Foto ${n}`,
+  factPage: (page) => `pág. ${page}`,
+  summarizing: 'Resumiendo…',
+  summaryFailed: 'No se pudo resumir este documento. Abra las páginas originales.',
+  notSummarizedNote: (limit) => `Sin resumir. Owly resume los primeros ${limit} documentos.`,
+  keyPointsTitle: 'Puntos clave',
+  pagesToggle: (n) => `Página por página (${n})`,
+  noPageSummary: 'Sin resumen para esta página.',
+  scamLabel: 'Parece una estafa',
+  cautionLabel: 'Revise con cuidado',
+  riskReasonsTitle: 'Por qué Owly desconfía',
+  scamBannerTitle: (n) => (n === 1 ? '1 documento parece una estafa' : `${n} documentos parecen estafas`),
+  scamBannerBody: 'No pague, llame ni responda a partir de él hasta comprobarlo con el remitente por un número en el que ya confíe.',
   errorText: (e) => {
     switch (e.code) {
       case 'too_many_pdf_pages':
@@ -197,22 +243,24 @@ const ES: StackCopy = {
 
 const EL: StackCopy = {
   backHome: 'Νέος έλεγχος',
-  backToStack: (range, multi) => (multi ? `Πίσω στη στοίβα · Σελ. ${range}` : `Πίσω στη στοίβα · Σελ. ${range}`),
+  backToStack: (range, multi) => (multi ? `Πίσω στα έγγραφα · Σελ. ${range}` : `Πίσω στα έγγραφα · Σελ. ${range}`),
   cancel: 'Διακοπή ανάγνωσης',
   languageLabel: 'Γλώσσα σύνοψης',
-  readingTitle: 'Ανάγνωση της στοίβας σας…',
-  classifyingTitle: 'Εντοπισμός επιστολών που θέλουν ενέργεια…',
-  extractingTitle: 'Έλεγχος των επιστολών που βρέθηκαν…',
+  readingTitle: 'Ανάγνωση κάθε σελίδας…',
+  classifyingTitle: 'Ταξινόμηση σελίδων σε έγγραφα…',
+  extractingTitle: 'Σύνοψη και έλεγχος κάθε εγγράφου…',
   cancelledTitle: 'Η ανάγνωση σταμάτησε',
-  errorTitle: 'Δεν ήταν δυνατή η ανάγνωση της στοίβας',
-  doneTitle: (needYou, payments) =>
-    needYou === 0
-      ? 'Δεν βρέθηκε κάτι επείγον'
-      : payments === 1 && needYou === 1
-        ? 'Βρέθηκε 1 ειδοποίηση πληρωμής'
-        : `${needYou} ${needYou === 1 ? 'επιστολή χρειάζεται' : 'επιστολές χρειάζονται'} την προσοχή σας`,
-  summaryLine: (pages, seconds, needYou, payments) =>
-    `${pages} ${pages === 1 ? 'σελίδα' : 'σελίδες'} σε ${seconds} · ${needYou} ${needYou === 1 ? 'χρειάζεται' : 'χρειάζονται'} ενέργεια · ${payments} ${payments === 1 ? 'πληρωμή' : 'πληρωμές'}`,
+  errorTitle: 'Δεν ήταν δυνατή η ανάγνωση των σελίδων',
+  doneTitle: (documents, needYou) =>
+    documents === 0
+      ? 'Τίποτα για σύνοψη'
+      : needYou === 0
+        ? `${documents} ${documents === 1 ? 'έγγραφο' : 'έγγραφα'}, τίποτα επείγον`
+        : documents === 1
+          ? '1 έγγραφο χρειάζεται την προσοχή σας'
+          : `${needYou} από ${documents} έγγραφα ${needYou === 1 ? 'χρειάζεται' : 'χρειάζονται'} την προσοχή σας`,
+  summaryLine: (pages, seconds, documents, needYou, payments) =>
+    `${pages} ${pages === 1 ? 'σελίδα' : 'σελίδες'} σε ${seconds} · ${documents} ${documents === 1 ? 'έγγραφο' : 'έγγραφα'} · ${needYou} ${needYou === 1 ? 'χρειάζεται' : 'χρειάζονται'} ενέργεια · ${payments} ${payments === 1 ? 'πληρωμή' : 'πληρωμές'}`,
   progressLine: (read, total, classified) =>
     total > 0
       ? `${read} από ${total} σελίδες · ${classified} ταξινομημένες`
@@ -226,28 +274,42 @@ const EL: StackCopy = {
   pageLabel: (range, multi) => (multi ? `Σελίδες ${range}` : `Σελίδα ${range}`),
   kinds: {
     payment_demand: 'Απαίτηση πληρωμής',
-    deadline_or_action: 'Προθεσμία ή ενέργεια',
+    deadline_or_action: 'Θέλει ενέργεια',
     informational: 'Για το αρχείο σας',
-    irrelevant: 'Αγνόηση',
+    irrelevant: 'Περιττό',
   },
   openCard: 'Άνοιγμα κάρτας ελέγχου',
   checkReceipt: 'Έλεγχος απόδειξης',
   checkingCard: 'Έλεγχος στοιχείων και παγίδων…',
   cardFailed: 'Δεν ήταν δυνατός ο αυτόματος έλεγχος. Ελέγξτε την πρωτότυπη σελίδα.',
-  skippedCapNote: (limit) => `Δεν ελέγχθηκε ακόμη — το Owly ελέγχει πρώτα τις ${limit} πιο επείγουσες επιστολές.`,
+  skippedCapNote: (limit) => `Δεν ελέγχθηκε ακόμη. Το Owly ελέγχει πρώτα τα ${limit} πιο επείγοντα έγγραφα.`,
   hostileWarning: 'Εντοπίστηκαν ύποπτες οδηγίες — ελέγξτε προσεκτικά',
-  blockedTitle: 'Μην πληρώσετε ούτε τηλεφωνήσετε με αυτή την επιστολή',
+  blockedTitle: 'Μην πληρώσετε ούτε τηλεφωνήσετε βάσει αυτού του εγγράφου',
   blockedBody: 'Το Owly βρήκε προειδοποίηση ασφαλείας ή κρυφές οδηγίες σε αυτή τη σελίδα. Ανοίξτε την κάρτα για να δείτε τις γραμμές.',
   unverifiedNote: 'Ελέγξτε την κάρτα με έναν άνθρωπο πριν ενεργήσετε.',
   trapsCount: (n) => `${n} ${n === 1 ? 'προειδοποίηση' : 'προειδοποιήσεις'} προς έλεγχο`,
   deadlineLabel: 'Προθεσμία',
   amountLabel: 'Ποσό',
   fromLabel: 'Από',
-  actionableHeading: 'Επιστολές που χρειάζονται ενέργεια',
+  actionableHeading: 'Χρειάζονται την προσοχή σας',
   informationalHeading: 'Για το αρχείο σας',
-  ignoredToggle: (count) => `${count} ${count === 1 ? 'σελίδα που μπορείτε' : 'σελίδες που μπορείτε'} να αγνοήσετε`,
-  noUrgentBody: 'Το Owly έλεγξε κάθε σελίδα και δεν βρήκε απαιτήσεις πληρωμής ή επείγουσες προθεσμίες.',
+  ignoredToggle: (count) => `${count} ${count === 1 ? 'περιττή σελίδα' : 'περιττές σελίδες'}: εξώφυλλα, κενές, διαφημίσεις`,
+  noUrgentBody: 'Τίποτα εδώ δεν ζητά πληρωμή ή ενέργεια. Κάθε έγγραφο συνοψίζεται παρακάτω.',
+  noDocumentsBody: 'Όλες οι σελίδες ήταν περιττές: εξώφυλλα, κενές σελίδες ή διαφημίσεις.',
   tryAgain: 'Έναρξη νέου ελέγχου',
+  photoLabel: (n) => `Φωτογραφία ${n}`,
+  factPage: (page) => `σελ. ${page}`,
+  summarizing: 'Σύνοψη…',
+  summaryFailed: 'Δεν ήταν δυνατή η σύνοψη του εγγράφου. Ανοίξτε τις πρωτότυπες σελίδες.',
+  notSummarizedNote: (limit) => `Χωρίς σύνοψη. Το Owly συνοψίζει τα πρώτα ${limit} έγγραφα.`,
+  keyPointsTitle: 'Βασικά σημεία',
+  pagesToggle: (n) => `Σελίδα προς σελίδα (${n})`,
+  noPageSummary: 'Δεν υπάρχει σύνοψη για αυτή τη σελίδα.',
+  scamLabel: 'Μοιάζει με απάτη',
+  cautionLabel: 'Ελέγξτε προσεκτικά',
+  riskReasonsTitle: 'Γιατί το Owly είναι επιφυλακτικό',
+  scamBannerTitle: (n) => (n === 1 ? '1 έγγραφο μοιάζει με απάτη' : `${n} έγγραφα μοιάζουν με απάτη`),
+  scamBannerBody: 'Μην πληρώσετε, τηλεφωνήσετε ή απαντήσετε βάσει αυτού πριν το επιβεβαιώσετε με τον αποστολέα σε αριθμό που ήδη εμπιστεύεστε.',
   errorText: (e) => {
     switch (e.code) {
       case 'too_many_pdf_pages':

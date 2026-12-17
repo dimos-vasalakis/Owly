@@ -12,6 +12,9 @@
 
 /* Eyes follow the pointer, one pixel at a time; states may take them over. */
 .owl-mascot .owl-pupil { transform: translate(calc(var(--owl-x) * 1px), calc(var(--owl-y) * 1px)); }
+/* Happy eyes are half covered by the lower lids: never look down below them,
+   or the pupils vanish. Below the owl it keeps looking straight at you. */
+.owl-mascot[data-happy] .owl-pupil { transform: translate(calc(var(--owl-x) * 1px), calc(min(var(--owl-y), 0) * 1px)); }
 
 /* Overlays are hidden until a state or the blink shows them. */
 .owl-mascot .owl-lid-closed,

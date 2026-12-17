@@ -33,7 +33,7 @@ const h1 = () => page.locator('h1').first();
 
 await step('intake loads with composer and samples', async () => {
   await page.goto(base, { waitUntil: 'networkidle' });
-  expect(/Drop or paste the notice/.test((await h1().textContent()) ?? ''), 'intake heading missing');
+  expect(/Drop or paste the document|Hand Owly the paperwork/.test((await h1().textContent()) ?? ''), 'intake heading missing');
   expect(await page.locator('#letter-text').isVisible(), 'composer textarea missing');
   expect((await page.getByLabel('Upload photo', { exact: true }).count()) === 0, 'photo upload exposed in the default app');
   expect((await page.getByLabel('Take photo', { exact: true }).count()) === 0, 'photo capture exposed in the default app');
@@ -88,7 +88,7 @@ const sampleText = getFixture('en-insurance-denial-clean').source.text;
 for (const input of ['pasted text', '.txt upload']) {
   await step(`${input} still opens the legacy text result`, async () => {
     await page.goto(base);
-    if (input === 'pasted text') await page.getByLabel('The notice or letter').fill(sampleText);
+    if (input === 'pasted text') await page.getByLabel('The letter or document').fill(sampleText);
     else await page.getByLabel('Upload .txt').setInputFiles({
       name: 'synthetic-letter.txt', mimeType: 'text/plain', buffer: Buffer.from(sampleText),
     });
