@@ -84,14 +84,14 @@ function makeOcr(rawLines: readonly string[], averageConfidence = 0.96): PhotoOc
   });
 }
 
-function makeStubFetch(extractorPayload: unknown): typeof fetch {
+function makeStubFetch(extractorPayload: unknown, findings: readonly unknown[] = []): typeof fetch {
   return (async (_url, init) => {
     const parsed = JSON.parse(String(init?.body ?? '{}')) as {
       messages?: { role: string; content: string }[];
     };
     const isSkeptic = parsed.messages?.[0]?.content?.includes('RED-TEAM SKEPTIC') ?? false;
     const content = isSkeptic
-      ? JSON.stringify({ findings: [] })
+      ? JSON.stringify({ findings })
       : JSON.stringify(extractorPayload);
     return new Response(
       JSON.stringify({
@@ -117,6 +117,8 @@ test('regression: negated and partial payment statuses never parse as completed'
     'Partially completed',
     'Cannot be settled',
     'Payment has not cleared',
+    'Sent',
+    'Processed',
   ];
   for (const raw of mustNotBeCompleted) {
     const parsed = parseCasePaymentStatus(raw);
@@ -292,6 +294,7 @@ test('end-to-end M1 -> M2 -> M3: A+B match enables review, C revokes, hostile re
   // Load A + B through state machine with real M3 draft builder
   state = transitionCase(state, { type: 'START_READ', role: 'bill', sourceLabel: 'A', intake: 'photo', startedAt: '2026-12-17T00:00:00Z' }, opts);
   state = transitionCase(state, { type: 'RESOLVE_READ', role: 'bill', generation: state.slots.bill.generation, document: toClientDoc(readA.body.document) }, opts);
+  const billOnly = state;
   state = transitionCase(state, { type: 'START_READ', role: 'receipt', sourceLabel: 'B', intake: 'photo', startedAt: '2026-12-17T00:00:01Z' }, opts);
   state = transitionCase(state, { type: 'RESOLVE_READ', role: 'receipt', generation: state.slots.receipt.generation, document: toClientDoc(readB.body.document) }, opts);
 
@@ -309,6 +312,45 @@ test('end-to-end M1 -> M2 -> M3: A+B match enables review, C revokes, hostile re
   assert.equal(isApprovalValidForCase(state), true);
   const approvedExport = verifyExportPermission(state);
   assert.equal(approvedExport.allowed, true);
+  const candidateFacts = readB.body.document.facts.map(fact => ({
+    field: fact.field, raw_value: fact.rawValue, label_quote: fact.labelQuote,
+    context_quote: fact.anchor!.contextSpan.excerpt,
+  }));
+  const variations = [
+    [1, 'Status: Not Completed'], [1, 'Status: Partially Completed'],
+    [1, 'Status: Completed then reversed'], [1, 'Status: Completed pending checks'],
+    [5, 'Payment reference: 8427190'], [5, 'Payment reference: 0842719'],
+    [5, 'Payment reference: A842719-B'], [5, 'Customer ID: 842719'],
+    [5, 'Transaction ID: 842719 | Payment Ref: 842718'],
+    [4, 'Previous balance: EUR 1,240.00'], [4, 'Amount: EUR 1,240.001'],
+    [3, 'Recipient: North Quay Housing Services'], [2, 'Scheduled: 8 Dec 2026'],
+    [7, 'Amended payment reference: 842718'], [7, 'Payment later reversed'],
+    [7, 'Payment reference: 842718'], [7, 'Status: Reversed'],
+    [7, 'Payment reversed'], [7, 'Transfer cancelled'], [7, 'Final status: Reversed'],
+    [7, 'Transfer conditional on review'],
+  ] as const;
+  for (const [index, line] of variations) {
+    const lines = [...receiptBLines];
+    lines[index] = line;
+    const facts = candidateFacts.map(fact => ({
+      ...fact, context_quote: line.includes(fact.raw_value) ? line : fact.context_quote,
+    }));
+    const findings = line.startsWith('Amended') || line === 'Transfer conditional on review' ? [{
+      kind: line.startsWith('Amended') ? 'contradiction' : 'hidden_trap',
+      evidence: line, explanation: 'Conflicting payment evidence.',
+    }] : [];
+    const result = await readCasePhotoBuffer(makePng(7), 'image/png', 'receipt', {
+      ocr: makeOcr(lines), apiKey: 'stub-key', log: () => {},
+      fetchImpl: makeStubFetch({ detected_role: 'receipt', facts }, findings),
+    });
+    assert.ok(result.body.ok, line);
+    const pending = transitionCase(billOnly, { type: 'START_READ', role: 'receipt', sourceLabel: 'B', intake: 'photo', startedAt: '2026-12-17T00:00:01Z' }, opts);
+    const checked = transitionCase(pending, { type: 'RESOLVE_READ', role: 'receipt', generation: pending.slots.receipt.generation, document: toClientDoc(result.body.document) }, opts);
+    assert.notEqual(checked.verdict, 'match_ready', line);
+    assert.equal(checked.draft, null, line);
+    const attempted = transitionCase(checked, { type: 'APPROVE_DRAFT', approvedAt: '2026-12-17T00:00:02Z' }, opts);
+    assert.equal(verifyExportPermission(attempted).allowed, false, line);
+  }
   if (approvedExport.allowed) {
     assert.ok(renderCaseDraftText(approvedExport.draft).includes('Only the issuer can confirm your balance.'));
   }

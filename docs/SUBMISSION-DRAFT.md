@@ -3,8 +3,7 @@
 Status: **draft for owner review. Do not paste into HackerSquad until Nikolas approves.**
 Every claim below links to evidence. Anything not yet evidenced is marked.
 
-> **Demo cut:** card-only until the owner records a KEEP decision in #28.
-> See [`DEMO-REHEARSAL.md`](DEMO-REHEARSAL.md) for recording checks and known limits.
+> **Demo cut:** [bill and receipt](PITCH.md). No automatic payment or filing.
 
 ## Required form fields (from the HackerSquad builder guide)
 
@@ -15,17 +14,14 @@ Every claim below links to evidence. Anything not yet evidenced is marked.
 - [ ] Team roster complete
 - [ ] Video demo recorded and saved in the project form
 - [ ] **Submitted for judging** (a saved draft is not a submission) and shown as submitted
-- Track/category: Indie track, open-weight-only (decision 0001). Confirm where the form records this.
+- Track/category: Indie, Open + Closed. Confirm against the team's actual registration.
 
 ## Video rules (sourced)
 
 - **Event requirement:** explain the problem, run the project on screen with a
   real input, show a specific way Nexus was used, and end with “My favorite
   feature about Fireworks Nexus is…” plus a concrete example from the build.
-- **Pending:** video length, presenter rules, languages, and captions. Recheck
-  before recording.
-- **Team choice:** human-recorded, no AI-generated video/voice. The event does
-  not require this; see `docs/research/VIDEO-REQUIREMENTS-2026-12-15.md`.
+- **Human narration required:** no AI voiceover. Recheck the submission guide before recording.
 - **Open question:** whether synthetic documents count as “real input.”
 
 ## Project name
@@ -34,29 +30,15 @@ PlainPaper Access
 
 ## Tagline (≤ 1 line)
 
-Official letters turned into a checked action card: what it is, what to do, by when — and what it can't confirm.
+PlainPaper checks a receipt against a bill, shows where the details differ and drafts a reply only while the evidence supports it.
 
 ## Description
 
-**Problem.** Insurance denials, tax notices, and benefit letters decide whether
-someone loses money or a right to appeal. They are written in defensive
-jargon. The people who can least afford a misreading — older people,
-second-language readers, low-vision and low-literacy readers — get the least
-help. Generic AI summaries make it worse: they sound certain even when the
-deadline was cut off the page.
+**Problem.** A final notice arrives after a transfer. The receipt has the right amount and even the right digits. But are they the payment reference, or just the bank's transaction ID?
 
-**What we built.** Paste the letter’s text or upload a `.txt` file. PlainPaper
-returns one action card: what the letter is, how urgent it is, the deadline,
-the amount, the sender, and what to do next. The card links verified facts to
-source text and marks uncertainty. The demo’s cropped-letter sample shows
-what happens when a deadline cannot be confirmed.
+**What we built.** Compare two photos, inspect the original lines and review a request asking whether the payment was credited. Replacing a page withdraws the draft and approval immediately. Only the issuer can confirm the balance.
 
-**How it works.** An open-weight model on Fireworks (Nexus `model=auto`)
-extracts and explains. Deterministic code — not the model — verifies: every
-evidence quote must appear in the letter, dates and amounts are parsed and
-cross-checked, conflicting deadlines are flagged, and prompt-injection lines
-are detected and shown, never obeyed. Only verified facts are labeled
-verified.
+**How it works.** Local Vision OCR reads the images. Fireworks runs extraction and a second check in parallel. Local rules validate labelled values, compare dates, amount, currency, parties, transfer status and payment reference, then assemble a cited request from approved sentence templates.
 
 **Accessibility.** Keyboard-only flow, visible focus, semantic headings,
 live announcements, high-contrast and large-text modes, no color-only
@@ -72,13 +54,14 @@ TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus (open-weig
 
 ## Links
 
-- Repository: https://github.com/nikolas-sapa/plainpaper
-- Demo video: _pending recording_ (see `docs/DEMO-SCRIPT.md`)
+- Repository: https://github.com/dimos-vasalakis/PlainPaper-hackathon
+- Demo video: _pending recording_ (see `docs/PITCH.md`)
 
 ## Evidence index
 
 | Claim | Evidence | Type |
 | --- | --- | --- |
+| Comparison, stale approvals and export checks | `tests/case-integration.test.ts`, `scripts/case-acceptance.mjs` | stubbed OCR and models |
 | Live extraction via Nexus | `evaluation/nexus/matrix-live.md` and `matrix-live.jsonl` (five synthetic CLI cases) | live CLI |
 | Labeled live reading in the browser | `docs/LIVE-RUNTIME.md`; synthetic browser cue run in `docs/DEMO-REHEARSAL.md` | unit + stub + live rehearsal |
 | Evidence must match the letter | `src/web/src/lib/verify.ts`, `tests/validators.test.ts` | unit |
@@ -93,7 +76,7 @@ TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus (open-weig
 
 ## Do not claim
 
-- Photo or PDF reading in the demo (decision 0003).
+- Live photo reading in the static build, browser PDF intake, or live V3 results from a stubbed run.
 - "Validated by blind users" or any disabled-user testing.
 - Cost or latency numbers beyond the committed receipts.
 - That it works on any document, or gives legal/financial advice.

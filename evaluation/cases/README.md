@@ -37,7 +37,7 @@ Ten of the 24 pairs (`sup-01`..`sup-04`, `cnf-01`..`cnf-03`, `ins-01`..`ins-03`)
 - Print only the **fictional** text from `manifest.ts` (zero real personal, bank, or account data).
 - Keep the two receipts in separate envelopes during capture; let someone outside implementation vary lighting, desk surface, and angle.
 - Place JPEG/PNG captures at the exact paths above under `evaluation/cases/photos/`.
-- When real photo files are not present on disk (or in `--offline` CI dry-runs), `scripts/case-benchmark.ts` uses the deterministic offline OCR fallback geometry and **explicitly reports `actualPhysicalPhotoFilesUsed`** in the dataset mix table so an offline fallback is never misrepresented as physical-photo OCR.
+- Only `--offline` uses stubbed OCR and model outputs. Live runs check all selected physical pairs before inference and stop if a file is absent. Other pairs are rendered as PNGs with the web project's Playwright Chromium before timing, then read with Vision. The report counts pairs, not individual images. Rendered text shares a typesetting template; manifest layout families do not represent independently photographed designs.
 
 ## 3. Commands & Cost Guardrails
 

@@ -51,7 +51,6 @@ function parseArgs(argv) {
 }
 
 const { outDir, port: vitePort } = parseArgs(process.argv);
-const PROXY_PORT = 8787;
 const BASE_URL = `http://127.0.0.1:${vitePort}/`;
 
 const SHEET_A_LINES = [
@@ -83,7 +82,7 @@ const SHEET_C_LINES = [
   'Recipient: North Quay Housing',
   'Amount: EUR 1,240.00',
   'Payment reference: 842718',
-  'Bank Transaction ID: TXN-55820420',
+  'Bank Transaction ID: 842719',
   'Keep this receipt for your records.',
 ];
 
@@ -389,14 +388,15 @@ try {
       log: () => {},
     },
   });
-  proxyServer.listen(PROXY_PORT, LIVE_HOST);
+  proxyServer.listen(0, LIVE_HOST);
   await once(proxyServer, 'listening');
+  const proxyPort = String(proxyServer.address().port);
 
   viteProc = spawn(
     'npm',
     ['--prefix', 'src/web', 'run', 'dev', '--', '--port', String(vitePort), '--strictPort'],
     {
-      env: { ...process.env, VITE_PLAINPAPER_JUDGE_PHOTO: '1' },
+      env: { ...process.env, VITE_PLAINPAPER_JUDGE_PHOTO: '1', PLAINPAPER_PROXY_PORT: proxyPort },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -510,6 +510,7 @@ try {
     // Now replace receipt with C while slow B2 is STILL pending!
     await page.getByLabel('Upload receipt photo').setInputFiles(docs.c.file);
     await page.getByRole('heading', { name: 'Same amount, different reference.' }).waitFor({ timeout: 10_000 });
+    await page.getByText(/matching number on the receipt is a transaction ID/).first().waitFor({ timeout: 5000 });
 
     // Now release the late slow B2 response and wait briefly — it MUST NOT overwrite C!
     releaseSlowRead?.();

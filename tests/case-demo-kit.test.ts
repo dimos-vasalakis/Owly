@@ -22,6 +22,13 @@ import {
 } from '../scripts/print-v3-demo-kit.ts';
 import type { CaseDocument } from '../src/web/src/lib/case/types.ts';
 
+test('the optional wrong-field challenge puts the selected reference in the transaction ID only', () => {
+  const options = parseCliArgs(['--id-collision', '--ref', '007582']);
+  const [bill, , receipt] = buildV3DemoKitSheets(options);
+  assert.equal(receipt.transactionId, bill.paymentReference);
+  assert.notEqual(receipt.paymentReference, bill.paymentReference);
+});
+
 function stripTags(html: string): string {
   return html
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')

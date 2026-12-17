@@ -915,6 +915,14 @@ test('preserves leading zeros and rejects fuzzy O->0 correction on payment refer
 });
 
 test('never falls back to transaction_id when payment_reference differs or is missing (swapped IDs)', () => {
+  const misleading = cloneDoc(CASE_FIXTURE_SHEET_C, copy => {
+    const transaction = copy.facts.find(fact => fact.field === 'transaction_id')!;
+    transaction.typedValue = { kind: 'reference', verbatim: '842719' };
+    transaction.rawValue = '842719';
+  });
+  const comparison = compareCase(makeSlots(CASE_FIXTURE_SHEET_A, misleading));
+  assert.equal(comparison.canDraft, false);
+  assert.match(comparison.findings[0].reason, /transaction ID, not its payment reference/);
   // Matching transaction_id on both docs, but different payment_reference -> conflict!
   const swappedReceipt = cloneDoc(CASE_FIXTURE_SHEET_C, (copy) => {
     const txn = copy.facts.find((f) => f.field === 'transaction_id')!;

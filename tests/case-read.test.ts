@@ -264,6 +264,9 @@ test('deterministic parsers: leading zeros, O vs 0, money minor units, ambiguous
   assert.deepEqual(parseCaseReference('0O842719'), { kind: 'reference', verbatim: '0O842719' });
   assert.equal(parseCaseReference('8427[blur]'), null);
   assert.equal(parseCaseReference('8427???'), null);
+  for (const placeholder of ['N/A', 'n.a.', 'None', 'Not provided', 'Not provided.', 'No reference', 'Not supplied', 'XXXX']) {
+    assert.equal(parseCaseReference(placeholder), null);
+  }
 
   // Money: integer minor units + explicit ISO currency
   assert.deepEqual(parseCaseMoney('EUR 1,240.00'), {
@@ -510,6 +513,29 @@ test('reads Sheet A, Sheet B, Sheet C, and second layout with exact UTF-16 spans
 /* ------------------------------------------------------------------------- */
 /* 3. Within-page contradictions & repeated amounts                          */
 /* ------------------------------------------------------------------------- */
+
+test('issuer letterhead remains unique when also mentioned inside footer prose', () => {
+  const issuer = 'Harbor Housing';
+  const { text, lines } = buildOcrLines([issuer, 'Final notice', `${issuer} · Billing Division`]);
+  const { facts } = anchorAndVerifyCaseFacts({
+    documentId: 'bill', ocrText: text, ocrLines: lines,
+    candidates: [{ field: 'issuer', raw_value: issuer, label_quote: null, context_quote: issuer }],
+  });
+  assert.equal(facts[0].anchor?.valueSpan.start, 0);
+});
+
+test('money comes from the complete printed amount, not the quote or adjacent fee', () => {
+  for (const prefix of ['USD ', '']) {
+    const { text, lines } = buildOcrLines([`Amount: ${prefix}1,240.00 | Fee: EUR 2.00`]);
+    const { facts } = anchorAndVerifyCaseFacts({
+      documentId: 'receipt', ocrText: text, ocrLines: lines,
+      candidates: [{ field: 'amount', raw_value: '1,240.00', label_quote: null, context_quote: '1,240.00 | Fee: EUR 2.00' }],
+    });
+    const amount = facts[0].typedValue;
+    if (prefix) assert.ok(amount?.kind === 'money' && amount.currency === 'USD');
+    else assert.equal(amount, null);
+  }
+});
 
 test('within-page contradictions flag conflicting payment references and conflicting amounts', () => {
   const { text, lines } = buildOcrLines([

@@ -183,6 +183,8 @@ The bottom line stays visible throughout: **"Only the issuer can confirm your ba
 
 ### V3 decision priority (safety over coverage)
 
+For supported layouts, re-read the complete labelled OCR field around the candidate. A substring, placeholder, previous balance, customer ID or neighboring currency cannot establish a match. Compare payment references separately from bank transaction IDs. If the bill reference appears only as the receipt's transaction ID, explain the misleading overlap. A low-confidence scan requires a retake; a grounded skeptic contradiction or hidden trap prevents drafting.
+
 1. **Blocked:** pending, failed, hostile/injected, contradictory within a page, identical image bytes in both slots, or wrong document role → block draft, name the problem, offer retry/remove.
 2. **Conflict:** two clear values disagree on payment reference, recipient/issuer, currency, or integer minor-unit amount → show the exact character/value difference and block the matched-payment response without inferring fraud or nonpayment.
 3. **Insufficient evidence:** missing/cropped field, ambiguous OCR or numeric date, competing candidates, unrecognized format, or pending/reversed/failed transfer → ask for the specific missing line or a clearer receipt; never treat an unclear reference as a conflict or a match.

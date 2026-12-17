@@ -57,11 +57,13 @@ export interface DemoKitSheet {
 }
 
 export interface DemoKitOptions {
+  readonly idCollision?: boolean;
   readonly ref?: string;
   readonly altRef?: string;
 }
 
 export interface DemoKitCliOptions {
+  readonly idCollision?: boolean;
   readonly outDir: string;
   readonly ref: string;
   readonly altRef: string;
@@ -208,7 +210,7 @@ export function buildV3DemoKitSheets(options: DemoKitOptions = {}): DemoKitSheet
     '03-sheet-c-receipt-one-digit-off',
     'C',
     altRef,
-    'TXN-55820420',
+    options.idCollision ? ref : 'TXN-55820420',
   );
 
   const sheetAltBill: DemoKitSheet = {
@@ -1033,6 +1035,7 @@ export function parseCliArgs(argv: readonly string[]): DemoKitCliOptions {
   let ref = DEFAULT_PAYMENT_REFERENCE;
   let altRefExplicit: string | undefined;
   let htmlOnly = false;
+  let idCollision = false;
 
   const readValue = (index: number, flag: string): string => {
     const next = argv[index + 1];
@@ -1046,6 +1049,8 @@ export function parseCliArgs(argv: readonly string[]): DemoKitCliOptions {
     const arg = argv[i];
     if (arg === '--html-only') {
       htmlOnly = true;
+    } else if (arg === '--id-collision') {
+      idCollision = true;
     } else if (arg === '--out') {
       outDir = readValue(i, '--out');
       i += 1;
@@ -1067,6 +1072,7 @@ export function parseCliArgs(argv: readonly string[]): DemoKitCliOptions {
           'Usage: node scripts/print-v3-demo-kit.ts [options]',
           '',
           'Options:',
+          '  --id-collision      Put the bill reference in C’s transaction ID, not its payment reference',
           `  --out <dir>         Output directory (default: ${DEFAULT_DEMO_KIT_OUT_DIR})`,
           `  --ref <reference>   Payment reference for sheets A & B (default: ${DEFAULT_PAYMENT_REFERENCE})`,
           '  --alt-ref <flipped> Payment reference for sheet C (default: last digit flipped)',
@@ -1099,6 +1105,7 @@ export function parseCliArgs(argv: readonly string[]): DemoKitCliOptions {
     outDir: trimmedOutDir,
     ref: trimmedRef,
     altRef: trimmedAltRef,
+    ...(idCollision ? { idCollision } : {}),
     htmlOnly,
   };
 }
@@ -1114,6 +1121,7 @@ export async function generateV3DemoKit(
   mkdirSync(outDir, { recursive: true });
 
   const sheets = buildV3DemoKitSheets({
+    idCollision: options.idCollision,
     ref: options.ref,
     altRef: options.altRef,
   });

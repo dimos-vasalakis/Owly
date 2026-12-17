@@ -156,7 +156,9 @@ function isFailedSlotUnexplained(slot: CaseSlot, hostile: boolean, wrongRole: bo
   if (slot.status === 'ready' && doc === null) {
     return true;
   }
-  if (doc !== null && doc.issues.some((i) => i.code === 'skeptic_failed' && i.severity === 'error')) {
+  if (doc !== null && doc.issues.some(issue =>
+    issue.severity === 'error' && ['skeptic_failed', 'skeptic_warning'].includes(issue.code),
+  )) {
     return true;
   }
   if (hostile || wrongRole) {
@@ -191,6 +193,9 @@ function extractUniqueAnchoredFact<K extends CaseFactTypedValue['kind']>(
 ): UniqueFactExtraction<Extract<CaseFactTypedValue, { kind: K }>> {
   const matchingFacts = doc.facts.filter((fact) => fact.field === field);
   const allIds = matchingFacts.map((fact) => fact.id);
+  if (doc.issues.some(issue => issue.code === 'low_ocr_confidence')) {
+    return { ok: false, reason: 'ambiguous', factIds: allIds };
+  }
 
   const hasFieldIssue = (code: 'contradictory_within_page' | 'competing_candidates' | 'ambiguous_anchor') =>
     doc.issues.some((issue) => issue.code === code && issue.field === field);
@@ -287,7 +292,7 @@ function comparePaymentReference(bill: CaseDocument, receipt: CaseDocument): Cas
       outcome: 'insufficient',
       priority: 3,
       field: 'payment_reference',
-      headline: 'Payment reference is unclear or missing.',
+      headline: `Retake ${!billRef.ok && !receiptRef.ok ? 'both photos' : !billRef.ok ? 'the bill' : 'the receipt'} with the reference visible.`,
       reason: `${gaps.join('; ')}. PlainPaper treats an unclear reference as insufficient evidence, not a mismatch.`,
       supportingFactIds: ids,
       conflictingFactIds: [],
@@ -313,6 +318,13 @@ function comparePaymentReference(bill: CaseDocument, receipt: CaseDocument): Cas
   }
 
   const diff = computeValueDiff(billVerbatim, receiptVerbatim);
+  const matchingId = receipt.facts.find(fact =>
+    fact.field === 'transaction_id' && fact.status === 'anchored' && fact.anchor &&
+    fact.typedValue?.kind === 'reference' && fact.typedValue.verbatim === billVerbatim,
+  );
+  const explanation = matchingId
+    ? ' The matching number on the receipt is a transaction ID, not its payment reference.'
+    : '';
   const posText =
     diff.firstDiffIndex !== null
       ? ` They first differ at character ${diff.firstDiffIndex + 1}.`
@@ -324,8 +336,8 @@ function comparePaymentReference(bill: CaseDocument, receipt: CaseDocument): Cas
     priority: 2,
     field: 'payment_reference',
     headline: 'Different payment reference.',
-    reason: `The bill prints payment reference ${billVerbatim}, while the receipt prints ${receiptVerbatim}.${posText}`,
-    supportingFactIds: [],
+    reason: `The bill prints payment reference ${billVerbatim}, while the receipt prints ${receiptVerbatim}.${posText}${explanation}`,
+    supportingFactIds: matchingId ? [matchingId.id] : [],
     conflictingFactIds: [billRef.fact.id, receiptRef.fact.id],
     diff,
   };
@@ -837,7 +849,8 @@ export const compareCase: CompareCaseFn = (slots: CaseState['slots']): CaseCompa
       if (slot.error?.message) {
         return `${roleLabel(slot.role)}: ${slot.error.message}`;
       }
-      return `${roleLabel(slot.role)} could not be read reliably`;
+      const issue = slot.document?.issues.find(issue => issue.severity === 'error');
+      return `${roleLabel(slot.role)}: ${issue?.message ?? 'could not be read reliably'}`;
     });
     blockedFindings.push({
       ruleId: 'document.failed',
@@ -918,9 +931,11 @@ export const compareCase: CompareCaseFn = (slots: CaseState['slots']): CaseCompa
 
   const insufficientFindings = allFindings.filter((f) => f.outcome === 'insufficient');
   if (insufficientFindings.length > 0) {
-    const headline = hasRule('field.reference_insufficient')
-      ? 'Retake the receipt with the reference visible.'
-      : insufficientFindings[0].headline;
+    const unclear = slotList.filter(slot => slot.document?.issues.some(issue => issue.code === 'low_ocr_confidence'));
+    const referenceGap = insufficientFindings.find(finding => finding.ruleId === 'field.reference_insufficient');
+    const headline = unclear.length
+      ? `Retake ${formatRoleList(unclear.map(slot => slot.role))} in better light.`
+      : (referenceGap ?? insufficientFindings[0]).headline;
 
     return {
       verdict: 'insufficient',

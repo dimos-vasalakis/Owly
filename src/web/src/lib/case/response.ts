@@ -53,6 +53,7 @@ const BLOCKING_ISSUE_CODES: ReadonlySet<CaseDocumentIssueCode> = new Set([
   'wrong_role',
   'contradictory_within_page',
   'skeptic_failed',
+  'low_ocr_confidence',
 ]);
 
 const MONTH_NAMES = [

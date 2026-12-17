@@ -25,6 +25,7 @@
  *   - Missing provider cost yields `totalCostUsd: null` (never undercounts).
  */
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -1069,7 +1070,10 @@ export async function runFullPipelineCase(
   } else {
     const billPhotoAbs = pair.billImagePath ? resolve(repoRoot, pair.billImagePath) : null;
     const receiptPhotoAbs = pair.receiptImagePath ? resolve(repoRoot, pair.receiptImagePath) : null;
-    if (billPhotoAbs && receiptPhotoAbs && existsSync(billPhotoAbs) && existsSync(receiptPhotoAbs)) {
+    if (pair.sourceKind === 'physical_photo') {
+      if (!billPhotoAbs || !receiptPhotoAbs || !existsSync(billPhotoAbs) || !existsSync(receiptPhotoAbs)) {
+        throw new Error(`${pair.id}: missing physical photographs; live runs require both files`);
+      }
       billBuffer = readFileSync(billPhotoAbs);
       receiptBuffer = readFileSync(receiptPhotoAbs);
       billMime = mimeFromPath(billPhotoAbs);
@@ -1086,13 +1090,7 @@ export async function runFullPipelineCase(
       receiptMime = rr.mime;
       inputSourceUsed = 'rendered_synthetic_image';
     } else {
-      // Fallback to stubbed OCR with live model call if no image renderer was provided.
-      const stub = createOfflineStubForPair(pair, opts.offlineStub);
-      billBuffer = opts.billBuffer ?? stub.billBuffer;
-      receiptBuffer = opts.receiptBuffer ?? stub.receiptBuffer;
-      billOcr = opts.billOcr ?? stub.ocrByRole.bill;
-      receiptOcr = opts.receiptOcr ?? stub.ocrByRole.receipt;
-      inputSourceUsed = 'offline_ocr_fallback';
+      throw new Error(`${pair.id}: missing image renderer; live runs cannot substitute manifest text for OCR`);
     }
   }
 
@@ -1433,8 +1431,22 @@ export async function runFullPipelineCase(
 export async function runTimingComparison(
   subset: readonly CaseBenchmarkPair[],
   opts: Omit<FullPipelineRunOptions, 'executionMode'> = {},
+  remainingUsd = Infinity,
 ): Promise<TimingComparisonResult> {
   const entries: TimingComparisonEntry[] = [];
+  const timed = async (pair: CaseBenchmarkPair, executionMode: 'sequential' | 'parallel') => {
+    if (!(remainingUsd > 0) || (opts.mode === 'live' && !Number.isFinite(remainingUsd))) {
+      throw new Error(`Timing budget unavailable before ${executionMode} run of ${pair.id}`);
+    }
+    const { outcome } = await runFullPipelineCase(pair, { ...opts, executionMode });
+    if (Number.isFinite(remainingUsd)) {
+      if (outcome.costUsd === null || !Number.isFinite(outcome.costUsd) || outcome.costUsd < 0) {
+        throw new Error(`Unknown timing cost on ${pair.id}; stopping before further calls`);
+      }
+      remainingUsd -= outcome.costUsd;
+    }
+    return outcome;
+  };
 
   for (let i = 0; i < subset.length; i++) {
     const pair = subset[i];
@@ -1446,11 +1458,11 @@ export async function runTimingComparison(
     let parOutcome: CaseBenchmarkOutcome;
 
     if (order === 'seq_then_par') {
-      seqOutcome = (await runFullPipelineCase(pair, { ...opts, executionMode: 'sequential' })).outcome;
-      parOutcome = (await runFullPipelineCase(pair, { ...opts, executionMode: 'parallel' })).outcome;
+      seqOutcome = await timed(pair, 'sequential');
+      parOutcome = await timed(pair, 'parallel');
     } else {
-      parOutcome = (await runFullPipelineCase(pair, { ...opts, executionMode: 'parallel' })).outcome;
-      seqOutcome = (await runFullPipelineCase(pair, { ...opts, executionMode: 'sequential' })).outcome;
+      parOutcome = await timed(pair, 'parallel');
+      seqOutcome = await timed(pair, 'sequential');
     }
 
     entries.push({
@@ -1596,7 +1608,7 @@ export function scoreCaseOutcomes(
     insufficientOrBlocked: outcomes.filter((o) => o.group === 'insufficient_or_blocked').length,
     physicalPhotoPairs: outcomes.filter((o) => o.sourceKind === 'physical_photo').length,
     actualPhysicalPhotoFilesUsed: outcomes.filter((o) => o.inputSourceUsed === 'physical_photo_file').length,
-    syntheticPairs: outcomes.filter((o) => o.sourceKind === 'rendered_synthetic').length,
+    syntheticPairs: outcomes.filter((o) => o.inputSourceUsed === 'rendered_synthetic_image').length,
     uniqueLayouts: layouts.size,
     repeatedTemplates: outcomes.filter((o) => o.isRepeatedTemplate).length,
   };
@@ -1719,7 +1731,7 @@ export function formatBenchmarkReport(report: CaseBenchmarkReport): string {
     `| Conflicting pairs (ineligible) | ${mix.conflicting} |`,
     `| Insufficient / blocked pairs (ineligible) | ${mix.insufficientOrBlocked} |`,
     `| Designated physical phone-photo slots | ${mix.physicalPhotoPairs} |`,
-    `| Actual physical photo files read in this run | ${mix.actualPhysicalPhotoFilesUsed} |`,
+    `| Physical photo pairs actually read | ${mix.actualPhysicalPhotoFilesUsed} |`,
     `| Rendered synthetic pairs | ${mix.syntheticPairs} |`,
     `| Unique layout families | ${mix.uniqueLayouts} |`,
     `| Repeated templates (tracked separately, never counted as new layouts) | ${mix.repeatedTemplates} |`,
@@ -1924,6 +1936,39 @@ function parseArg(argv: readonly string[], name: string, fallback: string): stri
   return idx === -1 || idx + 1 >= argv.length ? fallback : argv[idx + 1];
 }
 
+async function prepareImages(pairs: readonly CaseBenchmarkPair[]): Promise<FullPipelineRunOptions['renderSyntheticImage']> {
+  const documents: CaseManifestDoc[] = [];
+  for (const pair of pairs) {
+    if (pair.sourceKind === 'physical_photo') {
+      for (const path of [pair.billImagePath, pair.receiptImagePath]) {
+        if (!path || !existsSync(path)) throw new Error(`${pair.id}: missing physical photograph ${path}`);
+      }
+    } else {
+      documents.push(pair.bill, pair.receipt);
+    }
+  }
+  if (!documents.length) return undefined;
+  const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+  const { chromium } = require('playwright') as typeof import('playwright');
+  const images = new Map<CaseManifestDoc, Buffer>();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1500, height: 1200 } });
+    await page.setContent('<pre style="padding:64px;font:26px/1.8 monospace;white-space:pre-wrap"></pre>');
+    for (const doc of documents) {
+      await page.locator('pre').evaluate((element, text) => { element.textContent = text; }, doc.ocrText);
+      images.set(doc, await page.screenshot({ fullPage: true }));
+    }
+  } finally {
+    await browser.close();
+  }
+  return async doc => {
+    const buffer = images.get(doc);
+    if (!buffer) throw new Error('Missing pre-rendered case page');
+    return { buffer, mime: 'image/png' };
+  };
+}
+
 async function runCli(argv: readonly string[]): Promise<void> {
   const isOffline = argv.includes('--offline');
   const isLive = argv.includes('--live');
@@ -1932,6 +1977,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
   const skepticEnabled = !argv.includes('--no-skeptic');
   const condition: 'cold' | 'warm' = argv.includes('--warm') ? 'warm' : 'cold';
   const onlyRaw = parseArg(argv, 'only', '');
+  if (isOffline && isLive) throw new Error('Choose either --offline or --live, not both');
   const maxBudgetUsd = Number(parseArg(argv, 'max-budget-usd', '0.50'));
 
   const validation = validateCaseManifest(CASE_BENCHMARK_PAIRS);
@@ -1985,6 +2031,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
       console.warn('Warning: requested model is "auto"; actual routed model IDs will be verified and "auto" rejected in scoring.');
     }
 
+    const renderSyntheticImage = await prepareImages(selected);
     const timingSubsetCount = Math.max(0, Math.floor(Number(parseArg(argv, 'timing-subset', '0')) || 0));
     const rulesOnlyOutcomes: CaseBenchmarkOutcome[] = [];
     const singlePromptOutcomes: CaseBenchmarkOutcome[] = [];
@@ -2033,18 +2080,19 @@ async function runCli(argv: readonly string[]): Promise<void> {
       }
       const { outcome: fullOutcome, billOcrText, receiptOcrText } = await runFullPipelineCase(pair, {
         mode: 'live',
+        renderSyntheticImage,
         executionMode: 'parallel',
         skepticEnabled,
         apiKey,
         model,
       });
       fullPipelineOutcomes.push(fullOutcome);
-      if (fullOutcome.costUsd === null && fullOutcome.routedModels.length > 0) {
+      if (fullOutcome.costUsd === null || !Number.isFinite(fullOutcome.costUsd) || fullOutcome.costUsd < 0) {
         throw new Error(
           `Provider omitted usage.cost on live pair ${pair.id}; stopping safely per budget governance.`,
         );
       }
-      if (fullOutcome.costUsd !== null) spentUsd += fullOutcome.costUsd;
+      spentUsd += fullOutcome.costUsd;
 
       if (billOcrText === null || receiptOcrText === null) {
         const missingErr = `Equal-input OCR unavailable (${fullOutcome.errorDetail ?? 'live_read_failed'})`;
@@ -2079,12 +2127,12 @@ async function runCli(argv: readonly string[]): Promise<void> {
         inputSourceUsed: fullOutcome.inputSourceUsed,
       });
       singlePromptOutcomes.push(spOutcome);
-      if (spOutcome.costUsd === null && spOutcome.routedModels.length > 0) {
+      if (spOutcome.costUsd === null || !Number.isFinite(spOutcome.costUsd) || spOutcome.costUsd < 0) {
         throw new Error(
           `Provider omitted usage.cost on single-prompt baseline ${pair.id}; stopping safely per budget governance.`,
         );
       }
-      if (spOutcome.costUsd !== null) spentUsd += spOutcome.costUsd;
+      spentUsd += spOutcome.costUsd;
     }
 
     let timingComparison: TimingComparisonResult | null = null;
@@ -2096,10 +2144,11 @@ async function runCli(argv: readonly string[]): Promise<void> {
       }
       timingComparison = await runTimingComparison(selected.slice(0, timingSubsetCount), {
         mode: 'live',
+        renderSyntheticImage,
         skepticEnabled,
         apiKey,
         model,
-      });
+      }, maxBudgetUsd - spentUsd);
     }
 
     const report: CaseBenchmarkReport = {

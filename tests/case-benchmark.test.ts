@@ -23,6 +23,18 @@ import {
 } from '../scripts/case-benchmark.ts';
 import type { CaseBenchmarkOutcome } from '../scripts/case-benchmark.ts';
 
+test('timing stops between the two runs if the first exhausted the remaining budget', async () => {
+  await assert.rejects(runTimingComparison(CASE_BENCHMARK_PAIRS.slice(0, 1), { mode: 'offline' }, 0.000001), /budget unavailable before parallel/);
+});
+
+test('live benchmark refuses missing photos and synthetic OCR fallback before any model call', async () => {
+  const physical = CASE_BENCHMARK_PAIRS.find(pair => pair.sourceKind === 'physical_photo')!;
+  const synthetic = CASE_BENCHMARK_PAIRS.find(pair => pair.sourceKind === 'rendered_synthetic')!;
+  const options = { mode: 'live' as const, repoRoot: '/missing-test-photos', fetchImpl: async () => assert.fail('unexpected model call') };
+  await assert.rejects(runFullPipelineCase(physical, options), /missing physical photographs/);
+  await assert.rejects(runFullPipelineCase(synthetic, options), /missing image renderer/);
+});
+
 /* ------------------------------------------------------------------------- */
 /* 1. Manifest invariants (24 pairs, 8/8/8 split, provenance, privacy, OCR)  */
 /* ------------------------------------------------------------------------- */

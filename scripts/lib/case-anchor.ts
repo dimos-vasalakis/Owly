@@ -188,8 +188,12 @@ function anchorQuoteInOcr(
   ocrLines: PhotoLine[],
   contextQuote: string,
   rawValue: string,
+  field: CaseFactField,
 ): AnchorLookup {
-  const ctxMatches = findAllOccurrences(ocrText, contextQuote.trim());
+  const matches = findAllOccurrences(ocrText, contextQuote.trim());
+  const ctxMatches = field === 'issuer' && matches.length > 1 && contextQuote.trim() === rawValue.trim()
+    ? matches.filter(match => printedFieldValue(field, ocrText, match) !== null)
+    : matches;
   if (ctxMatches.length === 0) return { kind: 'missing' };
   if (ctxMatches.length > 1) {
     return { kind: 'ambiguous', reason: 'The printed line appears more than once without unique context.' };
@@ -265,6 +269,9 @@ export function parseCaseReference(
 ): Extract<CaseFactTypedValue, { kind: 'reference' }> | null {
   const verbatim = raw.trim();
   if (verbatim.length === 0) return null;
+  const placeholder = verbatim.replace(/[.!:;]+$/, '').replace(/\s+/g, ' ').trim();
+  if (/^(?:n[\s./-]*a|none|null|no (?:payment )?ref(?:erence)?|not (?:applicable|available|provided|supplied|given|set)|missing|unspecified|tbd|pending|x+)$/i.test(placeholder)) return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(verbatim)) return null;
   if (/[\r\n]/.test(verbatim)) return null;
   if (/[\[\]?*…]/u.test(verbatim)) return null;
   if (/\b(?:blur|unclear|illegible|unreadable|unknown)\b/i.test(verbatim)) return null;
@@ -511,7 +518,7 @@ export function parseCasePaymentStatus(
   } else if (/\b(?:pending|processing|in\s+progress|submitted|scheduled|initiated|queued|authorized|authorised|awaiting|on\s+hold)\b/.test(norm)) {
     state = 'pending';
   } else if (
-    /^(?:(?:bank\s+)?(?:payment|transfer)\s+)?(?:completed|complete|settled|posted|executed|processed|cleared|paid|sent)(?:\s+(?:successfully|in\s+full))?\.?$/.test(
+    /^(?:(?:bank\s+)?(?:payment|transfer)\s+)?(?:completed|complete|settled|posted|executed|cleared|paid)(?:\s+(?:successfully|in\s+full))?\.?$/.test(
       norm,
     )
   ) {
@@ -527,24 +534,44 @@ export function parseCasePaymentStatus(
 /* Label guardrails & due-date safeguards                                    */
 /* ------------------------------------------------------------------------- */
 
-const NON_PAYMENT_REF_LABEL_RE =
-  /\b(?:bank\s+)?(?:transaction|txn|transfer|notice|invoice|receipt|document|trace|confirmation)\s*(?:id|no\.?|number|#)(?![A-Za-z0-9_])/i;
-const PAYMENT_REF_LABEL_RE = /\b(?:payment\s+ref(?:erence)?|pay(?:ment)?\s*ref\.?|remittance\s+ref(?:erence)?|reference)\b/i;
+const FIELD_SEPARATOR = /[|\t]| {2,}(?=[A-Za-z][A-Za-z .]{0,32}:)/;
+const FIELD_LABELS: Partial<Record<CaseFactField, RegExp>> = {
+  payment_reference: /^(?:amended )?(?:(?:payment|remittance) )?ref(?:erence)?\.?$/i,
+  transaction_id: /^(?:(?:bank|sepa) )?(?:transaction|txn|trace|transfer|confirmation|statement|notice|invoice|document|receipt) *(?:id|no\.?|number|#)$/i,
+  payment_status: /^(?:final |current )?(?:(?:payment|transfer|transaction) )?status$/i,
+  amount: /^(?:amended )?(?:(?:transfer |payment )?amount(?: requested| due| paid| transferred| sent)?|total(?: due| requested| payable| paid)?|sum|paid|payable)$/i,
+  recipient: /^(?:recipient(?: name)?|payee|beneficiary|creditor|to)$/i,
+  issuer: /^(?:issuer|issued by|from|biller)$/i,
+  issue_date: /^(?:(?:notice )?issued(?: on)?|(?:issue|statement|notice|invoice|bill) date)$/i,
+  completed_date: /^(?:completed(?: on)?|date(?: executed)?|(?:completion|settlement|payment|transfer|posted|value) date)$/i,
+};
 
-function isMislabelledTransactionId(
-  contextExcerpt: string,
-  valueExcerpt: string,
-  labelQuote: string | null,
-): boolean {
-  const idx = contextExcerpt.indexOf(valueExcerpt);
-  const immediatePrefix = idx >= 0 ? contextExcerpt.slice(Math.max(0, idx - 60), idx) : '';
-  // Always inspect the actual printed label segment immediately preceding valueExcerpt;
-  // never let an unverified model-supplied label_quote mask a printed transaction-ID label.
-  const printedLabel = (immediatePrefix.split(/[|;\t]/).at(-1) ?? '').trim();
-  const labelsToCheck = [printedLabel, (labelQuote ?? '').trim()].filter((s) => s.length > 0);
-  return labelsToCheck.some(
-    (label) => NON_PAYMENT_REF_LABEL_RE.test(label) && !PAYMENT_REF_LABEL_RE.test(label),
-  );
+function printedFieldValue(field: CaseFactField, text: string, span: TextMatch): string | null {
+  const expected = FIELD_LABELS[field];
+  if (!expected) return span.excerpt;
+  if (LINE_BREAK.test(span.excerpt)) return null;
+  const before = text.slice(0, span.start).split(LINE_BREAK);
+  const prefix = before.pop() ?? '';
+  const suffix = text.slice(span.end).split(LINE_BREAK, 1)[0];
+  if (FIELD_SEPARATOR.test(span.excerpt)) return null;
+  const left = prefix.split(FIELD_SEPARATOR).at(-1) ?? '';
+  const right = suffix.split(FIELD_SEPARATOR, 1)[0];
+  const cell = `${left}${span.excerpt}${right}`.trim();
+  const colon = cell.indexOf(':');
+  let label = colon < 0 ? '' : cell.slice(0, colon).trim();
+  const value = cell.slice(colon + 1).trim();
+  if (colon < 0 && prefix.includes('|')) {
+    const headings = before.at(-1)?.split('|');
+    const columns = `${prefix}${span.excerpt}${suffix}`.split('|');
+    if (headings?.length === columns.length) label = headings[prefix.split('|').length - 1].trim();
+  }
+  if (!label && colon < 0 && cell === span.excerpt) {
+    if (field === 'issuer' && !prefix.trim()) return cell;
+    if (field === 'payment_status' && /^(?:payment|transfer) /i.test(cell)) return cell;
+  }
+  if (!expected.test(label.replace(/\s+/g, ' '))) return null;
+  if (field === 'amount' && value.replace(CURRENCY_PREFIX_RE, '').replace(CURRENCY_SUFFIX_RE, '').trim() === span.excerpt) return value;
+  return value === span.excerpt ? value : null;
 }
 
 const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
@@ -636,14 +663,13 @@ function fieldLabel(field: CaseFactField): string {
 function parseByField(
   field: CaseFactField,
   rawValue: string,
-  contextExcerpt: string,
 ): CaseFactTypedValue | null {
   switch (field) {
     case 'issuer':
     case 'recipient':
       return parseCaseParty(rawValue);
     case 'amount':
-      return parseCaseMoney(rawValue, contextExcerpt);
+      return parseCaseMoney(rawValue);
     case 'payment_reference':
     case 'transaction_id':
       return parseCaseReference(rawValue);
@@ -690,7 +716,7 @@ export function anchorAndVerifyCaseFacts(input: {
 
   for (const candidate of candidates) {
     const field = candidate.field;
-    const lookup = anchorQuoteInOcr(ocrText, ocrLines, candidate.context_quote, candidate.raw_value);
+    const lookup = anchorQuoteInOcr(ocrText, ocrLines, candidate.context_quote, candidate.raw_value, field);
 
     if (lookup.kind === 'missing') {
       // Invented or non-verbatim quote: drop silently rather than trusting ungrounded text.
@@ -721,20 +747,15 @@ export function anchorAndVerifyCaseFacts(input: {
       continue;
     }
 
-    // Strict separation: never accept a clearly labelled transaction/notice ID as a payment_reference.
-    if (
-      field === 'payment_reference' &&
-      isMislabelledTransactionId(lookup.contextExcerpt, lookup.valueExcerpt, candidate.label_quote)
-    ) {
-      continue;
-    }
+    const printed = printedFieldValue(field, ocrText, lookup.anchor.valueSpan);
+    if (printed === null) continue;
 
     const spanKey = `${field}:${lookup.anchor.valueSpan.start}:${lookup.anchor.valueSpan.end}`;
     if (seenSpans.has(spanKey)) continue;
     seenSpans.add(spanKey);
 
     const labelQuote = resolveLabelQuote(lookup.contextExcerpt, candidate.label_quote);
-    const typedValue = parseByField(field, lookup.valueExcerpt, lookup.contextExcerpt);
+    const typedValue = parseByField(field, printed);
 
     if (!typedValue) {
       provisional.push({
@@ -825,6 +846,27 @@ export function anchorAndVerifyCaseFacts(input: {
 
   const droppedDuplicateIds = new Set<string>();
   const conflictingFields = new Set<CaseFactField>();
+
+  for (const line of ocrText.split(LINE_BREAK)) {
+    for (const cell of line.split(FIELD_SEPARATOR)) {
+      const colon = cell.indexOf(':');
+      const statusStatement = /^(?:(?:bank )?(?:payment|transfer|transaction)\b.*\b)?(?:not completed|reversed|returned|refunded|cancelled|canceled|failed|declined|pending|voided)\b/i.test(cell.trim());
+      if (colon < 1 && !statusStatement) continue;
+      const label = colon < 0 ? 'status' : cell.slice(0, colon).trim().replace(/\s+/g, ' ');
+      const value = cell.slice(colon + 1).trim();
+      for (const [field, list] of anchoredByField) {
+        if (!CONTRADICTION_FIELDS.has(field) || !FIELD_LABELS[field]?.test(label)) continue;
+        const printed = parseByField(field, value);
+        if (printed && list.some(fact => typedValueKey(fact.typedValue!) === typedValueKey(printed))) continue;
+        if (conflictingFields.has(field)) continue;
+        conflictingFields.add(field);
+        issues.push({
+          code: 'contradictory_within_page', severity: 'error', field,
+          message: `Another printed ${fieldLabel(field)} needs review before drafting.`,
+        });
+      }
+    }
+  }
 
   for (const [field, list] of anchoredByField.entries()) {
     if (list.length <= 1) continue;
