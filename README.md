@@ -291,7 +291,7 @@ tests/            node:test suites for the engine, validators and case flow
 |------|------------------|
 | `app/src/components/landing/` | Landing page (`/`): the serif headline with the owl, the product window, how it works, benchmark, receipt printer |
 | `app/src/components/design/` | Design primitives: `DaylightSky` (WebGL morning sky), `OwlMascot` and `OwlMark` (one owl drawing in `owl-art.ts`) |
-| `app/src/components/ui/` | Landing UI primitives: odometer, text decode, border beam, infinite ribbon, receipt printer |
+| `app/src/components/ui/` | Landing UI primitives: text decode, border beam, infinite ribbon, receipt printer |
 | `app/src/components/AppHeader.tsx` | App chrome (`/app`): the live owl, the three-step stepper and display settings |
 | `app/src/components/` | Intake, result, source letter, export gate and the bill-and-receipt case screens |
 | `app/src/lib/` | Trust engine: extraction contract, validators, IBAN, injection, case comparison |
@@ -307,7 +307,7 @@ Two routes. `/` is the landing page and `/app` is the product. Deep links such a
 - **Mascot:** a pixel-art white owl on a 21 x 22 grid (`app/src/components/design/owl-art.ts`, drawn by `OwlMascot.tsx`): stepped ear tufts, a facial disc, amber eyes, flat bands of white-to-lavender shading. Everything moves in whole pixels: it blinks, its pupils step toward the pointer, and in the app's top bar it shows the run: reading while working, a one-pixel bob while it waits for you, narrowed eyes on a refusal, a happy squint and hop when done. The nav icon (`OwlMark`), the favicon and `docs/img/owl.svg` use the same grid.
 - **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
 - **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
-- **Landing:** the editorial headline with the owl beside the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
+- **Landing:** the editorial headline with the owl beside the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, three stages with real app crops, the benchmark as four headline numbers linking the full reports, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
 - **Accessibility:** high contrast drops the sky for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page at 390 and 1440 px, on the app in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
 
 ## Credits
