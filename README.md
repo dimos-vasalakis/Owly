@@ -172,6 +172,19 @@ node scripts/fireworks-extract.ts --replay           # re-validate last live res
 FIREWORKS_API_KEY=... node scripts/fireworks-extract.ts --fixture en-insurance-denial-clean
 ```
 
+### Hosted live reading (meetowly.com)
+
+The hosted site reads pasted letters live through the same handler as the local
+live server, built by `node scripts/build-vercel.mjs` (Vercel Build Output API:
+static site plus `/api/health`, `/api/extract` and `/api/translate-card`).
+Photo reading stays local, because it needs the macOS Vision helper.
+
+| Vercel environment variable | Effect |
+|---|---|
+| `FIREWORKS_API_KEY` | turns live reading on (Nexus Auto routing) |
+| `OWLY_LIVE=0` | off switch: back to sample playback |
+| `OWLY_RATE_PER_MIN` / `OWLY_RATE_PER_DAY` | per-visitor limits per instance (defaults 30 and 500) |
+
 ### Live reading
 
 Without a key, the demo plays back synthetic samples and refuses to guess
