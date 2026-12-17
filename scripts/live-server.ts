@@ -61,6 +61,8 @@ import {
   unsupportedPhotoFailure,
 } from './lib/photo-ocr.ts';
 import type { OcrPhotoOptions, PhotoOcrFailure, PhotoOcrFn } from './lib/photo-ocr.ts';
+import { MAX_BROWSER_OCR_BYTES, isBrowserOcrRequest, parseBrowserOcrPayload } from './lib/browser-ocr-intake.ts';
+import type { BrowserOcrIntake } from './lib/browser-ocr-intake.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
 export const LIVE_HOST = '127.0.0.1';
@@ -351,7 +353,7 @@ export async function handlePhoto(
       result,
       photo: {
         image_base64: ocr.imageBase64,
-        mime_type: 'image/png',
+        mime_type: ocr.mimeType,
         width: ocr.width,
         height: ocr.height,
         lines: ocr.lines,
@@ -373,6 +375,8 @@ export async function handleCaseRead(
 
 export interface LiveServerOptions {
   photoEnabled?: boolean;
+  /** Accept photos already read in the visitor's browser (hosted site; no macOS Vision). */
+  browserOcr?: boolean;
   photoOcr?: PhotoOcrFn;
   photoTimeoutMs?: number;
   photoTmpDir?: string;
@@ -398,6 +402,22 @@ function logEarlyCaseReject(
   };
   if (log) log(entry);
   else console.log(JSON.stringify(entry));
+}
+
+/** Read a browser-OCR request body, or the photo failure to answer with. */
+async function readBrowserOcr(req: IncomingMessage): Promise<BrowserOcrIntake | { status: number; failure: PhotoOcrFailure }> {
+  const contentLength = Number(req.headers['content-length']);
+  if (Number.isFinite(contentLength) && contentLength > MAX_BROWSER_OCR_BYTES) {
+    return { status: 413, failure: requestTooLargeFailure() };
+  }
+  let raw: string;
+  try {
+    raw = (await readBuffer(req, MAX_BROWSER_OCR_BYTES)).toString('utf8');
+  } catch (error) {
+    if (error instanceof RequestTooLargeError) return { status: 413, failure: requestTooLargeFailure() };
+    return { status: 400, failure: emptyFileFailure() };
+  }
+  return parseBrowserOcrPayload(raw) ?? { status: 400, failure: unsupportedPhotoFailure() };
 }
 
 export function createLiveServer(opts: LiveServerOptions = {}) {
@@ -466,8 +486,22 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
         return;
       }
       if (req.method === 'POST' && req.url === '/api/photo') {
-        if (opts.photoEnabled !== true) {
+        const browser = opts.browserOcr === true && isBrowserOcrRequest(req.headers['content-type']);
+        if (opts.photoEnabled !== true && !browser) {
           sendAndClose(res, 404, { error: 'not_found' });
+          return;
+        }
+        if (browser) {
+          const intake = await readBrowserOcr(req);
+          if ('failure' in intake) {
+            sendAndClose(res, intake.status, { result: photoFailureResult(intake.failure) });
+            return;
+          }
+          const { status, body } = await handlePhoto(intake.buffer, intake.contentType, {
+            ocr: intake.ocr,
+            issuerKey: issuerKeyFrom(req.headers['x-plainpaper-issuer']),
+          });
+          send(res, status, body);
           return;
         }
         const contentLength = Number(req.headers['content-length']);
@@ -501,7 +535,8 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
         return;
       }
       if (req.method === 'POST' && req.url === CASE_READ_ENDPOINT) {
-        if (opts.photoEnabled !== true) {
+        const browser = opts.browserOcr === true && isBrowserOcrRequest(req.headers['content-type']);
+        if (opts.photoEnabled !== true && !browser) {
           sendAndClose(res, 404, { error: 'not_found' });
           return;
         }
@@ -511,6 +546,23 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
           logEarlyCaseReject(null, 'invalid_role', opts.caseReadOptions?.log);
           const { status, body } = caseErrorResponse(invalidRoleError());
           sendAndClose(res, status, body);
+          return;
+        }
+        if (browser) {
+          const intake = await readBrowserOcr(req);
+          if ('failure' in intake) {
+            const err = mapPhotoOcrError(intake.failure);
+            logEarlyCaseReject(parsedRole, err.code, opts.caseReadOptions?.log);
+            const { status, body } = caseErrorResponse(err);
+            sendAndClose(res, status, body);
+            return;
+          }
+          const { status, body } = await handleCaseRead(intake.buffer, intake.contentType, roleHeader, {
+            ...opts.caseReadOptions,
+            ocr: intake.ocr,
+            limiter: caseLimiter,
+          });
+          send(res, status, body);
           return;
         }
         const contentLength = Number(req.headers['content-length']);
@@ -565,7 +617,7 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  createLiveServer({ photoEnabled: process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1' }).listen(PORT, LIVE_HOST, () => {
+  createLiveServer({ photoEnabled: process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1', browserOcr: true }).listen(PORT, LIVE_HOST, () => {
     const live = Boolean(process.env.FIREWORKS_API_KEY);
     console.log(`Owly live proxy on http://${LIVE_HOST}:${PORT} — live reading ${live ? 'ON' : 'OFF (no FIREWORKS_API_KEY)'}, model=${DEFAULT_MODEL}`);
   });

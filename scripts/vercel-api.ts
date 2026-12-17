@@ -3,8 +3,8 @@
  *
  * Wraps the same request handler the local live server uses
  * (scripts/live-server.ts), so the hosted site reads letters exactly as a local
- * live run does. Only text reading and card translation are exposed: photo
- * reading needs the macOS Vision helper and stays local.
+ * live run does. Photos are read in the visitor's browser (Tesseract) and
+ * arrive as text plus line boxes; the macOS Vision helper stays local-only.
  *
  * Environment:
  *   FIREWORKS_API_KEY   required for live reading (Nexus Auto routing)
@@ -19,7 +19,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createLiveServer } from './live-server.ts';
 
-const ROUTES = new Set(['/api/health', '/api/extract', '/api/translate-card']);
+const ROUTES = new Set(['/api/health', '/api/extract', '/api/translate-card', '/api/photo', '/api/case/read']);
 const PER_MIN = positive(process.env.OWLY_RATE_PER_MIN, 30);
 const PER_DAY = positive(process.env.OWLY_RATE_PER_DAY, 500);
 
@@ -28,7 +28,7 @@ function positive(raw: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback;
 }
 
-const listener = createLiveServer({ photoEnabled: false }).listeners('request')[0] as (
+const listener = createLiveServer({ photoEnabled: false, browserOcr: true }).listeners('request')[0] as (
   req: IncomingMessage,
   res: ServerResponse,
 ) => void;

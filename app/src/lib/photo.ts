@@ -13,6 +13,8 @@ import { validateSchema } from './verify.ts';
 import { sanitizePhotoLines, validPhotoDimensions } from './photo-geometry.ts';
 import { withSanitizedTrust } from './trust.ts';
 import type { PhotoLine } from './photo-geometry.ts';
+import { BROWSER_OCR, BROWSER_OCR_MIME, readPhotoInBrowser } from './browser-ocr.ts';
+import type { BrowserPhotoReader } from './browser-ocr.ts';
 
 export type { PhotoLine, PhotoRect } from './photo-geometry.ts';
 
@@ -47,6 +49,8 @@ export interface PhotoReadOptions {
   createObjectURL?: (blob: Blob) => string;
   /** Processing-step seam used by App.tsx (same ids as text extraction). */
   onStep?: (step: ExtractStep['id']) => void;
+  /** Read the photo on the device first (hosted site). Defaults to the build setting. */
+  browserReader?: BrowserPhotoReader | null;
 }
 
 function failureResult(
@@ -123,8 +127,26 @@ function liveDisabledResult(): ExtractionResult {
 function networkFailureResult(): ExtractionResult {
   return failureResult(
     'needs_human_review',
-    'The photo could not be sent to the demo host. Nothing was guessed.',
-    ['Check that the local demo host is running.', 'Try again, or paste the text instead.'],
+    'The photo could not be sent for checking. Nothing was guessed.',
+    BROWSER_OCR
+      ? ['Check your internet connection.', 'Try again, or paste the text instead.']
+      : ['Check that the local demo host is running.', 'Try again, or paste the text instead.'],
+  );
+}
+
+function rateLimitedResult(): ExtractionResult {
+  return failureResult(
+    'needs_human_review',
+    'Owly is reading a lot of letters from this connection right now, so nothing was read. Nothing was guessed.',
+    ['Wait a minute, then try again.', 'Or use one of the sample letters.'],
+  );
+}
+
+function deviceReadFailedResult(): ExtractionResult {
+  return failureResult(
+    'needs_better_scan',
+    'This browser could not read the photo, so nothing was sent and nothing was guessed.',
+    ['Try again with a sharper, well-lit photo of one page.', 'Or paste the text of the letter instead.'],
   );
 }
 
@@ -157,6 +179,10 @@ function decodeBase64(value: string): Uint8Array | null {
 
 function isPngBytes(bytes: Uint8Array): boolean {
   return bytes.length >= PNG_SIGNATURE.length && PNG_SIGNATURE.every((byte, i) => bytes[i] === byte);
+}
+
+function isJpegBytes(bytes: Uint8Array): boolean {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
 
 function defaultRevoke(url: string): void {
@@ -214,10 +240,11 @@ function photoEvidenceFrom(
   if (!result.source || typeof result.source.text !== 'string') return undefined;
   const dims = validPhotoDimensions(wirePhoto.width, wirePhoto.height);
   if (!dims) return undefined;
-  if (wirePhoto.mime_type !== 'image/png' || typeof wirePhoto.image_base64 !== 'string') return undefined;
+  const mime = wirePhoto.mime_type;
+  if ((mime !== 'image/png' && mime !== 'image/jpeg') || typeof wirePhoto.image_base64 !== 'string') return undefined;
 
   const bytes = decodeBase64(wirePhoto.image_base64);
-  if (!bytes || !isPngBytes(bytes)) return undefined;
+  if (!bytes || !(mime === 'image/png' ? isPngBytes(bytes) : isJpegBytes(bytes))) return undefined;
 
   // Compute geometry before creating a Blob URL so a malformed wire payload
   // cannot leak a URL.
@@ -225,7 +252,7 @@ function photoEvidenceFrom(
   try {
     const buffer = new ArrayBuffer(bytes.length);
     new Uint8Array(buffer).set(bytes);
-    const blob = new Blob([buffer], { type: 'image/png' });
+    const blob = new Blob([buffer], { type: mime });
     const create = opts.createObjectURL ?? ((b: Blob) => URL.createObjectURL(b));
     const imageUrl = create(blob);
     return {
@@ -252,13 +279,24 @@ export async function readPhoto(file: File, opts: PhotoReadOptions = {}): Promis
   const mime = photoMimeOf(file);
   if (!mime) return finish({ result: problemResult(validatePhotoFile(file)!) });
 
+  const reader = opts.browserReader === undefined ? (BROWSER_OCR ? readPhotoInBrowser : null) : opts.browserReader;
+  let request: { contentType: string; body: Blob | string } = { contentType: mime, body: file };
+  if (reader) {
+    try {
+      request = { contentType: BROWSER_OCR_MIME, body: JSON.stringify(await reader(file, opts.signal)) };
+    } catch (error) {
+      if ((error as { name?: string }).name === 'AbortError') return finish({ result: cancelledResult() });
+      return finish({ result: deviceReadFailedResult() });
+    }
+  }
+
   const fetchImpl = opts.fetchImpl ?? fetch;
   let response: Response;
   try {
     response = await fetchImpl('/api/photo', {
       method: 'POST',
-      headers: { 'content-type': mime, accept: 'application/json' },
-      body: file,
+      headers: { 'content-type': request.contentType, accept: 'application/json' },
+      body: request.body,
       signal: opts.signal,
     });
   } catch (error) {
@@ -279,6 +317,7 @@ export async function readPhoto(file: File, opts: PhotoReadOptions = {}): Promis
   if (response.status === 503 || (isRecord(body) && body.error === 'live_disabled')) {
     return finish({ result: liveDisabledResult() });
   }
+  if (response.status === 429) return finish({ result: rateLimitedResult() });
 
   opts.onStep?.('extracting');
   const parsed = parseWireBody(body);

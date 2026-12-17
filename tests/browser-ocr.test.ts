@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, beforeEach, test } from 'node:test';
+
+import { getFixture } from '../app/src/lib/fixtures.ts';
+import type { ExtractionResult } from '../app/src/lib/types.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import { readPhoto } from '../app/src/lib/photo.ts';
+import { BROWSER_OCR_MIME as CLIENT_MIME } from '../app/src/lib/browser-ocr.ts';
+import { BROWSER_OCR_MIME, isBrowserOcrRequest, parseBrowserOcrPayload } from '../scripts/lib/browser-ocr-intake.ts';
+
+const clean = getFixture('en-insurance-denial-clean')!;
+assert.equal(clean.result.kind, 'card');
+const cleanCard = clean.result.card;
+const TEXT = 'SYNTHETIC NOTICE\nAPPEAL DEADLINE: January 14, 2027\nAmount: $412.00';
+
+/** Smallest JPEG the header reader accepts: SOI + SOF0 with the given size. */
+function jpeg(width = 1200, height = 1600): Buffer {
+  const b = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0, 0, 0, 0, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+  b.writeUInt16BE(height, 7);
+  b.writeUInt16BE(width, 9);
+  return b;
+}
+
+function linesFor(text: string): PhotoLine[] {
+  let offset = 0;
+  return text.split('\n').map((line, index) => {
+    const start = offset;
+    offset = start + line.length + 1;
+    return { start, end: start + line.length, rect: { x: 0.1, y: 0.1 + index * 0.05, width: 0.6, height: 0.03 } };
+  });
+}
+
+function payload(overrides: Record<string, unknown> = {}, ocr: Record<string, unknown> = {}) {
+  return {
+    image_base64: jpeg().toString('base64'),
+    mime_type: 'image/jpeg',
+    ocr: { text: TEXT, width: 1200, height: 1600, lines: linesFor(TEXT), average_confidence: 0.9, ...ocr },
+    ...overrides,
+  };
+}
+
+let upstreamCalls = 0;
+let lastUpstreamBody = '';
+const upstream = createServer((req, res) => {
+  let body = '';
+  req.on('data', (c) => (body += c));
+  req.on('end', () => {
+    upstreamCalls++;
+    lastUpstreamBody = body;
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        id: 'chatcmpl-browser-ocr',
+        model: 'stub-model',
+        choices: [{ message: { content: JSON.stringify(cleanCard) }, finish_reason: 'stop' }],
+        usage: { cost: 0.0001 },
+      }),
+    );
+  });
+});
+
+let liveServer: typeof import('../scripts/live-server.ts');
+before(async () => {
+  await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', () => resolve()));
+  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+  process.env.FIREWORKS_API_KEY = 'test-key-not-real';
+  liveServer = await import('../scripts/live-server.ts');
+});
+after(() => new Promise<void>((resolve) => upstream.close(() => resolve())));
+beforeEach(() => {
+  upstreamCalls = 0;
+  lastUpstreamBody = '';
+});
+
+test('browser OCR payload: client and server agree on the content type', () => {
+  assert.equal(CLIENT_MIME, BROWSER_OCR_MIME);
+  assert.ok(isBrowserOcrRequest(`${BROWSER_OCR_MIME}; charset=utf-8`));
+  assert.ok(!isBrowserOcrRequest('image/jpeg'));
+  assert.ok(!isBrowserOcrRequest(undefined));
+});
+
+test('browser OCR payload: valid input becomes a JPEG photo with the browser text', async () => {
+  const intake = parseBrowserOcrPayload(JSON.stringify(payload()));
+  assert.ok(intake);
+  assert.equal(intake.contentType, 'image/jpeg');
+  const result = await intake.ocr({ buffer: intake.buffer, mime: 'image/jpeg', timeoutMs: 1000 });
+  assert.ok(result.ok);
+  assert.equal(result.text, TEXT);
+  assert.equal(result.mimeType, 'image/jpeg');
+  assert.equal(result.width, 1200);
+  assert.equal(result.averageConfidence, 0.9);
+});
+
+test('browser OCR payload: malformed or mismatched input is refused', () => {
+  assert.equal(parseBrowserOcrPayload('not json'), null);
+  assert.equal(parseBrowserOcrPayload(JSON.stringify(payload({ mime_type: 'image/png' }))), null);
+  assert.equal(parseBrowserOcrPayload(JSON.stringify(payload({ image_base64: Buffer.from('GIF89a').toString('base64') }))), null);
+  assert.equal(parseBrowserOcrPayload(JSON.stringify(payload({}, { width: 999 }))), null, 'boxes must match the image size');
+  assert.equal(parseBrowserOcrPayload(JSON.stringify(payload({}, { text: 'x'.repeat(20_001) }))), null);
+  assert.equal(parseBrowserOcrPayload(JSON.stringify(payload({}, { lines: 'nope' }))), null);
+});
+
+async function withServer(opts: Parameters<typeof liveServer.createLiveServer>[0], run: (base: string) => Promise<void>) {
+  const server = liveServer.createLiveServer(opts);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
+  try {
+    await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+test('photo route: browser-read photo is checked like a Vision read, without the Vision helper', async () => {
+  await withServer({ photoEnabled: false, browserOcr: true }, async (base) => {
+    const res = await fetch(`${base}/api/photo`, {
+      method: 'POST',
+      headers: { 'content-type': BROWSER_OCR_MIME },
+      body: JSON.stringify(payload()),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      result: ExtractionResult;
+      photo: { mime_type: string; width: number; height: number; lines: PhotoLine[]; image_base64: string };
+    };
+    assert.equal(body.result.kind, 'card');
+    assert.equal(body.photo.mime_type, 'image/jpeg');
+    assert.equal(body.photo.width, 1200);
+    assert.deepEqual(body.photo.lines, linesFor(TEXT));
+    assert.ok(upstreamCalls >= 1);
+    const readCalls = upstreamCalls;
+    assert.match(lastUpstreamBody, /SYNTHETIC NOTICE/);
+    assert.doesNotMatch(lastUpstreamBody, /image_base64|"rect"/, 'only text goes to the model');
+
+    // Raw image uploads still need the Vision helper, which is off here.
+    const raw = await fetch(`${base}/api/photo`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: jpeg() });
+    assert.equal(raw.status, 404);
+
+    const bad = await fetch(`${base}/api/photo`, {
+      method: 'POST',
+      headers: { 'content-type': BROWSER_OCR_MIME },
+      body: JSON.stringify(payload({ mime_type: 'image/gif' })),
+    });
+    assert.equal(bad.status, 400);
+    assert.equal(((await bad.json()) as { result: ExtractionResult }).result.kind, 'failure');
+    assert.equal(upstreamCalls, readCalls, 'refused payloads never reach the model');
+  });
+});
+
+test('photo route: browser payloads are refused when browser OCR is off', async () => {
+  await withServer({ photoEnabled: false }, async (base) => {
+    const res = await fetch(`${base}/api/photo`, {
+      method: 'POST',
+      headers: { 'content-type': BROWSER_OCR_MIME },
+      body: JSON.stringify(payload()),
+    });
+    assert.equal(res.status, 404);
+    assert.equal(upstreamCalls, 0);
+  });
+});
+
+test('photo route: garbled browser text is refused before the model', async () => {
+  await withServer({ photoEnabled: false, browserOcr: true }, async (base) => {
+    const garbled = '~~ |] ;; ^^ ## ~~\n|| [] ;; ^^';
+    const res = await fetch(`${base}/api/photo`, {
+      method: 'POST',
+      headers: { 'content-type': BROWSER_OCR_MIME },
+      body: JSON.stringify(payload({}, { text: garbled, lines: linesFor(garbled), average_confidence: 0.2 })),
+    });
+    const body = (await res.json()) as { result: ExtractionResult };
+    assert.equal(body.result.kind, 'failure');
+    assert.equal(upstreamCalls, 0);
+  });
+});
+
+test('readPhoto: with a browser reader the photo is sent as text plus boxes, and the JPEG is shown', async () => {
+  let sent: { contentType: string | null; body: string } | null = null;
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    sent = { contentType: new Headers(init?.headers).get('content-type'), body: String(init?.body) };
+    return Response.json({
+      result: { ...clean.result, source: { ...clean.result.source!, text: TEXT } },
+      photo: { image_base64: jpeg().toString('base64'), mime_type: 'image/jpeg', width: 1200, height: 1600, lines: linesFor(TEXT) },
+    });
+  };
+  const file = new File([jpeg()], 'letter.jpg', { type: 'image/jpeg' });
+  const { result, photo } = await readPhoto(file, {
+    fetchImpl,
+    browserReader: async () => payload() as never,
+    createObjectURL: () => 'blob:jpeg',
+  });
+  assert.ok(sent);
+  assert.equal(sent!.contentType, BROWSER_OCR_MIME);
+  assert.equal(JSON.parse(sent!.body).ocr.text, TEXT);
+  assert.equal(result.kind, 'card');
+  assert.equal(photo?.imageUrl, 'blob:jpeg');
+});
+
+test('readPhoto: a failed device read sends nothing and asks for a better photo', async () => {
+  let calls = 0;
+  const { result } = await readPhoto(new File([jpeg()], 'letter.jpg', { type: 'image/jpeg' }), {
+    fetchImpl: async () => {
+      calls++;
+      return Response.json({});
+    },
+    browserReader: async () => {
+      throw new Error('wasm failed');
+    },
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.kind, 'failure');
+  assert.equal(result.kind === 'failure' && result.failure, 'needs_better_scan');
+});
+
+test('hosted rate limit (429 JSON): both photo flows say to wait, not "network" or "malformed"', async () => {
+  const limited: typeof fetch = async () => Response.json({ error: 'rate_limited' }, { status: 429 });
+  const file = new File([jpeg()], 'letter.jpg', { type: 'image/jpeg' });
+  const { result } = await readPhoto(file, { fetchImpl: limited, browserReader: async () => payload() as never });
+  assert.equal(result.kind, 'failure');
+  assert.match(result.kind === 'failure' ? result.message : '', /a lot of letters/);
+
+  const { readCaseDocument } = await import('../app/src/lib/case/read.ts');
+  const caseRead = await readCaseDocument(file, 'receipt', { fetchImpl: limited, browserReader: async () => payload() });
+  assert.equal(caseRead.ok, false);
+  assert.equal(!caseRead.ok && caseRead.error.code, 'rate_limited');
+});

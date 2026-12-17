@@ -8,6 +8,7 @@
  * `releaseCaseDocumentMedia`.
  */
 import { photoMimeOf, validatePhotoFile } from '../photo.ts';
+import { BROWSER_OCR, BROWSER_OCR_MIME, readPhotoInBrowser } from '../browser-ocr.ts';
 import { sanitizePhotoLines, validPhotoDimensions } from '../photo-geometry.ts';
 import type { PhotoRect } from '../photo-geometry.ts';
 import type { AnchoredSpan, InjectionSpan, SkepticFinding, SkepticResult } from '../types.ts';
@@ -108,11 +109,21 @@ function cancelledError(): CaseReadError {
   );
 }
 
+function rateLimitedError(): CaseReadError {
+  return makeClientError(
+    'rate_limited',
+    'Too many document reads are already in progress. Please wait a moment and try again.',
+    ['Wait a few seconds for the current read to finish, then try again.'],
+    true,
+    429,
+  );
+}
+
 function networkError(httpStatus?: number): CaseReadError {
   return makeClientError(
     'network_error',
-    'Could not reach the local reading service. Nothing was guessed.',
-    ['Check that the local Owly live server is running, then try again.'],
+    BROWSER_OCR ? 'Could not reach the reading service. Nothing was guessed.' : 'Could not reach the local reading service. Nothing was guessed.',
+    [BROWSER_OCR ? 'Check your internet connection, then try again.' : 'Check that the local Owly live server is running, then try again.'],
     true,
     httpStatus,
   );
@@ -563,16 +574,35 @@ export const readCaseDocument: ReadCaseDocumentFn = async (
   const createObjectURL = options.createObjectURL ?? defaultCreateObjectURL;
   const intake: CaseLiveIntake = options.intake ?? 'photo';
 
+  const reader = options.browserReader === undefined ? (BROWSER_OCR ? readPhotoInBrowser : null) : options.browserReader;
+  let request: { contentType: string; body: Blob | string } = { contentType: mime, body: file };
+  if (reader) {
+    try {
+      request = { contentType: BROWSER_OCR_MIME, body: JSON.stringify(await reader(file, options.signal)) };
+    } catch (error) {
+      if (isAbortError(error, options.signal)) return { ok: false, error: cancelledError() };
+      return {
+        ok: false,
+        error: makeClientError(
+          'ocr_failed',
+          'This browser could not read the photo, so nothing was sent and nothing was guessed.',
+          ['Try again with a sharper, well-lit photo of one page.'],
+          true,
+        ),
+      };
+    }
+  }
+
   let response: Response;
   try {
     response = await fetchImpl(CASE_READ_ENDPOINT, {
       method: 'POST',
       headers: {
-        'content-type': mime,
+        'content-type': request.contentType,
         accept: 'application/json',
         [CASE_ROLE_HEADER]: role,
       },
-      body: file,
+      body: request.body,
       signal: options.signal,
     });
   } catch (error) {
@@ -586,20 +616,14 @@ export const readCaseDocument: ReadCaseDocumentFn = async (
   } catch (error) {
     if (isAbortError(error, options.signal)) return { ok: false, error: cancelledError() };
     if (response.status === 503) return { ok: false, error: liveDisabledError() };
-    if (response.status === 429) {
-      return {
-        ok: false,
-        error: makeClientError(
-          'rate_limited',
-          'Too many document reads are already in progress. Please wait a moment and try again.',
-          ['Wait a few seconds for the current read to finish, then try again.'],
-          true,
-          429,
-        ),
-      };
-    }
+    if (response.status === 429) return { ok: false, error: rateLimitedError() };
     if (!response.ok) return { ok: false, error: networkError(response.status) };
     return { ok: false, error: malformedError() };
+  }
+
+  // The hosted per-visitor limiter answers 429 with a small JSON body.
+  if (response.status === 429 && !(isRecord(body) && 'contract_version' in body)) {
+    return { ok: false, error: rateLimitedError() };
   }
 
   if (options.signal?.aborted) {

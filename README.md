@@ -176,8 +176,14 @@ FIREWORKS_API_KEY=... node scripts/fireworks-extract.ts --fixture en-insurance-d
 
 The hosted site reads pasted letters live through the same handler as the local
 live server, built by `node scripts/build-vercel.mjs` (Vercel Build Output API:
-static site plus `/api/health`, `/api/extract` and `/api/translate-card`).
-Photo reading stays local, because it needs the macOS Vision helper.
+static site plus `/api/health`, `/api/extract`, `/api/translate-card`,
+`/api/photo` and `/api/case/read`).
+
+Photos on the hosted site are read in the visitor's browser with Tesseract
+(English, Greek, Spanish), served from our own domain. Only the text and line
+boxes go on to the checks. Local live runs keep Apple Vision, the more accurate
+reader. See `evaluation/browser-ocr.md` for the comparison: 67/73 key facts
+for the browser reader vs 72/73 for Vision on the benchmark photos.
 
 | Vercel environment variable | Effect |
 |---|---|
