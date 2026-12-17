@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { getFixture } from '../app/src/lib/fixtures.ts';
 import { photoGate } from '../app/src/lib/photo-gate.ts';
 import { escalateSkepticInjection, detectTraps } from '../app/src/lib/traps.ts';
-import { findDayMonths, findMonthNames, validateCard, verifyDemoDeadline, verifyPayByDeadline } from '../app/src/lib/verify.ts';
+import { findDayMonths, findMonthNames, validateCard, verifyDemoAmount, verifyDemoDeadline, verifyPayByDeadline } from '../app/src/lib/verify.ts';
 import type { ActionCard, ExtractionResult, SkepticResult, SourceDocument } from '../app/src/lib/types.ts';
 
 const base = getFixture('en-insurance-denial-clean')?.result;
@@ -150,4 +150,35 @@ test('skeptic: OCR that misreads "AI" still escalates when the line names assist
     findings: [{ kind: 'manipulation', explanation: 'x', span: { excerpt: line, start: text.indexOf(line), end: text.length } }],
   }, detectTraps(source), validateCard(withDeadline(null, null), source));
   assert.equal(out.traps.filter((t) => t.kind === 'prompt_injection').length, 1);
+});
+
+test('photo amount: supports ISO currency prefixes (EUR/USD/GBP) and Amount requested / Total payable labels', () => {
+  const sheetA = 'NORTH QUAY HOUSING\nIssued: 14 Dec 2026\nDue date: 18 Jan 2027\nAmount requested: EUR 1,240.00\nPayment reference: 842719';
+  assert.equal(
+    verifyDemoAmount(
+      { label: 'Amount requested', value: 'EUR 1,240.00', evidence: 'Amount requested: EUR 1,240.00', confidence: 'high' },
+      doc(sheetA),
+    )?.excerpt,
+    'Amount requested: EUR 1,240.00',
+  );
+  assert.equal(
+    verifyDemoAmount(
+      { label: 'Amount requested', value: '€1,240.00', evidence: 'Amount requested: EUR 1,240.00', confidence: 'high' },
+      doc(sheetA),
+    )?.excerpt,
+    'Amount requested: EUR 1,240.00',
+    '€ and EUR normalize to the same currency',
+  );
+  assert.equal(
+    verifyDemoAmount(
+      { label: 'Amount requested', value: '$1,240.00', evidence: 'Amount requested: EUR 1,240.00', confidence: 'high' },
+      doc(sheetA),
+    ),
+    null,
+    'currency mismatch still blocked',
+  );
+  const usd = 'Total payable: USD 450.00';
+  assert.equal(verifyDemoAmount({ label: 'Total payable', value: '$450.00', evidence: usd, confidence: 'high' }, doc(usd))?.excerpt, usd);
+  const gbp = 'Balance payable: £85.50';
+  assert.equal(verifyDemoAmount({ label: 'Balance payable', value: 'GBP 85.50', evidence: gbp, confidence: 'high' }, doc(gbp))?.excerpt, gbp);
 });
