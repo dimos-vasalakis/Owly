@@ -325,3 +325,9 @@ button.step-btn:focus-visible { box-shadow: var(--focus); }
 .file-trigger:focus-within { box-shadow: var(--focus); }
 .drawer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2) var(--s-6); }
 .drawer-link--primary { color: var(--highlight); }
+
+/* Reading text in the app is 16px or larger; only labels, badges and chips run smaller. */
+.ws :is(p.subtle, p.rc-why, p.case-crop-line-quote, p.case-field-reason, p.case-bottom-line, .demo-kit p) {
+  font-size: var(--text-base, 1rem);
+  line-height: 1.5;
+}

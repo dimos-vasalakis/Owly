@@ -17,7 +17,7 @@
   --lp-slate-2: #3d4558;
 
   /* Five type steps */
-  --lp-xl: clamp(2.75rem, 10vw, 10.5rem);
+  --lp-xl: clamp(2.75rem, 13.5vw, 10.5rem);
   --lp-l: clamp(2.5rem, 1.2rem + 4.6vw, 6.5rem);
   --lp-m: clamp(1.375rem, 1rem + 1vw, 1.875rem);
   --lp-body: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
@@ -35,8 +35,8 @@
   font: 400 var(--lp-body) / 1.55 var(--font-sans);
 }
 
-.lp :is(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; }
-.lp :is(ul, ol) { padding: 0; list-style: none; }
+.lp :where(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; }
+.lp :where(ul, ol) { padding: 0; list-style: none; }
 
 .lp-sr {
   position: absolute;
@@ -368,7 +368,7 @@
 .lp-compare .lp-digits { font-size: clamp(2.5rem, 1.5rem + 3vw, 4.5rem); }
 .lp-digits { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
 .lp-digit-off { color: #fff; background: var(--lp-crimson); border-radius: 3px; }
-.lp-digits--gone { color: #8a909c; font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; }
+.lp-digits--gone { color: #545a67; font-family: var(--font-sans); font-weight: 500; letter-spacing: 0; }
 .lp-verdict { max-width: 44ch; }
 .lp-verdict strong { color: var(--lp-hl); }
 .lp-verdict[data-status='conflict'] strong { color: #ff9a8b; }
@@ -395,7 +395,8 @@
 .lp-receipt-bank { font-size: var(--lp-s); }
 .lp-receipt-ref { margin-top: auto; padding-top: var(--s-6); font-size: clamp(1.5rem, 1rem + 1.2vw, 2.125rem); }
 .lp-receipt-note { font-size: var(--lp-s); opacity: 0.85; }
-.lp-receipt[aria-pressed='true'] .lp-digits--gone { color: #b9bfcc; }
+.lp-receipt[aria-pressed='true'] .lp-digits--gone,
+.lp-board-lead .lp-digits--gone { color: #b9bfcc; }
 
 .lp-try-foot { margin-top: var(--s-8); max-width: 60rem; font-weight: 500; }
 
@@ -570,6 +571,7 @@
 @media (max-width: 40rem) {
   .lp-hero { padding-top: calc(4rem + 8svh); }
   .lp-owl { width: 84px; height: 84px; top: -62px; }
+  .lp-notice { margin-top: 5.5rem; }
   .lp-stages { grid-template-columns: 1fr; }
   .lp-stage--check { grid-column: auto; grid-row: auto; }
   .lp-stage-bar { min-height: 7rem; }

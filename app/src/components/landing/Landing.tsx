@@ -427,7 +427,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
       {/* ---------- Ink: the mark, built large ---------- */}
       <footer className="lp-foot" data-chapter="ink">
-        <p className="lp-mark" aria-label="PlainPaper">
+        <p className="lp-mark" role="img" aria-label="PlainPaper">
           {WORDMARK.map((ch, i) => (
             <span key={i} aria-hidden="true" style={{ '--h': `${MARK_HEIGHTS[i]}%` } as CSSProperties}>
               {ch}
