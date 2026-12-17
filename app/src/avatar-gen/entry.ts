@@ -4,7 +4,7 @@
  * oba draws a bot from one silhouette path in a 0 0 100 100 box plus an eye
  * pair, and gives it volume, gaze, blinking and states at runtime. PlainPaper
  * ships two shapes: the owl (the product's face) and a receipt (the paper it
- * reads). Both are rendered as clear glass over the Equinox ground.
+ * reads). Both are rendered as clear glass over the Nocturne ground.
  */
 import { validateAvatar, type AvatarDefinition, type AvatarMood, type AvatarState } from './oba/index.ts';
 import { mountAvatar, type MountedAvatar } from './oba/dom/index.ts';

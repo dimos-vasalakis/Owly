@@ -1,7 +1,6 @@
-/* Workspace: the app on the Equinox ground.
-   A fixed icon rail on the left, then one big glass panel holding a sidebar
-   (live owl, status, the two kinds of check) and the main column (the
-   existing top bar and screens). The screens keep their own CSS; this file
+/* Workspace: the app on the Nocturne ground.
+   Two floating glass cards: a sidebar (live owl, status, the two kinds of
+   check, a way home) and the main card (the existing top bar and screens). The screens keep their own CSS; this file
    swaps their tokens for a dark-glass set so every surface reads as frosted
    glass over the gradient, and keeps the letter itself on white paper.
 
@@ -11,15 +10,16 @@
 
 /* ---------- Ground (shared with the landing page) ---------- */
 
-.equinox { position: relative; overflow: hidden; background: #05112f; }
-.equinox-canvas,
-.equinox-fallback { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.equinox-fallback {
+.nocturne { position: relative; overflow: hidden; background: #05061a; }
+.nocturne-canvas,
+.nocturne-fallback { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.nocturne-fallback {
   background:
-    radial-gradient(120% 60% at 70% 75%, rgba(229, 130, 74, 0.9), transparent 60%),
-    linear-gradient(180deg, #05112f 0%, #143aa8 24%, #3b69d8 38%, #8d94aa 50%, #d8a77f 60%, #e5824a 70%, #d1511b 80%, #69230f 92%, #1c0605 100%);
+    radial-gradient(38% 30% at 78% 20%, rgba(255, 243, 204, 0.9), rgba(252, 206, 120, 0.45) 40%, transparent 70%),
+    radial-gradient(60% 40% at 30% 35%, rgba(97, 56, 143, 0.45), transparent 70%),
+    linear-gradient(180deg, #05061a 0%, #0d1442 22%, #1f2f7a 40%, #2e5c8f 56%, #3f8f94 70%, #1d4f5a 84%, #05121a 100%);
 }
-.equinox-canvas[data-equinox='unsupported'] { display: none; }
+.nocturne-canvas[data-nocturne='unsupported'] { display: none; }
 
 /* ---------- Dark-glass tokens (not in high contrast) ---------- */
 
@@ -96,66 +96,44 @@
 /* ---------- Shell geometry ---------- */
 
 .ws {
-  --ws-rail: 3.5rem;
-  --ws-gap: 0.75rem;
-  --ws-side: 16.5rem;
-  --ws-radius: 18px;
+  --ws-gap: 1rem;
+  --ws-side: 16rem;
+  --ws-radius: 22px;
   position: relative;
   min-height: 100dvh;
-  padding: var(--ws-gap) var(--ws-gap) var(--ws-gap) calc(var(--ws-rail) + var(--ws-gap));
+  padding: var(--ws-gap);
   isolation: isolate;
 }
-body:has(.ws) { background: #05112f; }
+body:has(.ws) { background: #05061a; }
 
 .ws-ground { position: fixed; inset: 0; z-index: -1; }
 
-.ws-rail {
-  position: fixed;
-  inset: 0 auto 0 0;
-  width: var(--ws-rail);
-  padding: calc(var(--ws-gap) + 0.5rem) 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  z-index: 30;
-}
-.ws-rail-btn {
-  all: unset;
-  box-sizing: border-box;
-  width: 2.75rem;
-  height: 2.75rem;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  color: rgba(255, 255, 255, 0.82);
-  cursor: pointer;
-  transition: background var(--dur-fast), color var(--dur-fast);
-}
-.ws-rail-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
-.ws-rail-btn:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-
-/* The panel's glass sits on a pseudo-element: backdrop-filter on the panel
-   itself would trap the fixed verification strip and modals inside it. */
+/* Two cards side by side. Each card's glass sits on a pseudo-element:
+   backdrop-filter on the card itself would trap the fixed verification strip
+   and modals inside it. */
 .ws-panel {
   position: relative;
   min-height: calc(100dvh - 2 * var(--ws-gap));
   display: grid;
   grid-template-columns: var(--ws-side) minmax(0, 1fr);
-  border-radius: var(--ws-radius);
+  gap: var(--ws-gap);
 }
-.ws-panel::before {
+.ws-side,
+.ws-main { position: relative; isolation: isolate; }
+.ws-side::before,
+.ws-main::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(8, 12, 28, 0.5);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.55);
+  border-radius: var(--ws-radius);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(7, 9, 28, 0.56);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
+.ws-side::before { background: rgba(7, 9, 28, 0.42); }
 
 /* ---------- Sidebar ---------- */
 
@@ -168,14 +146,17 @@ body:has(.ws) { background: #05112f; }
   flex-direction: column;
   gap: 0.5rem;
   padding: 1rem 0.75rem;
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .ws-owl {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0.25rem 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.75rem 1rem;
+  margin-bottom: 0.25rem;
+  border-radius: 16px;
+  background: radial-gradient(120% 90% at 20% 0%, rgba(255, 217, 107, 0.16), transparent 60%);
 }
 .ws-owl-text { display: flex; flex-direction: column; min-width: 0; }
 .ws-owl-name { font-weight: 600; font-size: var(--text-base); line-height: 1.3; }
@@ -183,7 +164,11 @@ body:has(.ws) { background: #05112f; }
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  color: var(--text-3);
+  margin-top: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-2);
   font-size: var(--text-sm);
   line-height: 1.3;
 }
@@ -225,6 +210,19 @@ body:has(.ws) { background: #05112f; }
 .ws-nav { display: flex; flex-direction: column; gap: 0.375rem; margin-top: 0.75rem; }
 .ws-nav-label { margin: 0 0 0.125rem 0.5rem; font-size: var(--text-sm); color: var(--text-3); }
 .ws-side-foot { margin-top: auto; }
+.ws-home {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.ws-home:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+.ws-home:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* ---------- Main column: re-seat the existing chrome ---------- */
 
@@ -233,9 +231,10 @@ body:has(.ws) { background: #05112f; }
 
 :root:not([data-contrast='high']) .ws .topbar {
   top: var(--ws-gap);
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  background: rgba(7, 9, 28, 0.72);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-radius: var(--ws-radius) var(--ws-radius) 0 0;
   border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 /* The sidebar carries the brand; keep the link for keyboard users but quiet. */
@@ -248,10 +247,10 @@ body:has(.ws) { background: #05112f; }
   .ws .split { height: calc(100dvh - var(--header-h) - var(--strip-h) - 2 * var(--ws-gap)); }
 }
 .ws .strip {
-  left: calc(var(--ws-rail) + var(--ws-gap) + var(--ws-side));
+  left: calc(2 * var(--ws-gap) + var(--ws-side));
   right: var(--ws-gap);
   bottom: var(--ws-gap);
-  border-bottom-right-radius: var(--ws-radius);
+  border-radius: 0 0 var(--ws-radius) var(--ws-radius);
   overflow: hidden;
 }
 :root:not([data-contrast='high']) .ws .strip-bar {
@@ -267,13 +266,11 @@ body:has(.ws) { background: #05112f; }
 }
 :root:not([data-contrast='high']) .ws :is(textarea, input)::placeholder { color: #aab2c8; }
 
-/* ---------- Small screens: rail hidden, sidebar becomes a header row ---------- */
+/* ---------- Small screens: cards stack, sidebar becomes a header row ---------- */
 
 @media (max-width: 52rem) {
-  .ws { padding: 0; }
-  .ws-rail { display: none; }
-  .ws-panel { grid-template-columns: minmax(0, 1fr); border-radius: 0; min-height: 100dvh; }
-  .ws-panel::before { border-radius: 0; border: 0; }
+  .ws { --ws-gap: 0.5rem; }
+  .ws-panel { grid-template-columns: minmax(0, 1fr); }
   .ws-side {
     position: static;
     height: auto;
@@ -281,16 +278,15 @@ body:has(.ws) { background: #05112f; }
     flex-wrap: wrap;
     align-items: center;
     padding: 0.75rem;
-    border-right: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
-  .ws-owl { flex: 1 1 100%; padding-bottom: 0.25rem; }
+  .ws-owl { flex: 1 1 100%; flex-direction: row; align-items: center; padding: 0.25rem 0.25rem 0.5rem; }
+  .ws-side-foot { display: none; }
   .ws-new { width: auto; }
   .ws-nav { flex-direction: row; margin: 0; }
   .ws-nav-label { display: none; }
   .ws-nav-item { width: auto; }
   :root:not([data-contrast='high']) .ws .topbar { top: 0; }
-  .ws .strip { left: 0; right: 0; bottom: 0; border-radius: 0; }
+  .ws .strip { left: var(--ws-gap); right: var(--ws-gap); bottom: var(--ws-gap); }
 }
 
 /* ---------- High contrast: no gradient, no glass ---------- */
@@ -298,18 +294,19 @@ body:has(.ws) { background: #05112f; }
 [data-contrast='high'] .ws-ground { display: none; }
 [data-contrast='high'] body:has(.ws),
 [data-contrast='high'] .ws { background: #000; }
-[data-contrast='high'] .ws-panel::before {
+[data-contrast='high'] :is(.ws-side, .ws-main)::before {
   background: #000;
   border-color: #fff;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;
 }
-[data-contrast='high'] .ws-side { border-color: #fff; }
-[data-contrast='high'] .ws-rail-btn { color: #fff; }
+[data-contrast='high'] .ws-owl { background: none; }
+[data-contrast='high'] .ws-owl-status { background: #000; box-shadow: inset 0 0 0 1px #a1a1aa; color: #fff; }
+[data-contrast='high'] .ws-home { color: #fff; }
 [data-contrast='high'] :is(.ws-new, .ws-nav-item) { color: #fff; background: #000; box-shadow: inset 0 0 0 1px #a1a1aa; }
 [data-contrast='high'] .ws-nav-item[aria-current='page'] { box-shadow: inset 0 0 0 2px #fff; }
-[data-contrast='high'] :is(.ws-rail-btn, .ws-new, .ws-nav-item):focus-visible { outline-color: #ffd600; }
+[data-contrast='high'] :is(.ws-home, .ws-new, .ws-nav-item):focus-visible { outline-color: #ffd600; }
 
 @media (prefers-reduced-motion: reduce) {
   .ws-dot[data-state='working'] { animation: none; }
@@ -323,7 +320,8 @@ body:has(.ws) { background: #05112f; }
 @media (min-width: 52.01rem) and (max-width: 100rem) {
   .ws[data-view='result'] { --ws-side: 4.75rem; }
   .ws[data-view='result'] .ws-side { align-items: center; padding-inline: 0.5rem; }
-  .ws[data-view='result'] .ws-owl { padding-inline: 0; }
+  .ws[data-view='result'] .ws-owl { padding-inline: 0; align-items: center; background: none; }
+  .ws[data-view='result'] .ws-home { width: 2.75rem; padding: 0; justify-content: center; }
   .ws[data-view='result'] :is(.ws-owl-text, .ws-text, .ws-nav-label) {
     position: absolute;
     width: 1px;
@@ -337,5 +335,17 @@ body:has(.ws) { background: #05112f; }
 
 /* Intake on phones: the composer's grid column took its min-content width
    (the file picker), pushing the page wider than the screen. */
-.ws .intake-hero { grid-template-columns: minmax(0, 1fr); }
+.ws :is(.intake-hero, .composer) { grid-template-columns: minmax(0, 1fr); }
 .ws .file-trigger { max-width: 100%; flex-wrap: wrap; white-space: normal; }
+
+/* Type: the intake headline speaks in the landing page's serif voice. */
+.ws .intake-title {
+  font-family: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+/* The highlighter stroke keeps dark ink on yellow in the dark theme. */
+:root:not([data-contrast='high']) .ws .hl {
+  color: #16140b;
+  background-image: linear-gradient(transparent 14%, var(--highlight) 14%, var(--highlight) 94%, transparent 94%);
+}

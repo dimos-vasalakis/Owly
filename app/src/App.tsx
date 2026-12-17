@@ -10,9 +10,9 @@ import { ResultView } from './components/ResultView';
 import { CaseWorkspace } from './components/case/CaseWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
-import { EquinoxGradient } from './components/design/EquinoxGradient';
+import { NocturneGradient } from './components/design/NocturneGradient';
 import { Landing } from './components/landing/Landing';
-import { WorkspaceRail, WorkspaceSidebar, type OwlStatus } from './components/WorkspaceNavigation';
+import { WorkspaceSidebar, type OwlStatus } from './components/WorkspaceNavigation';
 
 type View =
   | { name: 'intake' }
@@ -210,14 +210,14 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       </a>
 
       <div className="ws" data-view={view.name}>
-        <EquinoxGradient className="ws-ground" />
-        <WorkspaceRail onLanding={onLanding} onNew={home} onCase={openCase} />
+        <NocturneGradient className="ws-ground" />
         <div className="ws-panel">
           <WorkspaceSidebar
             owl={owlFor(view)}
             section={view.name === 'case' ? 'case' : 'letter'}
             onNew={home}
             onCase={openCase}
+            onLanding={onLanding}
           />
           <div className="ws-main">
       <AppHeader prefs={prefs} onHome={home} inCaseView={view.name === 'case'} />

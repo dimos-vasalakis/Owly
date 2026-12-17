@@ -1,4 +1,4 @@
-import type { ReactNode, SVGProps } from 'react';
+import type { SVGProps } from 'react';
 import type { AvatarMood, AvatarState } from '../avatar-gen/entry.ts';
 import { GlassMascot } from './design/GlassMascot';
 
@@ -25,8 +25,8 @@ const stroke = {
   focusable: false,
 } as const satisfies SVGProps<SVGSVGElement>;
 
-const HomeIcon = () => (
-  <svg {...stroke}><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /></svg>
+const BackIcon = () => (
+  <svg {...stroke}><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
 );
 const PlusIcon = () => (
   <svg {...stroke}><path d="M12 5v14M5 12h14" /></svg>
@@ -39,53 +39,28 @@ const ScaleIcon = () => (
 );
 
 /**
- * The workspace chrome: a thin icon rail on the far left and a glass sidebar
- * inside the main panel with the live owl, its status, and the two ways in
- * (one letter, or a bill and its receipt). The rail repeats the sidebar's
- * actions as icon buttons and collapses away on small screens.
+ * The workspace sidebar: its own floating glass card with the live owl in
+ * the moonlight, its status, the two ways in (one letter, or a bill and its
+ * receipt) and a way back to the landing page. On small screens it folds
+ * into a header row above the main card.
  */
-export function WorkspaceRail({ onLanding, onNew, onCase }: { onLanding: () => void; onNew: () => void; onCase: () => void }) {
-  return (
-    <nav className="ws-rail" aria-label="Quick actions">
-      <a
-        className="ws-rail-btn"
-        href="/"
-        aria-label="PlainPaper home page"
-        onClick={(e) => {
-          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-          e.preventDefault();
-          onLanding();
-        }}
-      >
-        <HomeIcon />
-      </a>
-      <button type="button" className="ws-rail-btn" aria-label="Start a new check" onClick={onNew}>
-        <PlusIcon />
-      </button>
-      <button type="button" className="ws-rail-btn" aria-label="Compare a bill and receipt" onClick={onCase}>
-        <ScaleIcon />
-      </button>
-    </nav>
-  );
-}
-
 export function WorkspaceSidebar({
   owl,
   section,
   onNew,
   onCase,
-  footer,
+  onLanding,
 }: {
   owl: OwlStatus;
   section: Section;
   onNew: () => void;
   onCase: () => void;
-  footer?: ReactNode;
+  onLanding: () => void;
 }) {
   return (
     <aside className="ws-side" aria-label="PlainPaper">
       <div className="ws-owl">
-        <GlassMascot className="ws-owl-avatar" size={56} state={owl.state} mood={owl.mood} />
+        <GlassMascot className="ws-owl-avatar" size={64} state={owl.state} mood={owl.mood} />
         <div className="ws-owl-text">
           <span className="ws-owl-name">PlainPaper</span>
           <span className="ws-owl-status" role="status">
@@ -109,7 +84,19 @@ export function WorkspaceSidebar({
         </button>
       </nav>
 
-      {footer ? <div className="ws-side-foot">{footer}</div> : null}
+      <div className="ws-side-foot">
+        <a
+          className="ws-home"
+          href="/"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            onLanding();
+          }}
+        >
+          <BackIcon /> <span className="ws-text">PlainPaper home</span>
+        </a>
+      </div>
     </aside>
   );
 }

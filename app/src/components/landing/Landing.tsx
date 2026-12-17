@@ -1,16 +1,28 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
-import { EquinoxGradient } from '../design/EquinoxGradient';
+import { NocturneGradient } from '../design/NocturneGradient';
 import { GlassMascot } from '../design/GlassMascot';
 import { OwlMark } from '../design/OwlMark';
+
+/** The checks the owl runs, shown on the receipt ticker. Order matters: it reads like a receipt. */
+const CHECKS = [
+  'Deadline printed on the page',
+  'IBAN checksum',
+  'Phone number in an official directory',
+  'Printed prompt injection blocked',
+  'Receipt lined up with the bill',
+  'Nothing sent without your OK',
+  'Every fact linked to its line',
+];
 
 /**
  * PlainPaper landing page.
  *
- * Layout: the Equinox dusk gradient as the ground; huge condensed white
- * uppercase lines (Bebas Neue) stepped across the page with glass mascots set
- * between the words; tiny bold mono labels (Space Mono) pinned to the corners
- * and edges. Below the hero: how it works, the benchmark against a naive LLM,
- * and a closing call to open the app.
+ * Layout: the Nocturne night-sky ground with a moon glow upper right, a
+ * floating glass nav pill, and an editorial serif headline (Instrument Serif)
+ * set flush left with glass mascots between the words. The key phrase gets
+ * PlainPaper's own yellow highlighter stroke, drawn once. The hero ends on a
+ * torn paper receipt that scrolls through the checks. Below: how it works as
+ * three glass cards, the benchmark against a naive LLM, and a closing call.
  *
  * Every number on this page is copied from README.md's benchmark table
  * (38 synthetic letters, run live 2026-12-16). Do not round or restate them.
@@ -46,86 +58,93 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
   return (
     <main id="main" className="lp" ref={root}>
-      <EquinoxGradient className="lp-ground" />
+      <NocturneGradient className="lp-ground" />
+
+      <nav className="lp-nav" aria-label="PlainPaper">
+        <a className="lp-nav-brand" href="#lp-title">
+          <OwlMark className="lp-nav-owl" />
+          PlainPaper
+        </a>
+        <a className="lp-nav-link" href="#lp-how">How it works</a>
+        <a className="lp-nav-link" href="#lp-vs">Benchmark</a>
+        <a className="lp-btn lp-btn--solid lp-btn--sm" href="/app" onClick={open}>
+          Open app <span aria-hidden="true">→</span>
+        </a>
+      </nav>
 
       <section className="lp-hero" aria-labelledby="lp-title">
-        <header className="lp-top">
-          <p className="lp-label">Fireworks buildathon<br />Project PlainPaper</p>
-          <p className="lp-label lp-top-mid">Vet the notice.<br />Check the receipt.</p>
-          <a className="lp-cta" href="/app" onClick={open}>
-            <OwlMark className="lp-cta-owl" /> Open PlainPaper <span aria-hidden="true">→</span>
-          </a>
-          <p className="lp-brand lp-label">
-            <OwlMark className="lp-brand-mark" />
-            <span>PlainPaper<br />/ Official paper checker</span>
+        <GlassMascot className="lp-perch lp-float" size={168} />
+
+        <div className="lp-hero-copy">
+          <p className="lp-eyebrow">
+            <span className="lp-eyebrow-dot" aria-hidden="true" /> Official letters &amp; receipts · EN · ES · ΕΛ
           </p>
-        </header>
 
-        <GlassMascot className="lp-float lp-float--crown" size={120} />
+          <h1 id="lp-title" className="lp-title">
+            <span className="lp-title-line">
+              The owl reads
+              <GlassMascot className="lp-inline lp-float lp-float--late" size={92} />
+            </span>
+            <span className="lp-title-line">
+              the <em className="lp-marker">fine print</em>
+              <GlassMascot className="lp-inline lp-float" shape="receipt" size={84} />
+            </span>
+            <span className="lp-title-line">before you pay.</span>
+          </h1>
 
-        <h1 id="lp-title" className="lp-lines">
-          <span className="lp-line lp-line--1">
-            The owl reads
-            <GlassMascot className="lp-inline lp-float" size={108} />
-          </span>
-          <span className="lp-line lp-line--2">
-            The fine print
-            <GlassMascot className="lp-inline lp-float lp-float--late" shape="receipt" size={96} />
-          </span>
-          <span className="lp-line lp-line--3">Before you pay</span>
-        </h1>
+          <p className="lp-lead">
+            PlainPaper checks official letters and receipts for traps: deadlines, bank details, phone numbers and
+            hidden instructions. Every fact points to the line on the page it came from.
+          </p>
 
-        <p className="lp-label lp-cap lp-cap--a">One careful reader<br />Every fact sourced<br />No guessed deadlines</p>
-        <p className="lp-label lp-cap lp-cap--b">PlainPaper reads<br />official letters<br />and receipts</p>
-        <GlassMascot className="lp-float lp-float--side" size={84} />
+          <div className="lp-actions">
+            <a className="lp-btn lp-btn--solid" href="/app" onClick={open}>
+              Open PlainPaper <span aria-hidden="true">→</span>
+            </a>
+            <a className="lp-btn lp-btn--ghost" href="#lp-vs">See the benchmark</a>
+          </div>
+        </div>
 
-        <p className="lp-label lp-edge lp-edge--l">Snap it</p>
-        <p className="lp-label lp-edge lp-edge--r">It checks</p>
-
-        <p className="lp-label lp-sub">Photo or paste / EN · ES · ΕΛ / Every fact linked to its line</p>
-
-        <ul className="lp-pairs lp-label" aria-label="What PlainPaper does">
-          <li>The owl<br />reads the<br />letter</li>
-          <li>The checks<br />catch the<br />traps</li>
-          <li aria-hidden="true" className="lp-slash">/</li>
-          <li>The receipt<br />meets the<br />bill</li>
-          <li>Nothing<br />sends without<br />your OK</li>
-        </ul>
-
-        <p className="lp-label lp-foot">38 letters benchmarked / 17 of 17 expected traps caught</p>
+        <div className="lp-receipt" role="region" aria-label="Checks PlainPaper runs" tabIndex={0}>
+          <ul className="lp-receipt-track">
+            {CHECKS.map((c) => (
+              <li key={c}><span aria-hidden="true">✓</span> {c}</li>
+            ))}
+          </ul>
+          {/* A second copy makes the loop seamless; screen readers hear the list once. */}
+          <ul className="lp-receipt-track" aria-hidden="true">
+            {CHECKS.map((c) => (
+              <li key={c}><span>✓</span> {c}</li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section className="lp-section" aria-labelledby="lp-how" data-reveal>
-        <p className="lp-label lp-kicker">How it works</p>
-        <h2 id="lp-how" className="lp-h2">Three moves.<br />No guessing.</h2>
+        <p className="lp-eyebrow">How it works</p>
+        <h2 id="lp-how" className="lp-h2">Three moves. <em>No guessing.</em></h2>
         <ol className="lp-steps">
           <li className="lp-step">
-            <span className="lp-step-n" aria-hidden="true">01</span>
-            <div>
-              <h3>Snap or paste the letter</h3>
-              <p>English, Spanish or Greek. A cropped or blurry page is refused, not guessed at.</p>
-            </div>
+            <span className="lp-step-n" aria-hidden="true">i.</span>
+            <h3>Snap or paste the letter</h3>
+            <p>English, Spanish or Greek. A cropped or blurry page is refused, not guessed at.</p>
           </li>
           <li className="lp-step">
-            <span className="lp-step-n" aria-hidden="true">02</span>
-            <div>
-              <h3>The owl checks every fact</h3>
-              <p>Deadlines must be printed on the page. IBANs get a checksum. Phone numbers are looked up in an official directory. Printed prompt injections are blocked and shown as a warning.</p>
-            </div>
+            <span className="lp-step-n" aria-hidden="true">ii.</span>
+            <h3>The owl checks every fact</h3>
+            <p>Deadlines must be printed on the page. IBANs get a checksum. Phone numbers are looked up in an official directory. Printed prompt injections are blocked and shown as a warning.</p>
           </li>
           <li className="lp-step">
-            <span className="lp-step-n" aria-hidden="true">03</span>
-            <div>
-              <h3>Line the receipt up with the bill</h3>
-              <p>Printed details sit side by side. You approve the reply to the issuer. Change the evidence and the old reply is withdrawn at once.</p>
-            </div>
+            <span className="lp-step-n" aria-hidden="true">iii.</span>
+            <h3>Line the receipt up with the bill</h3>
+            <p>Printed details sit side by side. You approve the reply to the issuer. Change the evidence and the old reply is withdrawn at once.</p>
           </li>
         </ol>
       </section>
 
-      <section className="lp-section lp-section--versus" aria-labelledby="lp-vs" data-reveal>
-        <p className="lp-label lp-kicker">Benchmark · 38 synthetic letters · EN ES ΕΛ</p>
-        <h2 id="lp-vs" className="lp-h2">Naive LLM<br />vs PlainPaper</h2>
+      <section className="lp-section" aria-labelledby="lp-vs" data-reveal>
+        <p className="lp-eyebrow">Benchmark · 38 synthetic letters · EN ES ΕΛ</p>
+        <h2 id="lp-vs" className="lp-h2">Naive LLM <em>vs</em> PlainPaper</h2>
         <div className="lp-table-wrap" tabIndex={0} role="region" aria-label="Benchmark results table">
           <table className="lp-table">
             <thead>
@@ -150,8 +169,8 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
       <section className="lp-section lp-close" aria-labelledby="lp-close" data-reveal>
         <GlassMascot size={132} mood="happy" />
-        <h2 id="lp-close" className="lp-h2 lp-h2--center">Hand the owl<br />your paperwork</h2>
-        <a className="lp-cta lp-cta--big" href="/app" onClick={open}>
+        <h2 id="lp-close" className="lp-h2 lp-h2--center">Hand the owl <em>your paperwork.</em></h2>
+        <a className="lp-btn lp-btn--solid lp-btn--lg" href="/app" onClick={open}>
           Open PlainPaper <span aria-hidden="true">→</span>
         </a>
         <p className="lp-fine">

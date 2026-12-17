@@ -2,8 +2,9 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import '@fontsource-variable/geist';
-import '@fontsource/bebas-neue/400.css';
-import '@fontsource/space-mono/700.css';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
+import '@fontsource/geist-mono/500.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/app.css';

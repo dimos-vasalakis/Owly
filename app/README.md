@@ -48,8 +48,8 @@ src/components/       Intake, Processing, ResultView, ActionCardView,
                       SourceDocument, ExportGate, FailureView, icons
 src/styles/           tokens.css (themes), base.css, app.css, v2.css, case.css
 src/components/landing/   the landing page at /
-src/components/design/    EquinoxGradient (WebGL ground), GlassMascot, OwlMark
-src/components/WorkspaceNavigation.tsx   icon rail + glass sidebar with the live owl
+src/components/design/    NocturneGradient (WebGL night ground), GlassMascot, OwlMark
+src/components/WorkspaceNavigation.tsx   floating glass sidebar with the live owl
 src/avatar-gen/       owl and receipt shapes (gallery/) on the vendored oba engine
 src/workspace.css     dark-glass theme for /app (skipped in high contrast)
 src/landing.css       landing page styles
