@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from 'react';
-import { FIXTURES, NOTICE_FIXTURE_ID } from '../lib/fixtures';
+import { APP_SAMPLES, NOTICE_FIXTURE_ID } from '../lib/fixtures';
 import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
@@ -16,7 +16,7 @@ interface IntakeProps {
   onCompareCase?: () => void;
 }
 
-type Fixture = (typeof FIXTURES)[number];
+type Fixture = (typeof APP_SAMPLES)[number];
 type Drawer = 'samples' | 'paste' | null;
 
 /** Outcome tag for a sample, derived from its expected result — never hand-labeled. */
@@ -25,8 +25,6 @@ function outcomeOf(f: Fixture): { label: string; tone: 'success' | 'warning' | '
   if (f.result.kind === 'failure') return { label: 'Refuses', tone: 'warning' };
   return { label: 'Full card', tone: 'success' };
 }
-
-const LANG_SHORT = { en: 'EN', es: 'ES', el: 'ΕΛ', other: '··' } as const;
 
 /**
  * Intake: one calm focal action. With photo reading on, that is the photo
@@ -254,7 +252,7 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
 
       <div id="drawer-samples" className="drawer" hidden={drawer !== 'samples'}>
         <ul className="samples" aria-label="Sample letters (fictional)">
-          {FIXTURES.map((f) => {
+          {APP_SAMPLES.map((f) => {
             const outcome = outcomeOf(f);
             return (
               <li key={f.id}>
@@ -262,7 +260,6 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
                   <span className="sample-title">{f.title}</span>
                   <span className="sample-tags">
                     <span className="sample-tag" data-tone={outcome.tone}>{outcome.label}</span>
-                    <span className="sample-lang">{LANG_SHORT[f.source.language]}</span>
                   </span>
                 </button>
               </li>

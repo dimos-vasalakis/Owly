@@ -12,9 +12,9 @@ npm run build    # typecheck + production build
 
 ### What it shows
 
-- **Intake:** paste text, upload a `.txt`, or pick one of six synthetic fixtures
-  (clean English, clean Greek, routine notice, cropped page, blurry scan,
-  conflicting deadlines).
+- **Intake:** paste text, upload a `.txt`, or pick one of the synthetic English fixtures
+  (clean notice, routine notice, cropped page, blurry scan, conflicting
+  deadlines).
 - **Processing:** visible, announced steps: read → extract → verify.
 - **Action card:** urgency in words, plain-language summary, deadline with
   day count, amounts, sender, ordered actions, "do not" list, consequence,
@@ -48,10 +48,9 @@ src/components/       Intake, Processing, ResultView, ActionCardView,
                       SourceDocument, ExportGate, FailureView, icons
 src/styles/           index.css (cascade layers + Tailwind), tokens.css (themes), base.css, app.css, v2.css, case.css, triage.css
 src/components/landing/   the landing page at /
-src/components/design/    DaylightSky (WebGL morning sky), GlassMascot, OwlMark
+src/components/design/    DaylightSky (WebGL morning sky), OwlMascot, OwlMark
 src/components/ui/        landing UI primitives (odometer, ribbon, beam, receipt printer, text decode)
 src/components/AppHeader.tsx   top bar: the live owl, the three-step stepper, display settings
-src/avatar-gen/       owl and receipt shapes (gallery/) on the vendored oba engine
 src/workspace.css     Daylight Owl app shell styles for /app (skipped in high contrast)
 src/landing.css       landing page styles
 public/               favicon and plainpaper-icon.svg (the flat owl mark)

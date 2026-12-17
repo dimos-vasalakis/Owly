@@ -40,7 +40,7 @@ npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
 1. Open `http://localhost:5188/` and choose **Try the €1,240 notice**.
-2. The notice is vetted: deadline, amount and payment reference are marked on the page, the IBAN and phone checks run, and the verdict flips to `ES` or `ΕΛ` in place.
+2. The notice is vetted: deadline, amount and payment reference are marked on the page, and the IBAN and phone checks run.
 3. Choose **I already paid: check my receipts**, then **Add the four sample receipts**. Receipt B matches. Receipt C prints `842719`, but as the bank's transaction ID; its payment reference is `842718`. D is cropped and needs a retake. E is from another month.
 4. Review the cited reply and tick the review box. Open **Demo kit** → **Swap B for decoy C**: the draft and your approval disappear immediately. **Restore B** asks for a fresh review.
 
@@ -50,7 +50,7 @@ The screen labels all of this as sample playback. The earlier single-pair compar
 
 | Step | What PlainPaper does | Where |
 |---|---|---|
-| Vet the notice | Deterministic checks on the printed text: dates printed on the page, IBAN mod-97, phone numbers against an official directory, printed instructions to the AI flagged as hostile. `EN · ES · ΕΛ` verdict copy never changes a verified fact. | `app/src/lib/verify.ts`, `iban.ts`, `traps.ts` |
+| Vet the notice | Deterministic checks on the printed text: dates printed on the page, IBAN mod-97, phone numbers against an official directory, printed instructions to the AI flagged as hostile. | `app/src/lib/verify.ts`, `iban.ts`, `traps.ts` |
 | Check the receipts | Up to five receipts read in parallel (bounded concurrency, default 4), each compared with the notice field by field: recipient, amount and currency, payment reference (distinct from bank transaction IDs), completed status and date. Each receipt gets match, conflict, retake or blocked. | `app/src/lib/case/read-batch.ts`, `triage-state.ts`, `compare.ts` |
 | Review the reply | Only a matching completed receipt unlocks a reply built from allowlisted sentences, each citing a printed line. Swapping, removing or deselecting the receipt withdraws the draft and approval synchronously, before any new read finishes. | `app/src/components/case/ResponseReview.tsx`, `triage-state.ts` |
 
@@ -240,7 +240,7 @@ The trust boundary matters: models extract and explain; deterministic code verif
   **not** in the v1 browser demo; it is proven only by the local macOS intake
   CLI (`evaluation/intake/`) and is roadmap for the product
   ([decision 0003](docs/decisions/0003-v1-text-only-browser-intake.md)).
-- English and Greek official/bureaucratic documents.
+- English official/bureaucratic documents.
 - Action card with deadline, sender, amount, required actions, consequence, evidence links.
 - Plain-language explanation at roughly grade 6 reading level.
 - Explicit uncertainty and retake/manual-review states.
@@ -289,12 +289,11 @@ tests/            node:test suites for the engine, validators and case flow
 
 | Path | What lives there |
 |------|------------------|
-| `app/src/components/landing/` | Landing page (`/`): the serif headline with glass owls, the product window, the owl coin (`OwlCoin`), benchmark, receipt printer |
-| `app/src/components/design/` | Design primitives: `DaylightSky` (WebGL morning sky), `GlassMascot`, `OwlMark` |
+| `app/src/components/landing/` | Landing page (`/`): the serif headline with the owl, the product window, how it works, benchmark, receipt printer |
+| `app/src/components/design/` | Design primitives: `DaylightSky` (WebGL morning sky), `OwlMascot` and `OwlMark` (one owl drawing in `owl-art.ts`) |
 | `app/src/components/ui/` | Landing UI primitives: odometer, text decode, border beam, infinite ribbon, receipt printer |
 | `app/src/components/AppHeader.tsx` | App chrome (`/app`): the live owl, the three-step stepper and display settings |
 | `app/src/components/` | Intake, result, source letter, export gate and the bill-and-receipt case screens |
-| `app/src/avatar-gen/` | Mascot shapes (`gallery/owl.json`, `gallery/receipt.json`) on the vendored `oba` engine |
 | `app/src/lib/` | Trust engine: extraction contract, validators, IBAN, injection, case comparison |
 | `app/src/workspace.css`, `app/src/landing.css` | Daylight app shell and the landing page materials (Tailwind utilities do the layout) |
 | `app/src/styles/` | Tokens, screen styles and `index.css`, which layers the hand-written CSS under Tailwind's utilities |
@@ -303,18 +302,16 @@ tests/            node:test suites for the engine, validators and case flow
 
 Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=`, `?mode=triage` and `?mode=case` always open the app. The direction is called **Daylight Owl**; [PRODUCT.md](PRODUCT.md) records it.
 
-- **The owl, and why:** the owl is Athena's bird, and Athens struck it on the silver tetradrachm with an olive sprig, a crescent moon and the letters ΑΘΕ. Traders took the "owls" on sight because the stamp vouched for the metal. PlainPaper reads Greek and reads money, and its owl vouches only for what it can point to on the page. The landing page strikes PlainPaper's owl on a silver coin (`OwlCoin`).
 - **Materials:** an Aegean morning sky behind white paper and white app windows, Aegean-ink text, highlighter yellow for evidence only, crimson for traps and conflicts only, silver for the owl coin and the plain-model baseline.
 - **Ground:** `DaylightSky` is a WebGL shader: pale blue sky, slow white cloud banks with peach undersides low down, a warm sun and a faint paper grain. One still frame under reduced motion; a flat fallback without WebGL.
-- **Mascot:** one animated glass owl, drawn live by the `oba` avatar engine from a single silhouette (`app/src/avatar-gen/gallery/owl.json`). In the app's top bar it sits on a small silver disc and shows the run: working while reading, waiting when the result needs your eyes, blocked on a refusal.
+- **Mascot:** one white owl in SVG (`app/src/components/design/OwlMascot.tsx`, geometry in `owl-art.ts`): ear tufts, facial disc, round amber eyes. It blinks and follows the pointer. In the app's top bar it shows the run: reading while working, head tilted when the result needs your eyes, frowning on a refusal.
 - **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
 - **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
-- **Landing:** the editorial headline with glass owls between the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, the owl coin, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
+- **Landing:** the editorial headline with the owl beside the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
 - **Accessibility:** high contrast drops the sky for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page at 390 and 1440 px, on the app in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
 
 ## Credits
 
-- Glass owl: open-bot-avatar (`oba`) by Dominik Scholz, MIT, vendored in `app/src/avatar-gen/oba/` with its LICENSE.
 - Fonts: Geist, Geist Mono and Instrument Serif (SIL OFL) via `@fontsource`.
 
 ## License

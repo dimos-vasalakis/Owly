@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { AvatarMood, AvatarState } from '../avatar-gen/entry.ts';
 import type { DisplayPrefs } from '../hooks/useDisplayPrefs';
-import { GlassMascot } from './design/GlassMascot';
+import { OwlMascot, type OwlMood, type OwlState } from './design/OwlMascot';
 import { SlidersIcon } from './icons';
 
 /** What the owl in the top bar shows, derived from the current view. */
 export interface OwlStatus {
-  state: AvatarState;
-  mood: AvatarMood;
+  state: OwlState;
+  mood: OwlMood;
   /** Short status line beside the name, e.g. "Ready". Announced politely. */
   label: string;
 }
@@ -102,7 +101,7 @@ export function AppHeader({
               onLanding();
             }}
           >
-            <GlassMascot className="bar-owl" size={40} state={owl.state} mood={owl.mood} />
+            <OwlMascot className="bar-owl" size={40} state={owl.state} mood={owl.mood} />
             <span className="brand-word">PlainPaper</span>
           </a>
           <span className="bar-status" role="status">

@@ -1,25 +1,23 @@
 import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { DaylightSky } from '../design/DaylightSky';
-import { GlassMascot } from '../design/GlassMascot';
+import { OwlMascot } from '../design/OwlMascot';
 import { OwlMark } from '../design/OwlMark';
 import { BorderBeam } from '../ui/BorderBeam';
 import { InfiniteRibbon } from '../ui/InfiniteRibbon';
 import { MechanicalOdometer } from '../ui/MechanicalOdometer';
 import { Barcode, ReceiptPrinter } from '../ui/ReceiptPrinter';
 import { TextDecode } from '../ui/TextDecode';
-import { OwlCoin } from './OwlCoin';
 import { cn } from '../../lib/cn';
 
 /**
  * PlainPaper landing page: "Daylight Owl".
  *
- * An Aegean morning sky, Athena's owl in clear glass, and white paper. The
- * hero is the editorial serif headline with glass mascots between the words
- * and the highlighter drawn across "fine print", over a white app window
- * showing the sample notice. Then: why an owl (the Athenian silver owl
- * vouched for the metal; PlainPaper's owl vouches for the numbers), how it
- * works, the benchmark, a receipt you can test, what it will never do.
+ * A morning sky, a white owl, and white paper. The hero is the editorial
+ * serif headline with the owl beside the words and the highlighter drawn
+ * across "fine print", over a white app window showing the sample notice.
+ * Then: how it works, the benchmark, a receipt you can test, what it will
+ * never do.
  *
  * Every figure is copied from README.md's benchmark table (38 synthetic
  * letters, run live 2026-12-16). Every receipt is a sample from the app
@@ -183,7 +181,6 @@ function Eyebrow({ children, className }: { children: ReactNode; className?: str
 /* ---------- Page ---------- */
 
 export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
-  const reduced = useReducedMotion();
   const [picked, setPicked] = useState<ReceiptId>('C');
   const receipt = RECEIPTS.find((r) => r.id === picked) ?? RECEIPTS[0];
 
@@ -204,9 +201,6 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
           <OwlMark className="size-5 text-ink [--owl-eye:#ffffff]" />
           PlainPaper
         </a>
-        <a href="#lp-coin" className="nav-link hidden md:inline-flex">
-          Why an owl
-        </a>
         <a href="#lp-how" className="nav-link hidden md:inline-flex">
           How it works
         </a>
@@ -224,32 +218,16 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-64 bg-gradient-to-b from-transparent to-white" />
 
         <div className="mx-auto flex max-w-[78rem] flex-col items-center px-5 text-center">
-          <Rise now>
-            <a
-              href="#lp-coin"
-              className="inline-flex items-center gap-2 rounded-full bg-white/70 py-1 pr-3 pl-1 text-[0.875rem] text-ink-2 no-underline shadow-[0_0_0_1px_rgba(13,22,38,0.08)] backdrop-blur hover:bg-white"
-            >
-              <span className="coin-chip grid size-6 place-items-center rounded-full">
-                <OwlMark className="size-3.5 text-[#5b6576] [--owl-eye:#e9edf2]" />
-              </span>
-              Athena’s owl, now reading your post
-              <span className="text-ink-3" aria-hidden="true">
-                ›
-              </span>
-            </a>
-          </Rise>
-
-          <h1 id="lp-title" className="mt-6 font-display text-[clamp(3.1rem,1.2rem+7.4vw,7.6rem)] leading-[0.94] font-normal tracking-[-0.025em] text-balance">
+          <h1 id="lp-title" className="font-display text-[clamp(3.1rem,1.2rem+7.4vw,7.6rem)] leading-[0.94] font-normal tracking-[-0.025em] text-balance">
             <span className="block">
               The owl reads
-              <GlassMascot className="hero-inline ml-[0.12em] align-[-0.06em]" size={96} />
+              <OwlMascot className="hero-inline ml-[0.12em] align-[-0.06em]" size={96} />
             </span>
             <span className="block">
               the{' '}
               <em className="marker relative inline-block px-[0.08em] italic">
                 <span className="relative z-10">fine print</span>
               </em>
-              <GlassMascot className="hero-inline hero-inline--late ml-[0.1em] align-[-0.04em]" shape="receipt" size={84} />
             </span>
             <span className="block">before you pay.</span>
           </h1>
@@ -257,7 +235,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
           <Rise now delay={0.15} className="mt-7 max-w-[38rem]">
             <p className="text-[1.1875rem] leading-[1.55] text-ink-2">
               PlainPaper reads a final payment notice for traps, finds which of your bank receipts really pays it, and drafts a careful
-              reply. Every fact is marked on the printed line. In English, Spanish and Greek.
+              reply. Every fact is marked on the printed line.
             </p>
           </Rise>
 
@@ -273,7 +251,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
         {/* The product window, with the owl perched on it */}
         <Rise now delay={0.35} className="relative mx-auto mt-16 max-w-[68rem] px-4 sm:px-6">
-          <GlassMascot className="perch perch--window absolute -top-[5.25rem] right-[8%] z-20 sm:right-[12%]" size={132} label="PlainPaper owl" />
+          <OwlMascot className="perch perch--window absolute -top-[5.25rem] right-[8%] z-20 sm:right-[12%]" size={132} label="PlainPaper owl" />
           <BorderBeam radius={22} className="shadow-[0_40px_100px_-40px_rgba(31,63,112,0.55)]">
             <figure className="m-0 overflow-hidden rounded-[22px] bg-white shadow-[0_0_0_1px_rgba(13,22,38,0.08)]" aria-label="PlainPaper checking the sample notice">
               <div className="flex items-center gap-3 border-b border-ink/8 bg-[#f7f9fc] px-4 py-3">
@@ -366,47 +344,6 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         </div>
       </section>
 
-      {/* ---------- Why an owl: the Athenian silver ---------- */}
-      <Frame>
-        <section id="lp-coin" aria-labelledby="lp-coin-title" className="grid items-center gap-12 px-6 py-20 sm:px-12 md:grid-cols-[1fr_1.05fr] md:py-28">
-          <Rise className="flex justify-center">
-            <OwlCoin size={reduced ? 320 : 360} legend="ΓΛΑΥΞ · ΑΘΗΝΑ · PLAINPAPER · CHECKED ON THE PAGE · ΑΘΕ · " className="max-w-full" />
-          </Rise>
-          <div>
-            <Rise>
-              <Eyebrow>Why an owl</Eyebrow>
-              <h2 id="lp-coin-title" className="mt-4 font-display text-[clamp(2.4rem,1.4rem+3.4vw,4rem)] leading-[1] font-normal tracking-[-0.02em] text-balance">
-                For centuries, an owl on silver meant <em className="italic">the metal was real.</em>
-              </h2>
-            </Rise>
-            <Rise delay={0.1}>
-              <p className="mt-6 max-w-[34rem] text-[1.125rem] leading-[1.6] text-ink-2">
-                Athens struck Athena’s owl on its silver tetradrachm, with an olive sprig, a crescent moon and the letters ΑΘΕ. Traders
-                around the Mediterranean took the “owls” on sight, because the stamp vouched for what was inside.
-              </p>
-              <p className="mt-4 max-w-[34rem] text-[1.125rem] leading-[1.6] text-ink-2">
-                PlainPaper’s owl makes the same promise about paper. It reads Greek, it reads money, and it only vouches for what it
-                can point to on the page. When it can’t check something, it says so.
-              </p>
-            </Rise>
-            <Rise delay={0.2}>
-              <dl className="mt-8 grid max-w-[34rem] gap-px overflow-hidden rounded-2xl bg-ink/8 shadow-[0_0_0_1px_rgba(13,22,38,0.08)] sm:grid-cols-3">
-                {[
-                  ['Owl on the coin', 'The silver is real'],
-                  ['Owl on the page', 'The figure is printed there'],
-                  ['No owl', 'Not checked, and labelled'],
-                ].map(([k, v]) => (
-                  <div key={k} className="bg-white p-4">
-                    <dt className="text-[0.8125rem] font-semibold text-ink">{k}</dt>
-                    <dd className="m-0 mt-1 text-[0.9375rem] leading-snug text-ink-3">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Rise>
-          </div>
-        </section>
-      </Frame>
-
       {/* ---------- How it works: three stages ---------- */}
       <Frame tone="marble">
         <section aria-labelledby="lp-how" className="px-6 py-20 sm:px-12 md:py-28">
@@ -434,6 +371,8 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
                 body: 'Each receipt is lined up with the notice field by field. The digit that differs is marked, and a number in the wrong field is caught.',
                 img: '/landing/receipts.webp',
                 h: 708,
+                // The capture starts mid-heading: drop its top 24px so the crop opens on the receipt cards.
+                crop: 'aspect-[1600/684] object-cover object-bottom',
                 alt: 'Four sample receipts checked against the notice: B matches, C has the right digits in the wrong field, E has a different reference, D needs a retake.',
               },
               {
@@ -456,7 +395,10 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
                         width={1600}
                         height={s.h}
                         loading="lazy"
-                        className="absolute top-5 left-5 w-[150%] max-w-none origin-top-left rounded-tl-[10px] shadow-[0_0_0_1px_rgba(13,22,38,0.08),0_12px_30px_-12px_rgba(31,63,112,0.4)] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                        className={cn(
+                          'absolute top-5 left-5 h-auto w-[180%] max-w-none origin-top-left rounded-tl-[10px] bg-white shadow-[0_0_0_1px_rgba(13,22,38,0.08),0_12px_30px_-12px_rgba(31,63,112,0.4)] transition-transform duration-500 ease-out group-hover:scale-[1.03]',
+                          s.crop,
+                        )}
                       />
                     </div>
                     <div className="flex flex-1 flex-col gap-2 p-6">
@@ -480,7 +422,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         <section aria-labelledby="lp-bench" className="grid gap-14 px-6 py-20 sm:px-12 md:grid-cols-[0.9fr_1.1fr] md:py-28">
           <div>
             <Rise>
-              <Eyebrow>Benchmark · 38 synthetic letters · EN ES ΕΛ</Eyebrow>
+              <Eyebrow>Benchmark · 38 synthetic letters</Eyebrow>
               <h2 id="lp-bench" className="mt-4 font-display text-[clamp(2.4rem,1.4rem+3.4vw,4rem)] leading-[1] font-normal tracking-[-0.02em] text-balance">
                 Every expected trap caught.
               </h2>
@@ -642,7 +584,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         <DaylightSky className="absolute! inset-0 -z-10" />
         <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-white to-transparent" />
         <div className="mx-auto flex max-w-[78rem] flex-col items-center px-6 pt-28 pb-16 text-center">
-          <GlassMascot size={132} mood="happy" className="perch" />
+          <OwlMascot size={132} mood="happy" className="perch" />
           <h2 id="lp-close" className="mt-6 font-display text-[clamp(2.6rem,1.4rem+4.2vw,5rem)] leading-[0.98] font-normal tracking-[-0.025em]">
             Hand the owl <em className="italic">your paperwork.</em>
           </h2>
@@ -678,7 +620,6 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
               <span>React, Vite, Tailwind and Motion</span>
             </FootCol>
             <FootCol title="Credits">
-              <span>Glass owl: open-bot-avatar by Dominik Scholz, MIT</span>
               <span>Type: Instrument Serif, Geist, Geist Mono (OFL)</span>
             </FootCol>
             <p className="text-[0.875rem] text-ink-3 sm:col-span-2 lg:col-span-4">Fictional demo letters only. Not legal or financial advice.</p>

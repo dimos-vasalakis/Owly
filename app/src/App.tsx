@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExtractStep } from './lib/extract';
 import { extract, resolveExtraction } from './lib/extract';
-import { FIXTURES, NOTICE_FIXTURE_ID } from './lib/fixtures';
+import { APP_SAMPLES, NOTICE_FIXTURE_ID } from './lib/fixtures';
 import type { ExtractionResult, IntakeInput } from './lib/types';
 import { createNoticeHandoffPayload } from './lib/case/handoff';
 import { CASE_FIXTURES } from '../../tests/case-fixtures.ts';
@@ -62,7 +62,7 @@ function initialViewFromLocation(): View {
   if (typeof window === 'undefined') return { name: 'intake' };
   const params = new URLSearchParams(window.location.search);
   const sampleId = params.get('sample');
-  if (sampleId && FIXTURES.some((f) => f.id === sampleId)) {
+  if (sampleId && APP_SAMPLES.some((f) => f.id === sampleId)) {
     return { name: 'intake' };
   }
   const mode = params.get('mode');
@@ -201,7 +201,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('sample');
-    if (!id || !FIXTURES.some((f) => f.id === id)) return;
+    if (!id || !APP_SAMPLES.some((f) => f.id === id)) return;
     // &fast=1 skips the simulated latency; same validator path as the UI.
     const input = { kind: 'fixture', fixtureId: id } as const;
     if (params.get('fast') === '1') {

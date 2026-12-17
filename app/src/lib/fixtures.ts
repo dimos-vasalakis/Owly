@@ -587,6 +587,12 @@ export const FIXTURES: Fixture[] = [
   ),
 ];
 
+/**
+ * The samples the app offers (sample drawer and ?sample= links): English letters, plus the
+ * unreadable-file sample. The Greek letter stays in FIXTURES for the tests and the live matrix.
+ */
+export const APP_SAMPLES: Fixture[] = FIXTURES.filter((f) => f.source.language === 'en' || f.source.language === 'other');
+
 export function getFixture(id: string): Fixture | undefined {
   return FIXTURES.find((f) => f.id === id);
 }

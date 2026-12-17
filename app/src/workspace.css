@@ -1,6 +1,6 @@
 /* Workspace: the app on the Daylight ground ("Daylight Owl").
    An Aegean morning sky behind one white app window, like a sheet of paper
-   laid out in the sun. One bar on the sky (the live glass owl, the
+   laid out in the sun. One bar on the sky (the live owl, the
    three-step journey, display settings) and one window for the work. The
    window is near-opaque so text contrast never depends on what moves behind
    it. Colour is spent on state only: highlighter yellow for evidence,
@@ -76,14 +76,15 @@ body:has(.ws) { background: #dcebf8; }
   font-weight: 400;
   letter-spacing: -0.005em;
 }
-/* The live owl sits on a small silver disc, like the owl coin, so clear
-   glass still reads against the pale sky. */
+/* The live owl sits on a small pale-blue disc, so the white owl reads
+   against the sky and the white bar alike. */
 .bar-owl {
   width: 40px;
   height: 40px;
+  padding: 3px 4px 4px;
   flex: none;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #ffffff, #eef1f5 55%, #d5dbe3);
+  background: radial-gradient(circle at 35% 28%, #f4f8fd, #dfe8f3 60%, #c6d3e3);
   box-shadow: 0 0 0 1px rgba(61, 71, 87, 0.18), 0 6px 14px -6px rgba(31, 63, 112, 0.45);
 }
 [data-contrast='high'] .bar-owl { background: #000; box-shadow: 0 0 0 1px #fff; }

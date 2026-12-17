@@ -1,7 +1,7 @@
 /* Landing page ("Daylight Owl"): the parts Tailwind utilities don't say well.
    Layout and spacing live in Landing.tsx as utilities; this file holds the
-   materials: the highlighter stroke, glass perches, the silver coin and
-   odometer, the till and its paper, the border beam and the ribbon track.
+   materials: the highlighter stroke, the owl perches, the odometer, the
+   till and its paper, the border beam and the ribbon track.
    Everything that moves is still under prefers-reduced-motion. */
 
 .lp { --lp-ease: cubic-bezier(0.23, 1, 0.32, 1); }
@@ -67,7 +67,7 @@
 }
 @keyframes lp-draw { from { transform: skewX(-6deg) scaleX(0); } }
 
-/* Glass mascots between the words, bobbing out of step. */
+/* The owl beside the headline and on its perches, bobbing gently. */
 .lp .hero-inline {
   display: inline-block;
   width: 0.78em !important;
@@ -76,7 +76,6 @@
 }
 .lp .hero-inline,
 .lp .perch { animation: lp-bob 6s ease-in-out infinite; }
-.lp .hero-inline--late { animation-delay: -2.4s; }
 .lp .perch { filter: drop-shadow(0 18px 24px rgba(31, 63, 112, 0.28)); }
 @media (max-width: 40rem) {
   .lp .perch--window { width: 88px !important; height: 88px !important; top: -3.5rem !important; }
@@ -95,11 +94,6 @@
 }
 @keyframes lp-hl { from { background-size: 0% 100%; } }
 .lp .mono-num { white-space: nowrap; }
-
-.lp .coin-chip {
-  background: radial-gradient(circle at 35% 30%, #ffffff, #d9dee5 55%, #9aa3af);
-  box-shadow: inset 0 0 0 1px rgba(77, 88, 104, 0.35);
-}
 
 /* ---------- Ribbons ---------- */
 
@@ -138,11 +132,6 @@
 }
 .lp .frame::before { left: -4.5px; }
 .lp .frame::after { right: -4.5px; }
-
-/* ---------- Owl coin ---------- */
-
-.lp .coin-float { animation: lp-coin 8s ease-in-out infinite; }
-@keyframes lp-coin { 50% { transform: translateY(-10px); } }
 
 /* ---------- Odometer ---------- */
 
@@ -246,7 +235,6 @@
   .lp .stamp,
   .lp .hero-inline,
   .lp .perch,
-  .lp .coin-float,
   .ribbon-track,
   .beam { animation: none; }
 }

@@ -1,14 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 6 84 88">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".55" stop-color="#e9eefb"/>
-      <stop offset="1" stop-color="#b9c6e6"/>
-    </linearGradient>
-  </defs>
-  <path d="M50 86C48 89 45 91 41 91C37 91 35 89 34 87C25 84 19 75 19 62C19 52 21 45 24 39C22 32 18 22 13 12C21 15 29 20 35 25C40 23 45 24 50 29C55 24 60 23 65 25C71 20 79 15 87 12C82 22 78 32 76 39C79 45 81 52 81 62C81 75 75 84 66 87C65 89 63 91 59 91C55 91 52 89 50 86ZM45.5 51.5L50 61L54.5 51.5C52.5 52.8 47.5 52.8 45.5 51.5Z" fill="url(#g)" fill-rule="nonzero" stroke="#27324f" stroke-opacity=".45" stroke-width="2.4" stroke-linejoin="round"/>
-  <ellipse cx="38.5" cy="43" rx="3.4" ry="7" fill="#141826"/>
-  <ellipse cx="61.5" cy="43" rx="3.4" ry="7" fill="#141826"/>
-  <circle cx="39.5" cy="39.5" r="1.2" fill="#fff"/>
-  <circle cx="62.5" cy="39.5" r="1.2" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="10 4 80 90">
+  <path d="M50 15C57 15 63 16 68 18C71 14 74 10 78 7C79 12 79 18 77.5 23C83.5 30 86 40 86 52C86 73 75 89 50 90C25 89 14 73 14 52C14 40 16.5 30 22.5 23C21 18 21 12 22 7C26 10 29 14 32 18C37 16 43 15 50 15Z" fill="#121a2b"/>
+  <circle cx="38" cy="41" r="9" fill="#ffd34d"/>
+  <circle cx="62" cy="41" r="9" fill="#ffd34d"/>
+  <circle cx="38" cy="41" r="4.6" fill="#121a2b"/>
+  <circle cx="62" cy="41" r="4.6" fill="#121a2b"/>
+  <path d="M46.8 49.5C48.5 48.2 51.5 48.2 53.2 49.5L50.6 56.2C50.3 57 49.7 57 49.4 56.2Z" fill="#ffd34d"/>
 </svg>
