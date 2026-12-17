@@ -4,8 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
-import { findEvidence, validateCard } from '../src/web/src/lib/verify.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
+import { findEvidence, validateCard } from '../app/src/lib/verify.ts';
 
 const clean = getFixture('en-insurance-denial-clean')!;
 

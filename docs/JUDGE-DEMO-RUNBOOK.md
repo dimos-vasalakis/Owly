@@ -27,7 +27,7 @@ exact line it read, refuses to guess, and says when a letter is a trap."
 2. **Run the app** (two terminals, from the repo root):
    ```sh
    VITE_PLAINPAPER_JUDGE_PHOTO=1 node --env-file=.env scripts/live-server.ts
-   VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix src/web run dev -- --port 5188 --strictPort
+   VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix app run dev -- --port 5188 --strictPort
    ```
    Open `http://127.0.0.1:5188/`. The bottom of the start screen must say
    "Live reading on".

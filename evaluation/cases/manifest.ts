@@ -17,13 +17,13 @@
  * - Strictly fictional organizations, banks, amounts, references, and transaction IDs.
  *   Zero real personal or account data.
  */
-import type { PhotoLine } from '../../src/web/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../../app/src/lib/photo-geometry.ts';
 import type {
   CaseDetectedRole,
   CaseDocumentRole,
   CaseFindingRuleId,
   CaseVerdict,
-} from '../../src/web/src/lib/case/types.ts';
+} from '../../app/src/lib/case/types.ts';
 import type { RawCaseExtraction } from '../../scripts/lib/case-anchor.ts';
 
 export const CASE_BENCHMARK_MANIFEST_VERSION = 'v3-cases-heldout/1.0' as const;

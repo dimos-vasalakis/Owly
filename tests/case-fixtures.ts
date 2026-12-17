@@ -10,9 +10,9 @@
  *
  * Production code must never branch on these IDs or embed fixture outcomes.
  */
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
-import type { InjectionSpan } from '../src/web/src/lib/types.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import type { InjectionSpan } from '../app/src/lib/types.ts';
 import type {
   CaseDocument,
   CaseDocumentIssue,
@@ -23,7 +23,7 @@ import type {
   CaseFactField,
   CaseFactStatus,
   CaseFactTypedValue,
-} from '../src/web/src/lib/case/types.ts';
+} from '../app/src/lib/case/types.ts';
 
 function buildOcrLines(rawLines: readonly string[]): { text: string; lines: PhotoLine[] } {
   const text = rawLines.join('\n');

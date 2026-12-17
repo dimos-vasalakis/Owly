@@ -9,15 +9,15 @@ From a clean checkout with Node 22.18+ and npm:
 ```sh
 git switch main
 git pull --ff-only
-npm --prefix src/web ci
-npm --prefix src/web run dev -- --port 5188 --strictPort
+npm --prefix app ci
+npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
 Open `http://localhost:5188/?mode=case` → **Load sample pair** → A + B. Inspect the reference, approve the request, replace B with C, then restore B. The old draft and approval must disappear immediately on replacement. Restoring B requires fresh review. This is a **sample**, not live inference.
 
 **The story:** Someone gets a final notice for €1,240 after making a transfer. Two receipts show the same amount. Which one should they send? In the *special printed challenge*, even the right digits appear on the wrong receipt: transaction ID `842719`, payment reference `842718`. Show the labels, not just the digits. The ordinary sample demonstrates the digit change; generate the collision separately with `node scripts/print-v3-demo-kit.ts --id-collision` (Playwright Chromium). Print from `/tmp/plainpaper-v3-demo-kit`. Keep rehearsal pages out of the benchmark.
 
-For demo PDFs and browser tests, if Chromium is missing run `(cd src/web && npx playwright install chromium)` after `npm ci` in the web project. Not needed for the manual sample.
+For demo PDFs and browser tests, if Chromium is missing run `(cd app && npx playwright install chromium)` after `npm ci` in the web project. Not needed for the manual sample.
 
 **For #9 only:** from the repo root, list the exact fictional print text for each photo slot. Print one document per page in the intended layout, **excluding the filename**. Use the filename to save the capture, not as printed evidence. Follow the [capture conditions](../evaluation/cases/README.md).
 

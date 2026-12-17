@@ -1,11 +1,11 @@
 ---
 version: 1
 slug: "src-web"
-primary_target: "src/web"
+primary_target: "app"
 related_targets: []
 ---
 
-# PlainPaper web app (src/web)
+# PlainPaper web app (app)
 
 Scope: every screen of the web app: intake, processing, result (action card + source letter), failure/refusal states, guided appeal workflow, export gate, header and display settings.
 Mode: operate.

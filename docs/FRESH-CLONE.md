@@ -8,12 +8,12 @@ macOS 26.3, npm 11.21.3. Node 26.14.0, plus the minimum version 22.18.0 via
 
 | Step | Command | Node 26.14 | Node 22.18 |
 | --- | --- | --- | --- |
-| Install web deps | `npm --prefix src/web ci` | OK | — |
+| Install web deps | `npm --prefix app ci` | OK | — |
 | Tests (old command) | `node --test tests/` | 33/33 pass | **FAIL**: `Cannot find module …/tests` |
 | Tests (fixed) | `npm test` → `node --test tests/*.test.ts` | 33/33 pass | 33/33 pass |
 | Evaluation | `node scripts/evaluate.ts` | PASS 11/11 | PASS |
 | Workflow | `node scripts/workflow-run.ts` | PASS | — |
-| Web build | `npm --prefix src/web run build` | OK | — |
+| Web build | `npm --prefix app run build` | OK | — |
 | Intake self-test (macOS) | `node scripts/intake.ts self-test --receipt <dir>` | 5/5 PASS (compiles Swift helper on first run) | — |
 | Live harness, no key | `node scripts/fireworks-extract.ts` | exits 3 with a clear "BLOCKED" message | — |
 | Negative control | `node scripts/fireworks-extract.ts --mock-malformed` | PASS | — |

@@ -165,7 +165,7 @@ async function newPage(browser, viewport = { width: 1280, height: 900 }, query =
     if (msg.type() === 'error') consoleErrors.push({ url: page.url(), text: msg.text() });
   });
   page.on('pageerror', (err) => consoleErrors.push({ url: page.url(), text: String(err) }));
-  await page.goto(`${BASE}/${query}`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/app${query}`, { waitUntil: 'networkidle' });
   return { context, page };
 }
 
@@ -364,7 +364,7 @@ const main = async () => {
     await openSample(page, /Insurance denial, clean scan/, /Insurance claim decision/);
     await screenshot(page, 'narrow-width');
     await axeRun(page, 'result-narrow-width', { sample: 'en-insurance-denial-clean', overflow: await overflow(page) });
-    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
     await screenshot(page, 'narrow-width-intake');
     await context.close();
   }

@@ -20,7 +20,7 @@ import {
   renderEnvelopeGuideHtml,
   renderSheetHtml,
 } from '../scripts/print-v3-demo-kit.ts';
-import type { CaseDocument } from '../src/web/src/lib/case/types.ts';
+import type { CaseDocument } from '../app/src/lib/case/types.ts';
 
 test('the optional wrong-field challenge puts the selected reference in the transaction ID only', () => {
   const options = parseCliArgs(['--id-collision', '--ref', '007582']);

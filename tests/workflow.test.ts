@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CONTRACT_VERSION, toEnvelope, validateEnvelope } from '../src/web/src/lib/contract.ts';
-import { resolveExtraction } from '../src/web/src/lib/extract.ts';
-import { FIXTURES } from '../src/web/src/lib/fixtures.ts';
+import { CONTRACT_VERSION, toEnvelope, validateEnvelope } from '../app/src/lib/contract.ts';
+import { resolveExtraction } from '../app/src/lib/extract.ts';
+import { FIXTURES } from '../app/src/lib/fixtures.ts';
 import {
   MOCK_APPEAL_PORTAL,
   MOCK_APPEAL_PORTAL_CHANGED,
   planFromEnvelope,
   policyGate,
   runWorkflow,
-} from '../src/web/src/lib/workflow.ts';
+} from '../app/src/lib/workflow.ts';
 
 const TODAY = new Date('2026-12-15T12:00:00Z');
 const envelopeFor = (id: string) => toEnvelope(resolveExtraction({ kind: 'fixture', fixtureId: id }, TODAY));
@@ -142,7 +142,7 @@ test('e2e: refused document never reaches the portal', () => {
 });
 
 test('receipt labels are plain language', async () => {
-  const { describeAction } = await import('../src/web/src/lib/workflow.ts');
+  const { describeAction } = await import('../app/src/lib/workflow.ts');
   assert.equal(describeAction('fill:claim_number'), 'Fill in “Claim number”');
   assert.equal(describeAction('submit'), 'Send the appeal');
 });

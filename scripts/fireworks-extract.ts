@@ -13,8 +13,8 @@ import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
-import { validateCard, validateSchema } from '../src/web/src/lib/verify.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
+import { validateCard, validateSchema } from '../app/src/lib/verify.ts';
 import { MissingKeyError, extractLive, interpret } from './lib/live.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');

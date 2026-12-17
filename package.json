@@ -8,7 +8,7 @@
     "test": "node --test tests/*.test.ts",
     "evaluate": "node scripts/evaluate.ts",
     "intake": "node scripts/intake.ts",
-    "build:web": "npm --prefix src/web run build",
+    "build:web": "npm --prefix app run build",
     "smoke": "node scripts/smoke-web.mjs",
     "workflow": "node scripts/workflow-run.ts"
   },

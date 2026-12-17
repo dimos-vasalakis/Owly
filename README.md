@@ -1,6 +1,32 @@
-# PlainPaper Access
+<p align="center">
+  <img src="app/public/plainpaper-icon.svg" alt="PlainPaper owl logo" height="96">
+</p>
 
-Public build repository for the **Fireworks Ultra-fast Buildathon**, Indie track, Open + Closed.
+<h1 align="center">PlainPaper Access</h1>
+
+<p align="center"><b>The owl reads the fine print before you pay.</b></p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/buildathon-Fireworks%20Ultra--fast-ff7a2f" alt="Fireworks Ultra-fast Buildathon">
+  <img src="https://img.shields.io/badge/track-Indie-2f6bff" alt="Indie track">
+  <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20ES%20%C2%B7%20%CE%95%CE%9B-555" alt="EN, ES, EL">
+  <img src="https://img.shields.io/badge/license-MIT-222" alt="MIT license">
+</p>
+
+<p align="center">Public build repository for the <b>Fireworks Ultra-fast Buildathon</b>, Indie track, Open + Closed.</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page with glass owls over a dusk gradient"></td>
+    <td width="50%"><img src="docs/img/app.png" alt="PlainPaper app: verdict on the left, the original letter on the right"></td>
+  </tr>
+  <tr>
+    <td align="center">Landing page (<code>/</code>)</td>
+    <td align="center">App (<code>/app</code>)</td>
+  </tr>
+</table>
+
+**Contents:** [Try it](#try-the-two-document-check) | [Single letter](#single-letter-mode) | [Benchmark](#benchmark-naive-llm-vs-plainpaper-v2) | [Run locally](#run-locally) | [Design](#design) | [Repo map](#repository-map) | [Credits](#credits)
 
 **Vet the notice. Check the receipt.** PlainPaper vets confusing official notices for traps (verified deadlines, IBAN checksums, sourced phone checks, prompt-injection blocking, and `EN · ES · ΕΛ` ink-locked reading), compares printed bill and receipt details side by side, and helps you ask the issuer whether a payment was credited. Change the evidence and the old reply is withdrawn immediately.
 
@@ -11,8 +37,8 @@ Public build repository for the **Fireworks Ultra-fast Buildathon**, Indie track
 From the repository root with Node 22.18+ and npm:
 
 ```sh
-npm --prefix src/web ci
-npm --prefix src/web run dev -- --port 5188 --strictPort
+npm --prefix app ci
+npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
 Open `http://localhost:5188/?mode=case` or choose **Compare a bill & receipt** on the home screen. Open **Load sample pair**, select A + B, inspect the payment reference and approve the reply. Swap to C. The last digit changes from 9 to 8; the draft and approval disappear. Restore B and review again. Samples require no key, OCR or model call.
@@ -21,7 +47,7 @@ Open `http://localhost:5188/?mode=case` or choose **Compare a bill & receipt** o
 
 ```sh
 VITE_PLAINPAPER_JUDGE_PHOTO=1 node --env-file=.env scripts/live-server.ts
-VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix src/web run dev -- --port 5188 --strictPort
+VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
 Open `http://127.0.0.1:5188/?mode=case`. Use Paper Lab to generate images or run `node scripts/print-v3-demo-kit.ts --id-collision` with Playwright Chromium installed. Print the sheets from `/tmp/plainpaper-v3-demo-kit`, photograph them and upload A and B, then replace B with C. On this special C, the bill reference really appears, but as the **bank transaction ID**. The payment reference differs. Try `--ref 007582` to change the test value.
@@ -87,7 +113,7 @@ Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH
 
 - Phase 1 research: complete.
 - Concept direction: decided in [decision 0002](docs/decisions/0002-plainpaper-plus-action.md).
-- Product build: core demo implemented in `src/web/` — accessible action card,
+- Product build: core demo implemented in `app/` — accessible action card,
   deterministic validators, hostile-document defenses, 11 synthetic fixtures.
 - Local intake: PDF text and image OCR proven on macOS via PDFKit + Vision
   (`evaluation/intake/`).
@@ -111,8 +137,8 @@ evaluation. Verified from a fresh clone: [`docs/FRESH-CLONE.md`](docs/FRESH-CLON
 
 ```sh
 # Web demo (sample letters work without any key)
-npm --prefix src/web ci
-npm --prefix src/web run dev        # http://localhost:5188
+npm --prefix app ci
+npm --prefix app run dev        # http://localhost:5188
 
 # Tests (Node 22.18+; uses native TypeScript stripping)
 npm test
@@ -137,7 +163,7 @@ pasted letters. To read pasted text with a live model:
 
 ```sh
 FIREWORKS_API_KEY=... node scripts/live-server.ts   # terminal 1, 127.0.0.1:8787
-npm --prefix src/web run dev                        # terminal 2, proxies /api
+npm --prefix app run dev                        # terminal 2, proxies /api
 ```
 
 The key stays in the proxy process. Pasted text goes to the Fireworks API for
@@ -240,9 +266,37 @@ docs/research/    forensic research and competitive intelligence
 docs/decisions/   architecture and campaign decisions
 samples/          synthetic fixture guidance and safe sample documents
 evaluation/       benchmark fixtures, results, screenshots, receipts
-src/              application implementation
+docs/img/         README screenshots
+app/              the web app (Vite + React + TypeScript), see app/README.md
 scripts/          reproducible local verification and evaluation scripts
+tests/            node:test suites for the engine, validators and case flow
 ```
+
+| Path | What lives there |
+|------|------------------|
+| `app/src/components/landing/` | Landing page (`/`): display lines, glass mascots, benchmark table |
+| `app/src/components/design/` | Design primitives: `EquinoxGradient` (WebGL ground), `GlassMascot`, `OwlMark` |
+| `app/src/components/WorkspaceNavigation.tsx` | App chrome (`/app`): icon rail and the glass sidebar with the live owl |
+| `app/src/components/` | Intake, result, source letter, export gate and the bill-and-receipt case screens |
+| `app/src/avatar-gen/` | Mascot shapes (`gallery/owl.json`, `gallery/receipt.json`) on the vendored `oba` engine |
+| `app/src/lib/` | Trust engine: extraction contract, validators, IBAN, injection, case comparison |
+| `app/src/workspace.css`, `app/src/landing.css` | Dark-glass theme for the app and the landing page styles |
+| `app/src/styles/` | Base tokens and screen styles, including high-contrast and large-text modes |
+
+## Design
+
+Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=` and `?mode=case` always open the app.
+
+- **Ground:** `EquinoxGradient` is a WebGL shader. It draws a night-navy to cobalt to apricot to ember gradient with domain-warped noise, a faint hatch and film grain. It shows one still frame under reduced motion and pauses when hidden. If WebGL is missing, a CSS gradient stands in.
+- **Mascot:** the owl is one silhouette path plus an eye pair (`app/src/avatar-gen/gallery/owl.json`), drawn as live glass by the `oba` avatar engine. Its eyes follow the pointer. In the app sidebar it shows the run: it works while reading, waits when a card needs your eyes, and is blocked on a refusal.
+- **Type:** Bebas Neue for the landing display lines and Space Mono for the small labels. Both are self-hosted through `@fontsource`. The app keeps Geist and the serif letter face.
+- **Accessibility:** high-contrast mode drops the gradient and glass for pure black and white. The letter always stays on white paper. Text colours on glass are solid, not alpha. axe reports 0 violations on the landing page (desktop, phone, high contrast) and on every screen in `scripts/a11y-audit.mjs`.
+
+## Credits
+
+- Design direction reverse-engineered from [Arcy](https://github.com/trusebass/Arcy-ArcticHack26) (ArcticHack26): the dusk-gradient ground, glass mascots, condensed display type with mono labels, and the rail-plus-glass-sidebar app shell. Arcy's ghost is an owl here. The landing page, gradient shader and app shell are new code.
+- Glass mascots: open-bot-avatar (`oba`) by Dominik Scholz, MIT, vendored in `app/src/avatar-gen/oba/` with its LICENSE.
+- Fonts: Geist, Bebas Neue and Space Mono via `@fontsource`.
 
 ## License
 

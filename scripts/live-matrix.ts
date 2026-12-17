@@ -15,7 +15,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
 import { BASE_URL, MissingKeyError, extractLive } from './lib/live.ts';
 
 const IS_FIREWORKS = BASE_URL.startsWith('https://api.fireworks.ai/');

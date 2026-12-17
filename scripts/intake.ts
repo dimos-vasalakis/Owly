@@ -18,8 +18,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkTextQuality, intakePastedText } from '../src/web/src/lib/intake.ts';
-import type { IntakeResult } from '../src/web/src/lib/intake.ts';
+import { checkTextQuality, intakePastedText } from '../app/src/lib/intake.ts';
+import type { IntakeResult } from '../app/src/lib/intake.ts';
 import { runHelperSync } from './lib/intake-helper.ts';
 import type { HelperReply } from './lib/intake-helper.ts';
 import { ocrPhotoBuffer } from './lib/photo-ocr.ts';

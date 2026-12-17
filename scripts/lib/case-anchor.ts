@@ -12,13 +12,13 @@
  *   - Payment references preserve leading zeros and never fuzzy-correct `O`↔`0`.
  *   - `transaction_id` is kept strictly separate from `payment_reference`.
  */
-import { mapSpanToPhotoLines, sanitizePhotoLines } from '../../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../../src/web/src/lib/photo-geometry.ts';
-import { foldAccents } from '../../src/web/src/lib/text-fold.ts';
+import { mapSpanToPhotoLines, sanitizePhotoLines } from '../../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../../app/src/lib/photo-geometry.ts';
+import { foldAccents } from '../../app/src/lib/text-fold.ts';
 import {
   CASE_DETECTED_ROLES,
   CASE_FACT_FIELDS,
-} from '../../src/web/src/lib/case/types.ts';
+} from '../../app/src/lib/case/types.ts';
 import type {
   CaseDetectedRole,
   CaseDocumentIssue,
@@ -27,7 +27,7 @@ import type {
   CaseFactField,
   CaseFactTypedValue,
   CasePaymentStatusValue,
-} from '../../src/web/src/lib/case/types.ts';
+} from '../../app/src/lib/case/types.ts';
 
 export interface RawCaseFactCandidate {
   field: CaseFactField;

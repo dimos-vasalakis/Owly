@@ -105,7 +105,7 @@ Browser memory (React CaseState + Blob URLs; no localStorage/IndexedDB/cookies)
   │  POST /api/case/read  (raw JPEG/PNG bytes + x-plainpaper-case-role header)
   ▼
 Vite dev proxy  explicit route /api/case/read → 127.0.0.1:8787
-  (gated on VITE_PLAINPAPER_JUDGE_PHOTO=1 + host 127.0.0.1 in src/web/vite.config.ts;
+  (gated on VITE_PLAINPAPER_JUDGE_PHOTO=1 + host 127.0.0.1 in app/vite.config.ts;
    API key never reaches the browser)
   ▼
 Local loopback proxy (scripts/live-server.ts, bound to 127.0.0.1 only)

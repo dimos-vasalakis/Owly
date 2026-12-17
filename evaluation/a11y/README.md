@@ -31,7 +31,7 @@ production build:
 
 ```sh
 npm run build:web
-python3 -m http.server 5188 --directory src/web/dist
+python3 -m http.server 5188 --directory app/dist
 NODE_PATH=/path/to/node_modules node scripts/a11y-audit.mjs
 NODE_PATH=/path/to/node_modules node scripts/a11y-tab-probe.mjs after-fix
 ```

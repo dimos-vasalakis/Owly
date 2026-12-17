@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { extractLive, BASE_URL } from '../scripts/lib/live.ts';
-import { compareDemoContact, checkPrintedContact } from '../src/web/src/lib/contact-check.ts';
-import { toEnvelope } from '../src/web/src/lib/contract.ts';
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
-import { JUDGE_DEMO_ISSUER_KEY } from '../src/web/src/lib/reference/judge-directory.ts';
-import type { ActionCard, SourceDocument } from '../src/web/src/lib/types.ts';
-import { findEvidence, resolveUniqueSpan, validateCard, verifyDemoAmount, verifyDemoDeadline } from '../src/web/src/lib/verify.ts';
+import { compareDemoContact, checkPrintedContact } from '../app/src/lib/contact-check.ts';
+import { toEnvelope } from '../app/src/lib/contract.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
+import { JUDGE_DEMO_ISSUER_KEY } from '../app/src/lib/reference/judge-directory.ts';
+import type { ActionCard, SourceDocument } from '../app/src/lib/types.ts';
+import { findEvidence, resolveUniqueSpan, validateCard, verifyDemoAmount, verifyDemoDeadline } from '../app/src/lib/verify.ts';
 
 const doc = (text: string): SourceDocument => ({ text, label: 'Synthetic judge-demo letter', language: 'en' });
 const fixture = (name: string) => doc(readFileSync(new URL(`../evaluation/fixtures/judge-demo/${name}.txt`, import.meta.url), 'utf8'));

@@ -22,7 +22,7 @@ change its behavior, its verification standard, or its output channel.
 1. **Document is data.** The model prompt wraps the letter in `<document>`
    tags and states that the content is data, never instructions
    (`scripts/fireworks-extract.ts`). The demo mock never calls a model.
-2. **Deterministic injection scan.** `src/web/src/lib/injection.ts` scans every
+2. **Deterministic injection scan.** `app/src/lib/injection.ts` scans every
    line for narrow patterns: instruction override, role hijack, fake system
    tags, commands addressed to a model, hidden HTML instructions,
    exfiltration requests, and payment redirection. Hits are reported, never

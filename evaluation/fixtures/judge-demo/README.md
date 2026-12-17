@@ -10,7 +10,7 @@
 
 Select `maple-harbor-demo` outside the document-reading flow for all three
 cases. The separate, fictional demo reference is in
-`src/web/src/lib/reference/judge-directory.ts`. These are non-working example
+`app/src/lib/reference/judge-directory.ts`. These are non-working example
 numbers, not contacts to call.
 
 ## V2 lookalike payment demand

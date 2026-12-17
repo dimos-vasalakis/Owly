@@ -13,15 +13,15 @@ import {
   parseEuroInputToCents,
   renderPaperLabPngBlob,
   renderPaperLabToCanvas,
-} from '../src/web/src/lib/case/paper-lab-render.ts';
-import type { PaperLabConfig } from '../src/web/src/lib/case/paper-lab-render.ts';
-import { readCaseDocument, releaseCaseDocumentMedia } from '../src/web/src/lib/case/read.ts';
+} from '../app/src/lib/case/paper-lab-render.ts';
+import type { PaperLabConfig } from '../app/src/lib/case/paper-lab-render.ts';
+import { readCaseDocument, releaseCaseDocumentMedia } from '../app/src/lib/case/read.ts';
 import {
   CASE_CONTRACT_VERSION,
   CASE_READ_ENDPOINT,
   CASE_ROLE_HEADER,
-} from '../src/web/src/lib/case/types.ts';
-import type { CaseReadApiResponse } from '../src/web/src/lib/case/types.ts';
+} from '../app/src/lib/case/types.ts';
+import type { CaseReadApiResponse } from '../app/src/lib/case/types.ts';
 
 /* ------------------------------------------------------------------------- */
 /* Helpers                                                                   */

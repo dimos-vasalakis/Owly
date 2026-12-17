@@ -33,7 +33,7 @@ import { resolve } from 'node:path';
 
 import { createLiveServer, LIVE_HOST } from './live-server.ts';
 
-const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const axePath = require.resolve('axe-core/axe.min.js');
 
@@ -394,7 +394,7 @@ try {
 
   viteProc = spawn(
     'npm',
-    ['--prefix', 'src/web', 'run', 'dev', '--', '--port', String(vitePort), '--strictPort'],
+    ['--prefix', 'app', 'run', 'dev', '--', '--port', String(vitePort), '--strictPort'],
     {
       env: { ...process.env, VITE_PLAINPAPER_JUDGE_PHOTO: '1', PLAINPAPER_PROXY_PORT: proxyPort },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -431,7 +431,7 @@ try {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     // 1. Entry from V2 Intake → Case Workspace
-    await page.goto(BASE_URL, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE_URL}app`, { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: /Compare a bill & receipt/i }).click();
     await page.getByRole('heading', { name: 'Does this receipt belong to this bill?' }).waitFor();
     assert.ok(page.url().includes('?mode=case'), 'Expected ?mode=case in URL');

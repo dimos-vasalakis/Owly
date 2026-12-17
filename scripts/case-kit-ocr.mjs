@@ -4,7 +4,7 @@ import { anchorAndVerifyCaseFacts } from './lib/case-anchor.ts';
 import { ocrPhotoBuffer } from './lib/photo-ocr.ts';
 import { buildV3DemoKitSheets, renderSheetHtml } from './print-v3-demo-kit.ts';
 
-const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const browser = await chromium.launch();
 try {

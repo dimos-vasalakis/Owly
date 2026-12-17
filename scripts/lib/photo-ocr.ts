@@ -9,9 +9,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { checkTextQuality } from '../../src/web/src/lib/intake.ts';
-import { sanitizePhotoLines } from '../../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../../src/web/src/lib/photo-geometry.ts';
+import { checkTextQuality } from '../../app/src/lib/intake.ts';
+import { sanitizePhotoLines } from '../../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../../app/src/lib/photo-geometry.ts';
 import { HelperTimeoutError, HelperUnavailableError, ensureIntakeBinaryAsync, runHelperAsync } from './intake-helper.ts';
 import type { HelperBuildOptions, HelperReply } from './intake-helper.ts';
 

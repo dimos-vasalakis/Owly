@@ -10,7 +10,7 @@ SYNTHETIC FIXTURE — not a real document. All names, organizations, amounts, an
 
 Do not commit real medical, tax, insurance, banking, government, employment, or identity documents.
 
-Planned fixtures (implemented as typed data in `src/web/src/lib/fixtures.ts`,
+Planned fixtures (implemented as typed data in `app/src/lib/fixtures.ts`,
 with verbatim evidence excerpts):
 
 1. `en-insurance-denial-clean` — clean English denial with appeal deadline.

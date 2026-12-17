@@ -8,12 +8,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 
-import { toEnvelope } from '../src/web/src/lib/contract.ts';
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
-import type { ExtractionResult } from '../src/web/src/lib/types.ts';
-import { mapSpanToPhotoLines, sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
-import { MAX_PHOTO_BYTES, readPhoto, releasePhoto, validatePhotoFile } from '../src/web/src/lib/photo.ts';
+import { toEnvelope } from '../app/src/lib/contract.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
+import type { ExtractionResult } from '../app/src/lib/types.ts';
+import { mapSpanToPhotoLines, sanitizePhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import { MAX_PHOTO_BYTES, readPhoto, releasePhoto, validatePhotoFile } from '../app/src/lib/photo.ts';
 import {
   HelperTimeoutError,
   HelperUnavailableError,

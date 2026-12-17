@@ -83,7 +83,7 @@ Each agent owns only its listed files or new modules under its assigned path. Su
 
 ### M0 · Thursday, December 17, first 90 minutes — Freeze one case (integrator)
 
-- [ ] Own `src/web/src/lib/case/types.ts`, `tests/case-fixtures.ts`, contract and decision docs. Resolve the proposed move from practice appeal to reviewable response with the owner; update the product spec and decision record when accepted. Keep scope and registration separate.
+- [ ] Own `app/src/lib/case/types.ts`, `tests/case-fixtures.ts`, contract and decision docs. Resolve the proposed move from practice appeal to reviewable response with the owner; update the product spec and decision record when accepted. Keep scope and registration separate.
 - [ ] Publish typed inputs/outputs and minimal A/B/C offline evidence fixtures, including boxes, conflicting IDs, a refused page and an ambiguous reference. Agree endpoint, failure codes, UI callbacks and draft renderer names. No fixture outcomes in production code.
 - [ ] Draw the data path: what stays in browser, what goes to the local proxy and what reaches Fireworks. Check existing logging and retention before promising privacy. Assign the live-call budget and one benchmark operator.
 
@@ -91,7 +91,7 @@ Each agent owns only its listed files or new modules under its assigned path. Su
 
 ### M1 · Thursday — Read genuine photographs (runtime agent)
 
-- [ ] Own `scripts/live-server.ts`, new `scripts/lib/case-*.ts`, `src/web/src/lib/case/read.ts`, `tests/case-read.test.ts`. Reuse `scripts/lib/photo-ocr.ts`, `scripts/lib/live.ts`, `photo.ts`, `verify.ts` and existing trap checks. Keep old routes compatible.
+- [ ] Own `scripts/live-server.ts`, new `scripts/lib/case-*.ts`, `app/src/lib/case/read.ts`, `tests/case-read.test.ts`. Reuse `scripts/lib/photo-ocr.ts`, `scripts/lib/live.ts`, `photo.ts`, `verify.ts` and existing trap checks. Keep old routes compatible.
 - [ ] Extract typed notice/receipt candidates from OCR with original label/value quotes. Validate the schema and map quotes to exact offsets and boxes locally. No model coordinates. Treat printed instructions as data. Reject unsupported roles and invented spans.
 - [ ] Bound requests, image size, concurrent model work, timeouts and retries. Separate extractor and skeptic outcomes; fail closed on required check failure. Preserve sanitized timing, route, error and cost metadata. No image, OCR text, secrets or private prompts in telemetry.
 
@@ -99,14 +99,14 @@ Each agent owns only its listed files or new modules under its assigned path. Su
 
 ### M2 · Thursday — Compare and retract (logic agent)
 
-- [ ] Own `src/web/src/lib/case/{compare,state}.ts` and `tests/case-compare.test.ts`. Implement the table as pure rules and an explicit state transition function. No network, score thresholds, filename checks or demo-specific values.
+- [ ] Own `app/src/lib/case/{compare,state}.ts` and `tests/case-compare.test.ts`. Implement the table as pure rules and an explicit state transition function. No network, score thresholds, filename checks or demo-specific values.
 - [ ] Give every finding a plain explanation and clickable source references. Compute the position of the differing character. Keep an unknown distinct from a conflict. Recompute rather than appending to previous findings.
 
 **Gate:** A+B enables review; C replaces B and revokes it immediately; late B cannot restore it. Restoring B requires fresh approval. Tests cover removal, identical bytes, retries, reordered arrivals, leading zeros, swapped IDs, one cent, foreign currency, recipient mismatch, ambiguous dates, pending and reversed payments. Repeat with unseen values.
 
 ### M3 · Friday — Make the reply safe to use (response agent)
 
-- [ ] Own `src/web/src/lib/case/response.ts`, `src/web/src/components/case/ResponseReview.tsx`, `tests/case-response.test.ts`. Start with typed, allowlisted sentence templates, not unrestricted model prose. Each factual clause resolves to current evidence; neutral questions need no citation. Escape all inserted content.
+- [ ] Own `app/src/lib/case/response.ts`, `app/src/components/case/ResponseReview.tsx`, `tests/case-response.test.ts`. Start with typed, allowlisted sentence templates, not unrestricted model prose. Each factual clause resolves to current evidence; neutral questions need no citation. Escape all inserted content.
 - [ ] Preview each clause with clickable sources. Permit optional clause selection, not arbitrary edits under a verified badge. Changing selection revokes approval. Block missing, conflicting, stale or altered clauses. Explicit review → copy or browser print/save PDF. No automatic contact, embedded attachments or sensitive fields by default.
 - [ ] Include a source index and checklist of what the user might attach separately. Make print readable without the UI. Never address the reply using an unverified contact channel.
 
@@ -116,7 +116,7 @@ Each agent owns only its listed files or new modules under its assigned path. Su
 
 ### M4 · Thursday–Friday — Make the difference obvious (UI integrator)
 
-- [ ] Own `src/web/src/App.tsx`, entry wiring, new `src/web/src/components/case/Case*.tsx`, scoped styles and browser acceptance script. Build against M0 fixtures first, then wire M1–M3. Reuse `SourceDocument.tsx` and `photo-geometry.ts` behavior. Fixtures must never masquerade as live results.
+- [ ] Own `app/src/App.tsx`, entry wiring, new `app/src/components/case/Case*.tsx`, scoped styles and browser acceptance script. Build against M0 fixtures first, then wire M1–M3. Reuse `SourceDocument.tsx` and `photo-geometry.ts` behavior. Fixtures must never masquerade as live results.
 - [ ] First screen: **“Does this receipt belong to this bill?”** Two capture/drop targets, one case. After the notice: “Add a receipt to compare.” On match: “The details match. Was it credited?” On difference: “Same amount, different reference.” On uncertainty: “Retake the receipt with the reference visible.”
 - [ ] Align source crops side by side, label them **Bill** and **Receipt**, highlight only the differing digit in the transcript, and let users expand to the full page. Use the true line box when OCR cannot localize a digit. On small screens stack paired crops without losing context. Keep full numbers selectable. No fake scanning animation or confidence percentages.
 - [ ] Show one next action. Announce revoked approval with a live region, retain keyboard focus, provide text equivalents, reduced motion, high contrast and 200% zoom. Keep timings in an expandable receipt. Add a visible **Clear case** and a disclosure before upload.
@@ -125,7 +125,7 @@ Each agent owns only its listed files or new modules under its assigned path. Su
 
 ### M5 · Saturday — Let judges change the evidence (challenge agent)
 
-- [ ] Own `src/web/src/components/case/PaperLab.tsx`, isolated rendering helper and `tests/case-lab.test.ts`. M4 wires one optional entry. Label **Generated test documents · live reading** only when live. Use the normal image intake, not a text shortcut.
+- [ ] Own `app/src/components/case/PaperLab.tsx`, isolated rendering helper and `tests/case-lab.test.ts`. M4 wires one optional entry. Label **Generated test documents · live reading** only when live. Use the normal image intake, not a text shortcut.
 - [ ] Let the judge choose a reference for both documents, change any one digit, change an amount, then reset. Render actual image bytes; only bytes go to the reader. No expected labels, flags, hidden answer keys or special endpoints. Compare against uploading the same exported images manually.
 
 **Gate:** An outsider supplies a value unknown to the team. Both pathways agree and no generated truth leaks to the reader. **Cut if unstable:** offer printable A/B/C and independent uploads instead. Never cut the physical replacement test.
@@ -182,7 +182,7 @@ For a local live rehearsal on macOS with authorized credentials and installed we
 
 ```sh
 VITE_PLAINPAPER_JUDGE_PHOTO=1 node --env-file=.env scripts/live-server.ts
-VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix src/web run dev -- --port 5188 --strictPort
+VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
 Final test: give the laptop and envelopes to someone who has never used PlainPaper. Offer no hints. Can they find the right receipt, point to the digit, explain why the balance is unknown, and produce a cautious request? Then replace the receipt during a slow read and try to export the old claim. **The first task must be easy. The second must be impossible inside PlainPaper.**

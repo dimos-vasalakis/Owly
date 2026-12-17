@@ -14,17 +14,17 @@ import {
   checkTranslationLocked,
   protectedTokens,
   translatableStrings,
-} from '../src/web/src/lib/card-translation.ts';
-import type { CardLanguage } from '../src/web/src/lib/card-translation.ts';
-import { detectLanguage } from '../src/web/src/lib/language.ts';
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
-import { detectInjection } from '../src/web/src/lib/injection.ts';
-import { photoGate } from '../src/web/src/lib/photo-gate.ts';
-import { detectTraps } from '../src/web/src/lib/traps.ts';
-import { TRANSLATE_LOCK_MESSAGE, TRANSLATE_FAILED_MESSAGE, createCardTranslator } from '../src/web/src/lib/translate.ts';
-import type { ActionCard, ExtractionResult, SourceDocument, Trap } from '../src/web/src/lib/types.ts';
-import { URGENCY_COPY } from '../src/web/src/lib/urgency.ts';
+} from '../app/src/lib/card-translation.ts';
+import type { CardLanguage } from '../app/src/lib/card-translation.ts';
+import { detectLanguage } from '../app/src/lib/language.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import { detectInjection } from '../app/src/lib/injection.ts';
+import { photoGate } from '../app/src/lib/photo-gate.ts';
+import { detectTraps } from '../app/src/lib/traps.ts';
+import { TRANSLATE_LOCK_MESSAGE, TRANSLATE_FAILED_MESSAGE, createCardTranslator } from '../app/src/lib/translate.ts';
+import type { ActionCard, ExtractionResult, SourceDocument, Trap } from '../app/src/lib/types.ts';
+import { URGENCY_COPY } from '../app/src/lib/urgency.ts';
 import {
   findDatesInText,
   findRelativeDeadlines,
@@ -32,7 +32,7 @@ import {
   validateCard,
   verifyDemoAmount,
   verifyDemoDeadline,
-} from '../src/web/src/lib/verify.ts';
+} from '../app/src/lib/verify.ts';
 
 const doc = (text: string, language: SourceDocument['language'] = 'en'): SourceDocument => ({ text, label: 'Synthetic', language });
 const fullDenial = readFileSync(new URL('../evaluation/fixtures/judge-demo/full-denial.txt', import.meta.url), 'utf8');
@@ -669,8 +669,8 @@ test('prompt: failure_state is reserved for real blockers; soft concerns go to u
 });
 
 test('photo: OCR that misreads an unsupported alphabet is refused before any model call', async () => {
-  const { misreadAlphabet } = await import('../src/web/src/lib/intake.ts');
-  const { FIXTURES } = await import('../src/web/src/lib/fixtures.ts');
+  const { misreadAlphabet } = await import('../app/src/lib/intake.ts');
+  const { FIXTURES } = await import('../app/src/lib/fixtures.ts');
   // Real Apple Vision output for the Greek fixture (Vision has no Greek recognizer).
   const garbled = 'АЕФАЛІЕТІКН ФЕІАЕ А.Е.\nПЛАЕМАТІКН ЕПІЕТОЛН ЕПІДЕІЕНЕ - ХОРІЕ ПРАГМАТІКА ЕТОІХЕА\nПродорі Évotaons: 29 Iavovapiov 2027';
   assert.equal(misreadAlphabet(garbled), true);
@@ -711,7 +711,7 @@ test('regression: ES/EL injection rules need an attack verb AND its target; ordi
 });
 
 test('regression: unit symbols and a foreign name are not a misread alphabet', async () => {
-  const { misreadAlphabet } = await import('../src/web/src/lib/intake.ts');
+  const { misreadAlphabet } = await import('../app/src/lib/intake.ts');
   assert.equal(misreadAlphabet('Dosis 5 μg y 10 μL por día. Tome 2 μg más.'), false);
   assert.equal(misreadAlphabet('Resistor 4.7 kΩ and 10 kΩ, 3 kΩ, 1 MΩ.'), false);
   assert.equal(misreadAlphabet(`Dear Mr. Дмитрий Иванов,\n${fx('full-denial')}`), false);
