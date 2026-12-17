@@ -25,6 +25,7 @@ const FAILURE_UI: Record<FailureStateValue, { title: string; pill: string; tone:
 export function FailureView({
   failure,
   onRestart,
+  backLabel,
   onSample,
   photoPath = false,
   photo,
@@ -32,6 +33,7 @@ export function FailureView({
 }: {
   failure: Extract<ExtractionResult, { kind: 'failure' }>;
   onRestart: () => void;
+  backLabel?: string;
   /** Explicit sample-playback offer for live failures. Never called automatically. */
   onSample?: () => void;
   /** True when the failure came from photo intake. */
@@ -116,7 +118,7 @@ export function FailureView({
   );
 
   return (
-    <Split kind="failure" finalCard={false} onRestart={onRestart} announcement={announcement} left={left} right={right}
+    <Split kind="failure" finalCard={false} onRestart={onRestart} backLabel={backLabel} announcement={announcement} left={left} right={right}
       strip={<VerificationStrip origin={failure.origin} telemetry={failure.verificationTelemetry} warnings={traps.length} photoPath={photoPath} />} />
   );
 }

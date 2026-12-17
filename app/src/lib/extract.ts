@@ -30,6 +30,7 @@ export const EXTRACT_STEPS: ExtractStep[] = [
 
 export interface ExtractCallbacks {
   onStep?: (step: ExtractStep['id']) => void;
+  signal?: AbortSignal;
 }
 
 const STEP_MS = { reading: 700, extracting: 1300, verifying: 900 } as const;
@@ -82,15 +83,19 @@ export async function liveStatus(): Promise<LiveStatus> {
   }
 }
 
-async function extractViaProxy(text: string): Promise<ExtractionResult | null> {
+async function extractViaProxy(text: string, signal?: AbortSignal): Promise<ExtractionResult | null> {
   let res: Response;
   try {
     res = await fetch('/api/extract', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ text }),
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted || (error as { name?: string })?.name === 'AbortError') {
+      throw new DOMException('Aborted', 'AbortError');
+    }
     return null;
   }
   if (res.status === 429) {
@@ -125,14 +130,14 @@ export async function extract(
   input: IntakeInput,
   callbacks: ExtractCallbacks = {},
 ): Promise<ExtractionResult> {
-  const { onStep } = callbacks;
+  const { onStep, signal } = callbacks;
 
   if (input.kind === 'text') {
     const playback = resolveExtraction(input);
     if (playback.origin?.mode !== 'fixture') {
       onStep?.('reading');
       onStep?.('extracting');
-      const live = await extractViaProxy(input.text);
+      const live = await extractViaProxy(input.text, signal);
       if (live) {
         onStep?.('verifying');
         onStep?.('done');

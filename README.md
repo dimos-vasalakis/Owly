@@ -174,22 +174,30 @@ FIREWORKS_API_KEY=... node scripts/fireworks-extract.ts --fixture en-insurance-d
 
 ### Hosted live reading (meetowly.com)
 
-The hosted site reads pasted letters live through the same handler as the local
-live server, built by `node scripts/build-vercel.mjs` (Vercel Build Output API:
-static site plus `/api/health`, `/api/extract`, `/api/translate-card`,
-`/api/photo` and `/api/case/read`).
+The hosted site reads pasted letters, single photos, multi-page PDFs (up to 60
+pages), and multi-photo stacks (2–12 JPEG/PNG photos) live through the same
+handler as the local live server, built by `node scripts/build-vercel.mjs`
+(Vercel Build Output API: static site plus `/api/health`, `/api/extract`,
+`/api/translate-card`, `/api/photo`, `/api/case/read`, and `/api/stack/classify`).
 
-Photos on the hosted site are read in the visitor's browser with Tesseract
-(English, Greek, Spanish), served from our own domain. Only the text and line
-boxes go on to the checks. Local live runs keep Apple Vision, the more accurate
-reader. See `evaluation/browser-ocr.md` for the comparison: 67/73 key facts
-for the browser reader vs 72/73 for Vision on the benchmark photos.
+PDFs are read directly in the visitor's browser with a self-hosted `pdfjs-dist`
+worker (`/pdfjs/pdf.worker.min.mjs`): pages with a real text layer (`>= 40`
+meaningful characters) are extracted in milliseconds; scanned or image-only PDF
+pages and uploaded photos are OCR'd in the visitor's browser with a bounded
+Tesseract worker pool (2–3 workers, English/Greek/Spanish `best_int` models,
+self-hosted under `/tesseract/`). Whole PDFs are never uploaded to the server —
+only per-page OCR text (batched 5 pages per `/api/stack/classify` call) goes on
+to Fireworks Nexus (`model=auto`), and up to 5 actionable letters per stack are
+checked through the existing `/api/extract` trust engine. Any `payment_demand`
+with an extracted amount offers **Check your receipt** to open receipt matching
+pre-filled with that notice. See `evaluation/browser-ocr.md` and
+`evaluation/stack-reader.md` for measured timings and OCR accuracy.
 
 | Vercel environment variable | Effect |
 |---|---|
 | `FIREWORKS_API_KEY` | turns live reading on (Nexus Auto routing) |
 | `OWLY_LIVE=0` | off switch: back to sample playback |
-| `OWLY_RATE_PER_MIN` / `OWLY_RATE_PER_DAY` | per-visitor limits per instance (defaults 30 and 500) |
+| `OWLY_RATE_PER_MIN` / `OWLY_RATE_PER_DAY` | per-visitor limits per instance (defaults 120 and 2000) |
 
 ### Live reading
 

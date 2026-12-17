@@ -45,6 +45,8 @@ interface ResultProps {
   /** Set at confirmation, even if the server sends no displayable still. */
   photoStartedAt?: number;
   onRestart: () => void;
+  /** Label for the top-left back button (defaults to "New letter"). */
+  backLabel?: string;
   onSample: () => void;
   /** Offered only when this notice can hand off to receipt triage. */
   onAlreadyPaid?: () => void;
@@ -66,22 +68,22 @@ function AlreadyPaid({ copy, onAlreadyPaid }: { copy: UiCopy; onAlreadyPaid?: ()
   );
 }
 
-export function ResultView({ result, photo, photoStartedAt, onRestart, onSample, onAlreadyPaid }: ResultProps) {
+export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel, onSample, onAlreadyPaid }: ResultProps) {
   const photoPath = photoStartedAt !== undefined;
   if (result.kind === 'failure') {
     const offer = result.readingFailed || (result.origin?.mode !== 'fixture' &&
       result.failure === 'needs_human_review' && result.source === null);
     return (
       <FailureView failure={result} photoPath={photoPath} photo={photo} traps={checkedTraps(result.source, result.traps)}
-        onRestart={onRestart} onSample={offer ? onSample : undefined} />
+        onRestart={onRestart} backLabel={backLabel} onSample={offer ? onSample : undefined} />
     );
   }
-  if (!photoPath) return <TextResult result={result} onRestart={onRestart} onAlreadyPaid={onAlreadyPaid} />;
+  if (!photoPath) return <TextResult result={result} photo={photo} onRestart={onRestart} backLabel={backLabel} onAlreadyPaid={onAlreadyPaid} />;
 
   const gate = photoGate(result);
   if (!gate.show) {
     if (gate.reason === 'injection' || gate.reason === 'conflict') {
-      return <BlockedResult result={result} photo={photo} onRestart={onRestart} />;
+      return <BlockedResult result={result} photo={photo} onRestart={onRestart} backLabel={backLabel} />;
     }
     const refusal: Refusal = {
       kind: 'failure',
@@ -94,7 +96,7 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, onSample,
     };
     return <FailureView failure={refusal} photoPath photo={photo} traps={checkedTraps(result.source, result.traps)} onRestart={onRestart} />;
   }
-  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} deadlineKind={gate.deadlineKind} startedAt={photoStartedAt} onRestart={onRestart} onAlreadyPaid={onAlreadyPaid} />;
+  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} deadlineKind={gate.deadlineKind} startedAt={photoStartedAt} onRestart={onRestart} backLabel={backLabel} onAlreadyPaid={onAlreadyPaid} />;
 }
 
 /** Photo cards never render model prose, so none of it is sent for translation. */
@@ -155,9 +157,9 @@ function blockedHead(v: ReturnType<typeof trapVerdict>, copy: UiCopy) {
 
 /* Photo path: checked fields and fixed copy only ---------------------------- */
 
-function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onRestart, onAlreadyPaid }: {
+function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onRestart, backLabel, onAlreadyPaid }: {
   result: CardResult; photo?: PhotoEvidence; deadline: VerifiedSpan | null; deadlineKind: 'appeal' | 'pay' | null;
-  startedAt: number; onRestart: () => void; onAlreadyPaid?: () => void;
+  startedAt: number; onRestart: () => void; backLabel?: string; onAlreadyPaid?: () => void;
 }) {
   const { card, source } = result;
   const traps = useMemo(() => checkedTraps(source, result.traps), [source, result.traps]);
@@ -216,6 +218,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
     <Split
       kind="card"
       onRestart={onRestart}
+      backLabel={backLabel}
       announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
       left={
         <article className="verdict" aria-labelledby="photo-result-title" data-contact-status={comparison.status}>
@@ -261,7 +264,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
 }
 
 /** Photo gate refused for hostile text or a conflict: show the traps on the photo, no facts. */
-function BlockedResult({ result, photo, onRestart }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void }) {
+function BlockedResult({ result, photo, onRestart, backLabel }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void; backLabel?: string }) {
   const { card, source } = result;
   const traps = useMemo(() => {
     const checked = checkedTraps(source, result.traps);
@@ -278,6 +281,7 @@ function BlockedResult({ result, photo, onRestart }: { result: CardResult; photo
       kind="blocked"
       finalCard={false}
       onRestart={onRestart}
+      backLabel={backLabel}
       announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
       left={
         <article className="verdict" aria-labelledby="blocked-title" data-blocked>
@@ -302,7 +306,7 @@ function BlockedResult({ result, photo, onRestart }: { result: CardResult; photo
 
 /* Text path: the full verified card ---------------------------------------- */
 
-function TextResult({ result, onRestart, onAlreadyPaid }: { result: CardResult; onRestart: () => void; onAlreadyPaid?: () => void }) {
+function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void; backLabel?: string; onAlreadyPaid?: () => void }) {
   const { card, report, source } = result;
   const traps = useMemo(() => checkedTraps(source,
     // Samples carry no server scan; run the same deterministic trap code locally.
@@ -339,6 +343,7 @@ function TextResult({ result, onRestart, onAlreadyPaid }: { result: CardResult; 
     <Split
       kind="card"
       onRestart={onRestart}
+      backLabel={backLabel}
       announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
       left={
         <article className="verdict" aria-labelledby="card-title">
@@ -399,7 +404,7 @@ function TextResult({ result, onRestart, onAlreadyPaid }: { result: CardResult; 
           </div>
         </article>
       }
-      right={<SourceDocument source={source} evidence={evidence} activeId={activeId} onReset={reset}
+      right={<SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset}
         flaggedLines={report?.injection.matches.map((m) => m.line)} />}
       strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry} report={report} translation={t.view} warnings={traps.length} />}
     />

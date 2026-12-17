@@ -18,7 +18,7 @@ const require = createRequire(new URL('../app/package.json', import.meta.url));
 const esbuild = require('esbuild');
 
 const OUT = '.vercel/output';
-const ROUTES = ['health', 'extract', 'translate-card', 'photo', 'case/read'];
+const ROUTES = ['health', 'extract', 'translate-card', 'photo', 'case/read', 'stack/classify'];
 
 execSync('npm --prefix app run build', { stdio: 'inherit', env: { ...process.env, VITE_OWLY_BROWSER_OCR: '1' } });
 
@@ -62,6 +62,7 @@ writeFileSync(
       routes: [
         { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable', ...security }, continue: true },
         { src: '/tesseract/(.*)', headers: { 'Cache-Control': 'public, max-age=604800', ...security }, continue: true },
+        { src: '/pdfjs/(.*)', headers: { 'Cache-Control': 'public, max-age=604800', ...security }, continue: true },
         { src: '/(.*)', headers: security, continue: true },
         { handle: 'filesystem' },
         { src: '/api/(.*)', status: 404 },

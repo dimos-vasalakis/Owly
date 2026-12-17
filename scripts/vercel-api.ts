@@ -9,8 +9,8 @@
  * Environment:
  *   FIREWORKS_API_KEY   required for live reading (Nexus Auto routing)
  *   OWLY_LIVE=0         off switch: the site falls back to sample playback
- *   OWLY_RATE_PER_MIN   per-visitor requests per minute (default 30)
- *   OWLY_RATE_PER_DAY   per-visitor requests per day (default 500)
+ *   OWLY_RATE_PER_MIN   per-visitor requests per minute (default 120)
+ *   OWLY_RATE_PER_DAY   per-visitor requests per day (default 2000)
  *
  * Limits are per function instance (no shared store); they stop runaway loops
  * and casual abuse, not a determined attacker. The Fireworks key's own expiry
@@ -19,9 +19,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createLiveServer } from './live-server.ts';
 
-const ROUTES = new Set(['/api/health', '/api/extract', '/api/translate-card', '/api/photo', '/api/case/read']);
-const PER_MIN = positive(process.env.OWLY_RATE_PER_MIN, 30);
-const PER_DAY = positive(process.env.OWLY_RATE_PER_DAY, 500);
+export const DEFAULT_RATE_PER_MIN = 120;
+export const DEFAULT_RATE_PER_DAY = 2000;
+export const ROUTES = new Set([
+  '/api/health',
+  '/api/extract',
+  '/api/translate-card',
+  '/api/photo',
+  '/api/case/read',
+  '/api/stack/classify',
+]);
+const PER_MIN = positive(process.env.OWLY_RATE_PER_MIN, DEFAULT_RATE_PER_MIN);
+const PER_DAY = positive(process.env.OWLY_RATE_PER_DAY, DEFAULT_RATE_PER_DAY);
 
 function positive(raw: string | undefined, fallback: number): number {
   const n = Number(raw);

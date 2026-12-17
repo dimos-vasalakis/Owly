@@ -13,6 +13,7 @@
 @import './v2.css' layer(legacy);
 @import './case.css' layer(legacy);
 @import './triage.css' layer(legacy);
+@import './stack.css' layer(legacy);
 @import '../workspace.css' layer(legacy);
 @import '../landing.css' layer(legacy);
 
