@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 
 /**
- * A strip of highlighter tape that scrolls forever, laid at an angle.
- * After "Infinite Ribbon" by @edwinvakayil on 21st.dev (MIT). PlainPaper's
- * version is highlighter yellow (the evidence colour) and pauses under
- * reduced motion. The second copy of the content is hidden from screen readers.
+ * A strip of highlighter tape that scrolls forever, laid at an angle in
+ * highlighter yellow (the evidence colour), pausing under reduced motion.
+ * The second copy of the content is hidden from screen readers.
  */
 export function InfiniteRibbon({
   children,

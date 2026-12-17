@@ -4,12 +4,10 @@ import { useRef } from 'react';
 import { cn } from '../../lib/cn';
 
 /**
- * A mechanical drum counter in a brushed-silver housing.
- * After "Mechanical Odometer" by @cipriantitire on 21st.dev (MIT): numerals
- * are printed on drums behind a window, only the last drum is driven and the
- * rest carry, so 099 to 100 rolls three drums over together. PlainPaper's
- * version counts up once when it scrolls into view and matches the silver of
- * the owl coin. Screen readers get the value and label as plain text.
+ * A mechanical drum counter in a brushed-silver housing matching the silver
+ * of the owl coin. Numerals are printed on drums behind a window; only the
+ * last drum is driven and the rest carry, counting up once when scrolled into
+ * view. Screen readers get the value and label as plain text.
  */
 const DRUM = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
 

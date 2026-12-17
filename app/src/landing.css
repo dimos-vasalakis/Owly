@@ -101,12 +101,12 @@
   box-shadow: inset 0 0 0 1px rgba(77, 88, 104, 0.35);
 }
 
-/* ---------- Ribbons (after @edwinvakayil's Infinite Ribbon) ---------- */
+/* ---------- Ribbons ---------- */
 
 .ribbon-track { animation: lp-ribbon linear infinite; }
 @keyframes lp-ribbon { to { transform: translateX(-50%); } }
 
-/* ---------- Border beam (after @hyperiux's Border Beam, trace style) ---------- */
+/* ---------- Border beam ---------- */
 
 @property --beam-angle {
   syntax: '<angle>';
@@ -144,7 +144,7 @@
 .lp .coin-float { animation: lp-coin 8s ease-in-out infinite; }
 @keyframes lp-coin { 50% { transform: translateY(-10px); } }
 
-/* ---------- Odometer (after @cipriantitire's Mechanical Odometer) ---------- */
+/* ---------- Odometer ---------- */
 
 .lp .odo {
   background:
@@ -180,7 +180,7 @@
 .lp .bar-ink { background: linear-gradient(90deg, #26324a, #0d1626); }
 .lp .bar-silver { background: linear-gradient(90deg, #dde1e7, #c3cad4); }
 
-/* ---------- Receipts and the till (after @systra-tools' Receipt Print) ---------- */
+/* ---------- Receipts and the till ---------- */
 
 .lp .hl-chip { padding: 0.05em 0.3em; border-radius: 4px; background: var(--highlight); color: var(--ink); }
 .lp .digit-off { color: var(--danger); text-decoration: underline 2px; text-underline-offset: 4px; }
@@ -203,7 +203,7 @@
     linear-gradient(45deg, transparent 6px, #fff 0) 0 0 / 12px 8px repeat-x;
 }
 
-/* A rubber stamp (after @designali-in's Stamp), struck at an angle. */
+/* A rubber stamp, struck at an angle. */
 .lp .stamp {
   position: absolute;
   top: 7.5rem;

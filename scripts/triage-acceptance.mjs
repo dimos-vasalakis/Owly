@@ -44,6 +44,7 @@ async function waitFor(fn, label, timeout = 15_000) {
 async function axeViolations(page) {
   await page.addScriptTag({ path: axePath });
   return page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const result = await window.axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] });
     return result.violations.map((v) => ({ id: v.id, nodes: v.nodes.length, target: v.nodes[0]?.target }));
   });

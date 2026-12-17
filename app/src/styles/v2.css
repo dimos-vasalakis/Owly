@@ -533,7 +533,6 @@ body:has(main[data-view='result']) .topbar-inner {
   font-size: var(--text-sm);
   font-weight: 600;
   letter-spacing: 0.02em;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
 .lang-btn:hover {

@@ -49,10 +49,10 @@ src/components/       Intake, Processing, ResultView, ActionCardView,
 src/styles/           index.css (cascade layers + Tailwind), tokens.css (themes), base.css, app.css, v2.css, case.css, triage.css
 src/components/landing/   the landing page at /
 src/components/design/    DaylightSky (WebGL morning sky), GlassMascot, OwlMark
-src/components/ui/        components rebuilt after 21st.dev authors (odometer, ribbon, beam…)
+src/components/ui/        landing UI primitives (odometer, ribbon, beam, receipt printer, text decode)
 src/components/AppHeader.tsx   top bar: the live owl, the three-step stepper, display settings
 src/avatar-gen/       owl and receipt shapes (gallery/) on the vendored oba engine
-src/workspace.css     dark-glass theme for /app (skipped in high contrast)
+src/workspace.css     Daylight Owl app shell styles for /app (skipped in high contrast)
 src/landing.css       landing page styles
 public/               favicon and plainpaper-icon.svg (the flat owl mark)
 ```

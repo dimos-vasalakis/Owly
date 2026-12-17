@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 
 /**
- * Random characters settle into the real text, left to right.
- * After "Text Decode" by @erictsai83 on 21st.dev (MIT), rebuilt for PlainPaper:
- * digits decode from digits, letters from letters, spaces and punctuation stay.
- * Screen readers get the final text once; the scramble is hidden from them.
+ * Random characters settle into the real text, left to right: digits decode
+ * from digits, letters from letters, spaces and punctuation stay. Screen
+ * readers get the final text once; the scramble is hidden from them.
  */
 const DIGITS = '0123456789';
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

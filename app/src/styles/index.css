@@ -1,5 +1,5 @@
 /* One CSS entry, in cascade layers so Tailwind utilities (used by the
-   landing page and the 21st.dev-derived components) win over the app's
+   landing page and its UI primitives) win over the app's
    hand-written CSS, and the hand-written CSS keeps its own order.
    Tailwind's preflight is left out on purpose: base.css is the reset. */
 

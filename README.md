@@ -291,7 +291,7 @@ tests/            node:test suites for the engine, validators and case flow
 |------|------------------|
 | `app/src/components/landing/` | Landing page (`/`): the serif headline with glass owls, the product window, the owl coin (`OwlCoin`), benchmark, receipt printer |
 | `app/src/components/design/` | Design primitives: `DaylightSky` (WebGL morning sky), `GlassMascot`, `OwlMark` |
-| `app/src/components/ui/` | Components rebuilt after 21st.dev authors: odometer, text decode, border beam, infinite ribbon, receipt printer |
+| `app/src/components/ui/` | Landing UI primitives: odometer, text decode, border beam, infinite ribbon, receipt printer |
 | `app/src/components/AppHeader.tsx` | App chrome (`/app`): the live owl, the three-step stepper and display settings |
 | `app/src/components/` | Intake, result, source letter, export gate and the bill-and-receipt case screens |
 | `app/src/avatar-gen/` | Mascot shapes (`gallery/owl.json`, `gallery/receipt.json`) on the vendored `oba` engine |
@@ -310,12 +310,10 @@ Two routes. `/` is the landing page and `/app` is the product. Deep links such a
 - **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
 - **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
 - **Landing:** the editorial headline with glass owls between the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, the owl coin, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
-- **Components:** rebuilt from the previews of MIT components on 21st.dev: Mechanical Odometer (@cipriantitire), Stamp (@designali-in), Infinite Ribbon (@edwinvakayil), Text Decode (@erictsai83), Border Beam (@hyperiux) and Receipt Print (@systra-tools).
 - **Accessibility:** high contrast drops the sky for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page at 390 and 1440 px, on the app in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
 
 ## Credits
 
-- Visual lineage: the first PlainPaper shell was modelled on [Arcy](https://github.com/trusebass/Arcy-ArcticHack26) (ArcticHack26): an animated ground, glass mascots, big display type. Daylight Owl keeps the mood (a painted sky, a glass mascot) in PlainPaper's own palette, type and layout; the shader, app shell and landing page are new code. The landing page also takes cues from [Aside](https://aside.com)'s light sky hero and framed sections.
 - Glass owl: open-bot-avatar (`oba`) by Dominik Scholz, MIT, vendored in `app/src/avatar-gen/oba/` with its LICENSE.
 - Fonts: Geist, Geist Mono and Instrument Serif (SIL OFL) via `@fontsource`.
 

@@ -167,7 +167,7 @@ function Digits({ value, against, decode }: { value: string; against: string; de
   );
 }
 
-/** Aside-style section frame: hairline sides and dots on the corners. */
+/** Section frame: hairline sides and dots on the corners. */
 function Frame({ children, className, tone = 'white' }: { children: ReactNode; className?: string; tone?: 'white' | 'marble' }) {
   return (
     <div className={cn('relative border-b border-ink/10', tone === 'marble' ? 'bg-[#f7f9fc]' : 'bg-white')}>
@@ -679,7 +679,6 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             </FootCol>
             <FootCol title="Credits">
               <span>Glass owl: open-bot-avatar by Dominik Scholz, MIT</span>
-              <span>Components after 21st.dev authors @cipriantitire, @designali-in, @edwinvakayil, @erictsai83, @hyperiux, @systra-tools (MIT)</span>
               <span>Type: Instrument Serif, Geist, Geist Mono (OFL)</span>
             </FootCol>
             <p className="text-[0.875rem] text-ink-3 sm:col-span-2 lg:col-span-4">Fictional demo letters only. Not legal or financial advice.</p>

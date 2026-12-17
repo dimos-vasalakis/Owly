@@ -4,9 +4,8 @@ import { cn } from '../../lib/cn';
 
 /**
  * A till that prints the chosen receipt: the paper feeds out of the slot with
- * a slight curl, and the previous one is torn off.
- * After "Receipt Print Testimonials" by @systra-tools on 21st.dev (MIT),
- * reduced to the printer and its paper. Under reduced motion it swaps in place.
+ * a slight curl, and the previous one is torn off. Under reduced motion it
+ * swaps in place.
  */
 export function ReceiptPrinter({ printKey, children, className }: { printKey: string; children: ReactNode; className?: string }) {
   const reduced = useReducedMotion();

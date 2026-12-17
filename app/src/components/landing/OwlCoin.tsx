@@ -7,7 +7,7 @@ import { cn } from '../../lib/cn';
  * tetradrachm: Athena's owl facing out of an incuse square, an olive sprig and
  * a crescent moon over its shoulder, and ΑΘΕ ("of the Athenians") beside it.
  * The flan is hand-irregular, the relief is lit by an SVG emboss, and the
- * legend ring is set like a seal ("Stamp" by @designali-in on 21st.dev, MIT).
+ * legend ring is set like a circular seal.
  * The coin tilts toward the pointer; under reduced motion it stays flat.
  */
 

@@ -2,10 +2,9 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 
 /**
- * A thin light that travels around a card's edge.
- * After "Border Beam" by @hyperiux on 21st.dev (MIT), trace style only, in
- * PlainPaper's daylight colours (sky blue into highlighter yellow). Pure CSS:
- * a conic gradient masked to the border, still under reduced motion.
+ * A thin light that travels around a card's edge in PlainPaper's daylight
+ * colours (sky blue into highlighter yellow). Pure CSS: a conic gradient
+ * masked to the border, still under reduced motion.
  */
 export function BorderBeam({
   children,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 export interface DisplayPrefs {
   highContrast: boolean;
@@ -35,7 +35,7 @@ export function useDisplayPrefs(): DisplayPrefs {
   );
   const [largeText, setLargeText] = useState(() => readBool(TEXT_KEY, false));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (highContrast) root.dataset.contrast = 'high';
     else delete root.dataset.contrast;
@@ -46,7 +46,7 @@ export function useDisplayPrefs(): DisplayPrefs {
     }
   }, [highContrast]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (largeText) root.dataset.textsize = 'large';
     else delete root.dataset.textsize;
