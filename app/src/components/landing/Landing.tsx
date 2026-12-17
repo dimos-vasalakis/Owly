@@ -5,7 +5,6 @@ import { OwlMascot } from '../design/OwlMascot';
 import { OwlMark } from '../design/OwlMark';
 import { BorderBeam } from '../ui/BorderBeam';
 import { InfiniteRibbon } from '../ui/InfiniteRibbon';
-import { MechanicalOdometer } from '../ui/MechanicalOdometer';
 import { Barcode, ReceiptPrinter } from '../ui/ReceiptPrinter';
 import { TextDecode } from '../ui/TextDecode';
 import { cn } from '../../lib/cn';
@@ -96,25 +95,13 @@ const RECEIPTS: Receipt[] = [
   },
 ];
 
-/* ---------- Benchmark: higher is better on every row shown ---------- */
+/* ---------- Proof: evaluation/benchmark/latest.md (16 Dec) and evaluation/cases/latest.md (17 Dec) ---------- */
 
-const BENCH = [
-  { label: 'Expected traps caught', naive: [13, 15], ours: [17, 17] },
-  { label: 'Unlisted phone number caught', naive: [0, 2], ours: [2, 2] },
-  { label: 'Cropped page refused', naive: [2, 5], ours: [4, 5] },
-  { label: 'Clean letters with no false alarm', naive: [12, 16], ours: [16, 16] },
-  { label: 'Printed prompt injection caught', naive: [7, 7], ours: [7, 7] },
-  { label: 'Clean letters: deadline shown', naive: [16, 16], ours: [14, 16] },
-] as const;
-
-const pct = ([n, d]: readonly [number, number]) => Math.round((n / d) * 100);
-
-/* ---------- Receipt benchmark: evaluation/cases/latest.md (post-fix live run, 17 Dec 2026) ---------- */
-
-const CASE_BENCH = [
-  { label: 'Wrong receipt approved', hint: 'lower is better', ours: '0/16', rules: '3/16', prompt: '1/16' },
-  { label: 'Right receipt found', hint: 'higher is better', ours: '7/8', rules: '2/8', prompt: '1/8' },
-  { label: 'Safe refusal when it doesn’t pay', hint: 'higher is better', ours: '16/16', rules: '13/16', prompt: '9/16' },
+const PROOF = [
+  { value: '17/17', label: 'Expected traps caught', vs: 'Plain model call: 13/15' },
+  { value: '0/16', label: 'Wrong receipts approved', vs: 'One prompt: 1/16 · Rules only: 3/16' },
+  { value: '7/8', label: 'Right receipt found', vs: 'One prompt: 1/8 · Rules only: 2/8' },
+  { value: '1.73 s', label: 'Bill and receipt read in parallel', vs: 'One after the other: 3.08 s' },
 ] as const;
 
 const NEVER = [
@@ -254,6 +241,15 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             <a href="#lp-bench" className="btn-white h-12 px-6 text-[1rem]">
               See the benchmark
             </a>
+          </Rise>
+          <Rise now delay={0.3}>
+            <p className="mt-6 text-[0.875rem] text-ink-3">
+              Runs on{' '}
+              <a className="font-medium text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink" href="https://fireworks.ai">
+                Fireworks AI
+              </a>{' '}
+              Ultra-Fast models · Built with Fireworks Nexus
+            </p>
           </Rise>
         </div>
 
@@ -425,99 +421,39 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         </section>
       </Frame>
 
-      {/* ---------- Benchmark ---------- */}
+      {/* ---------- Proof ---------- */}
       <Frame>
-        <section aria-labelledby="lp-bench" className="grid gap-14 px-6 py-20 sm:px-12 md:grid-cols-[0.9fr_1.1fr] md:py-28">
-          <div>
-            <Rise>
-              <Eyebrow>Benchmark · 38 synthetic letters</Eyebrow>
-              <h2 id="lp-bench" className="mt-4 font-display text-[clamp(2.4rem,1.4rem+3.4vw,4rem)] leading-[1] font-normal tracking-[-0.02em] text-balance">
-                Every expected trap caught.
-              </h2>
-            </Rise>
-            <Rise delay={0.1} className="mt-8 flex flex-wrap items-end gap-4">
-              <MechanicalOdometer value={17} digits={2} label="PlainPaper · of 17" />
-              <MechanicalOdometer value={13} digits={2} label="Plain call · of 15" className="odo--dim" />
-            </Rise>
-            <Rise delay={0.2}>
-              <p className="mt-8 max-w-[30rem] text-[1rem] leading-[1.6] text-ink-3">
-                A plain model call on the same text caught 13 of 15. Run live on 16 Dec 2026 through Fireworks Auto on both sides. Where
-                the plain call wins, it shows. Every letter is in the repository.
-              </p>
-            </Rise>
-          </div>
-
+        <section aria-labelledby="lp-bench" className="px-6 py-20 sm:px-12 md:py-28">
+          <Rise className="max-w-[44rem]">
+            <Eyebrow>Benchmark · run live on Fireworks</Eyebrow>
+            <h2 id="lp-bench" className="mt-4 font-display text-[clamp(2.4rem,1.4rem+3.4vw,4rem)] leading-[1] font-normal tracking-[-0.02em] text-balance">
+              <span className="block">Every trap caught.</span>
+              <span className="block">No wrong receipt approved.</span>
+            </h2>
+          </Rise>
           <Rise delay={0.1}>
-            <div role="table" aria-label="Benchmark, percentage of letters handled correctly" className="grid gap-6">
-              <div role="rowgroup" className="sr-only">
-                <div role="row">
-                  <span role="columnheader">Check</span>
-                  <span role="columnheader">Plain model call</span>
-                  <span role="columnheader">PlainPaper</span>
+            <dl className="mt-14 grid gap-px overflow-hidden rounded-[18px] bg-ink/10 shadow-[0_0_0_1px_rgba(13,22,38,0.1)] sm:grid-cols-2 lg:grid-cols-4">
+              {PROOF.map((p) => (
+                <div key={p.label} className="flex flex-col bg-white p-6 sm:p-7">
+                  <dt className="mt-3 text-[1rem] font-medium">{p.label}</dt>
+                  <dd className="order-first m-0 font-display text-[clamp(2.75rem,2rem+2vw,3.75rem)] leading-none tracking-[-0.02em]">{p.value}</dd>
+                  <dd className="m-0 mt-1 text-[0.875rem] text-ink-3">{p.vs}</dd>
                 </div>
-              </div>
-              <div role="rowgroup" className="grid gap-6">
-                {BENCH.map((row, i) => (
-                  <div role="row" key={row.label} className="grid gap-2">
-                    <span role="rowheader" className="text-[1rem] font-medium">
-                      {row.label}
-                    </span>
-                    <Bar role="cell" value={pct(row.ours)} raw={row.ours} who="PlainPaper" tone="ink" delay={i * 0.06} />
-                    <Bar role="cell" value={pct(row.naive)} raw={row.naive} who="Plain call" tone="silver" delay={i * 0.06 + 0.05} />
-                  </div>
-                ))}
-              </div>
-            </div>
+              ))}
+            </dl>
           </Rise>
-        </section>
-
-        <section aria-labelledby="lp-bench-receipts" className="grid gap-10 border-t border-ink/10 px-6 py-16 sm:px-12 md:grid-cols-[0.9fr_1.1fr] md:py-20">
-          <Rise>
-            <Eyebrow>Receipts · 24 held-out pairs</Eyebrow>
-            <h3 id="lp-bench-receipts" className="mt-4 font-display text-[clamp(2rem,1.3rem+2.4vw,3rem)] leading-[1.02] font-normal tracking-[-0.02em] text-balance">
-              No wrong receipt approved.
-            </h3>
-            <p className="mt-6 max-w-[30rem] text-[1rem] leading-[1.6] text-ink-3">
-              Bill and receipt pairs, 10 of them phone photos and 14 rendered, run live through Fireworks on 17 Dec 2026 after fixing
-              what{' '}
-              <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/cases/blind-run-1.md`}>
-                the blind first run
-              </a>{' '}
-              found. That run is kept as it was.
-            </p>
-          </Rise>
-
-          <Rise delay={0.1}>
-            <table className="w-full border-collapse text-left">
-              <caption className="sr-only">Receipt benchmark on 24 held-out pairs: PlainPaper against a rules-only check and a single prompt</caption>
-              <thead>
-                <tr className="font-mono text-[0.6875rem] tracking-[0.04em] text-ink-3 uppercase sm:text-[0.75rem] sm:tracking-[0.12em]">
-                  <th scope="col" className="pb-3 font-medium">
-                    <span className="sr-only">Check</span>
-                  </th>
-                  <th scope="col" className="pb-3 text-right font-medium text-ink">PlainPaper</th>
-                  <th scope="col" className="pb-3 text-right font-medium">Rules only</th>
-                  <th scope="col" className="pb-3 text-right font-medium">One prompt</th>
-                </tr>
-              </thead>
-              <tbody>
-                {CASE_BENCH.map((row) => (
-                  <tr key={row.label} className="border-t border-ink/10">
-                    <th scope="row" className="py-4 pr-4 font-medium">
-                      {row.label}
-                      <span className="block text-[0.8125rem] font-normal text-ink-3">{row.hint}</span>
-                    </th>
-                    <td className="py-4 text-right font-mono text-[1.0625rem] font-semibold tabular-nums">{row.ours}</td>
-                    <td className="py-4 pl-4 text-right font-mono tabular-nums text-ink-3">{row.rules}</td>
-                    <td className="py-4 pl-4 text-right font-mono tabular-nums text-ink-3">{row.prompt}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-6 text-[0.9375rem] leading-[1.6] text-ink-3">
-              <span className="font-medium text-ink">1.66 s</span> median per case, <span className="font-medium text-ink">$0.0021</span> per case, 0/24 runtime errors.
-              Reading bill and receipt in parallel on Fireworks Ultra-Fast took 1.73 s against 3.08 s one after the other (median, 6 alternating
-              pairs, concurrency 2).
+          <Rise delay={0.2}>
+            <p className="mt-8 max-w-[46rem] text-[0.9375rem] leading-[1.6] text-ink-3">
+              38 synthetic letters and 24 held-out bill and receipt pairs, 10 of them phone photos. Timing is the median of 6 alternating
+              pairs on Fireworks Ultra-Fast. Where the plain call does better, the reports show it:{' '}
+              <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/benchmark/latest.md`}>
+                letters
+              </a>
+              ,{' '}
+              <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/cases/latest.md`}>
+                receipts
+              </a>
+              .
             </p>
           </Rise>
         </section>
@@ -736,41 +672,6 @@ function Row({ k, v }: { k: string; v: string }) {
       <dt className="text-[#586273]">{k}</dt>
       <dd className="m-0 text-right">{v}</dd>
     </div>
-  );
-}
-
-function Bar({
-  value,
-  raw,
-  who,
-  tone,
-  delay,
-  role,
-}: {
-  value: number;
-  raw: readonly [number, number];
-  who: string;
-  tone: 'ink' | 'silver';
-  delay: number;
-  role: string;
-}) {
-  const reduced = useReducedMotion();
-  return (
-    <span role={role} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3">
-      <span className={cn('text-[0.8125rem] font-semibold', tone === 'ink' ? 'text-ink' : 'text-ink-3')}>{who}</span>
-      <span className="relative h-6 overflow-hidden rounded-full bg-[#f1f4f8]" aria-hidden="true">
-        <motion.span
-          className={cn('absolute inset-y-0 left-0 rounded-full', tone === 'ink' ? 'bar-ink' : 'bar-silver')}
-          initial={reduced ? false : { width: '0%' }}
-          whileInView={{ width: `${Math.max(value, 2)}%` }}
-          viewport={{ once: true, margin: '0px 0px -10% 0px' }}
-          transition={{ duration: reduced ? 0 : 1.1, ease, delay: reduced ? 0 : delay }}
-        />
-      </span>
-      <span className={cn('w-[8.5rem] text-right font-mono text-[0.9375rem] whitespace-nowrap', tone === 'ink' ? 'font-semibold text-ink' : 'text-ink-3')}>
-        {value}% <span className="text-ink-3">({raw[0]}/{raw[1]})</span>
-      </span>
-    </span>
   );
 }
 
