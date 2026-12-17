@@ -70,6 +70,8 @@ Open `http://127.0.0.1:5188/app`, photograph the notice, then choose **I already
 
 **Verify offline:** `npm test`, `npm run build:web`, `node scripts/triage-acceptance.mjs`, `node scripts/case-acceptance.mjs` (stubbed OCR and model), `node scripts/case-kit-ocr.mjs` (macOS Vision on five rendered sheets, no model), `node scripts/case-benchmark.ts --offline --no-write` (24 fixture pairs, **not** a live accuracy measurement). See [evaluation protocol](evaluation/cases/README.md) and [demo pitch](docs/PITCH.md).
 
+**Live V3 benchmark (`n = 24` pairs: 10 physical phone-photo pairs / 20 photos + 14 rendered pairs):** See [post-fix rerun](evaluation/cases/latest.md) (`0/16` false supported matches, `7/8` eligible matches, `16/16` safe abstentions, `0` unsupported clauses, `0/24` errors, `1.66 s` median wall time, `$0.0021`/case on `deepseek-v4p1-flash-1214-ultrafast` + `glm-5p3`; `1.73 s` parallel vs. `3.08 s` sequential on 6 alternating bill+receipt pairs at concurrency 2, median per-pair delta `-1,385 ms`) alongside the preserved [initial blind run](evaluation/cases/blind-run-1.md).
+
 ## Single-letter mode
 
 Users: seniors, immigrants, low-literacy readers, blind and low-vision users, people with cognitive disabilities, and ordinary people facing official documents written in defensive jargon.

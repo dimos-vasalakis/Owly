@@ -47,7 +47,7 @@ PlainPaper vets official notices for traps, triages candidate receipts in parall
 live announcements, high-contrast and large-text modes, deterministic `EN · ES · ΕΛ` copy switching, no color-only
 meaning. Designed for accessibility; not yet validated with disabled users.
 
-*(Note to submitter before pasting: #17 and #10 are built; confirm both are on the final SHA. Until #11 reports, describe the receipts as read "in parallel", with no speed figure.)*
+**Measured live evaluation (24 held-out pairs: 10 real phone-photo pairs / 20 photos + 14 rendered pairs).** In our post-fix live Fireworks rerun (`evaluation/cases/latest.md`, with the initial blind run preserved verbatim in `evaluation/cases/blind-run-1.md`), PlainPaper V3 achieved **0/16 (0%) false supported matches**, **7/8 (88%) eligible matches**, **16/16 (100%) safe abstentions**, **0 unsupported exported clauses**, **0 stale exports**, and **0/24 runtime errors** at **1.66 s median wall time** and **$0.0021/case** (`deepseek-v4p1-flash-1214-ultrafast`, `glm-5p3`) — versus **3/16 (19%)** false matches for a rules-only parser and **1/8 (13%)** eligible matches, **6/24** errors, and **1** unsupported clause for a single-prompt LLM baseline. On a 6-pair alternating-order timing run (bill + receipt, concurrency 2), bounded parallel execution cut median wall time from **3.08 s** (sequential) to **1.73 s** (median per-pair delta `-1,385 ms`, ~1.78× faster).
 
 **Nexus — complete before submitting.** Name the actual coding agent and registered model option, one concrete task, the resulting change and how it was tested. Separate coding-agent evidence from runtime inference.
 
@@ -62,13 +62,13 @@ TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus, macOS Vis
 
 ## Evidence index
 
-Only the comparison row below tests the V3 case flow. Earlier reader and CLI evidence is not a live comparison result. Add the scoped #11 report and #12 reproduction notes before claiming live metrics.
+Only the comparison rows below test the V3 case flow. Earlier reader and CLI evidence is not a live comparison result. Add `#12` clean-clone reproduction notes before final submission.
 
 | Claim | Evidence | Type |
 | --- | --- | --- |
 | Comparison, stale approvals and export checks | `tests/case-integration.test.ts`, `scripts/case-acceptance.mjs` | stubbed OCR and models |
 | Parallel multi-receipt triage & EN/ES/ΕΛ verdict copy | `tests/case-triage*.test.ts`, `scripts/triage-acceptance.mjs` (unified journey, desktop + mobile, axe) | unit + browser, samples |
-| Live parallel fan-out & held-out photo benchmark | _pending #11_ | planned |
+| Live parallel fan-out & held-out photo benchmark (24 pairs: 10 real phone-photo pairs / 20 photos + 14 rendered pairs) | `evaluation/cases/latest.md` (post-fix rerun: 0/16 false matches, 7/8 eligible matches, 16/16 safe abstentions, 0/24 errors, 1.66 s median, $0.0021/case; 1.73 s parallel vs. 3.08 s sequential on 6 alternating bill+receipt pairs, concurrency 2, median per-pair delta -1,385 ms) and `evaluation/cases/blind-run-1.md` (preserved initial blind run) | live benchmark (post-fix + blind preserved) |
 | V2 38-letter live benchmark vs. naive LLM | `evaluation/benchmark/latest.md` and `latest.jsonl` | live benchmark |
 | Live extraction via Nexus | `evaluation/nexus/matrix-live.md` and `matrix-live.jsonl` (five synthetic CLI cases) | live CLI |
 | Labeled live reading in the browser | `docs/LIVE-RUNTIME.md`; synthetic browser cue run in `docs/DEMO-REHEARSAL.md` | unit + stub + live rehearsal |
