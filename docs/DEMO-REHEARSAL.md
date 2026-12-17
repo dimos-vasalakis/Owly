@@ -86,11 +86,11 @@ Run from the repository root on the recording machine:
 
 ```sh
 node --version                         # record it in the rehearsal log
-npm --prefix src/web ci
-npm --prefix src/web run build
+npm --prefix app ci
+npm --prefix app run build
 npm test
 node scripts/evaluate.ts --out /tmp/plainpaper-demo-eval
-npm --prefix src/web run dev           # http://localhost:5188
+npm --prefix app run dev           # http://localhost:5188
 ```
 
 For the live clean card, also run:
@@ -100,12 +100,12 @@ set -a
 source ./.env
 set +a
 node scripts/live-server.ts            # terminal 1, 127.0.0.1:8787
-npm --prefix src/web run dev           # separate dev-server shell; proxies /api
+npm --prefix app run dev           # separate dev-server shell; proxies /api
 ```
 
 Expected setup state:
 
-- `npm --prefix src/web run build` exits 0.
+- `npm --prefix app run build` exits 0.
 - `npm test` exits 0.
 - Evaluation reports `Overall: PASS` with 11/11 fixtures.
 - The dev server serves the intake screen at the printed localhost URL.
@@ -201,13 +201,13 @@ limits when finalizing it:
 - Machine: macOS, Node `26.14.0`, npm `11.21.3`, Brave/Chromium headless at
   1440×1000.
 - Commands and observed results:
-  - `npm --prefix src/web ci` → exit 0, 71 packages, 0 vulnerabilities.
-  - `npm --prefix src/web run build` → exit 0, Vite 6.4.6 build.
+  - `npm --prefix app ci` → exit 0, 71 packages, 0 vulnerabilities.
+  - `npm --prefix app run build` → exit 0, Vite 6.4.6 build.
   - `npm test` → exit 0, **44/44 tests pass**.
   - `node scripts/evaluate.ts --out /tmp/plainpaper-demo-eval` → exit 0,
     **Overall: PASS (11/11)**.
   - Live proxy: `node scripts/live-server.ts` → live reading ON, `model=auto`.
-  - Dev server: `npm --prefix src/web run dev -- --host 127.0.0.1 --port 5173`.
+  - Dev server: `npm --prefix app run dev -- --host 127.0.0.1 --port 5173`.
 - No repository receipt was overwritten by this rehearsal.
 
 ### Timed cue rehearsal — technical pass; narration pending

@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
-import { photoGate } from '../src/web/src/lib/photo-gate.ts';
-import { escalateSkepticInjection, detectTraps } from '../src/web/src/lib/traps.ts';
-import { validateCard, verifyDemoDeadline, verifyPayByDeadline } from '../src/web/src/lib/verify.ts';
-import type { ActionCard, ExtractionResult, SkepticResult, SourceDocument } from '../src/web/src/lib/types.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
+import { photoGate } from '../app/src/lib/photo-gate.ts';
+import { escalateSkepticInjection, detectTraps } from '../app/src/lib/traps.ts';
+import { validateCard, verifyDemoDeadline, verifyPayByDeadline } from '../app/src/lib/verify.ts';
+import type { ActionCard, ExtractionResult, SkepticResult, SourceDocument } from '../app/src/lib/types.ts';
 
 const base = getFixture('en-insurance-denial-clean')?.result;
 assert.ok(base?.kind === 'card');

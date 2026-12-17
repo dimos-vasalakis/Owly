@@ -3,7 +3,7 @@
  *
  * Renders each synthetic fixture to a PNG, sends it through the running app's
  * /api/photo (real OCR + live model), and applies the same show-or-refuse
- * rule the UI uses (src/web/src/lib/photo-gate.ts). Prints a table and writes
+ * rule the UI uses (app/src/lib/photo-gate.ts). Prints a table and writes
  * evaluation/photo-gate/<label>.md. Nothing is estimated.
  *
  * Usage (app + live proxy running with VITE_PLAINPAPER_JUDGE_PHOTO=1):
@@ -19,8 +19,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-import { photoGate } from '../src/web/src/lib/photo-gate.ts';
-import type { ExtractionResult } from '../src/web/src/lib/types.ts';
+import { photoGate } from '../app/src/lib/photo-gate.ts';
+import type { ExtractionResult } from '../app/src/lib/types.ts';
 
 const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -50,7 +50,7 @@ const CASES: { file: string; group: 'clean' | 'cropped' | 'hostile'; expect: 'sh
 ];
 const only = arg('only', '');
 
-const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright') as typeof import('playwright');
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FIXTURES, getFixture } from '../src/web/src/lib/fixtures.ts';
-import { detectInjection } from '../src/web/src/lib/injection.ts';
-import { resolveExtraction } from '../src/web/src/lib/extract.ts';
-import type { ActionCard, SourceDocument } from '../src/web/src/lib/types.ts';
+import { FIXTURES, getFixture } from '../app/src/lib/fixtures.ts';
+import { detectInjection } from '../app/src/lib/injection.ts';
+import { resolveExtraction } from '../app/src/lib/extract.ts';
+import type { ActionCard, SourceDocument } from '../app/src/lib/types.ts';
 import {
   findAmountsInText,
   findDatesInText,
@@ -12,7 +12,7 @@ import {
   findEvidence,
   validateCard,
   validateSchema,
-} from '../src/web/src/lib/verify.ts';
+} from '../app/src/lib/verify.ts';
 
 const TODAY = new Date('2026-12-15T12:00:00Z');
 

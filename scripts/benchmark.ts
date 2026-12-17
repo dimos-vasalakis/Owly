@@ -27,10 +27,10 @@ import { CASES } from './lib/benchmark-cases.ts';
 import type { BenchCase, Flag } from './lib/benchmark-cases.ts';
 import { FLAGS, pct, readBaseline, score } from './lib/benchmark-score.ts';
 import type { Outcome, Scoreboard } from './lib/benchmark-score.ts';
-import { photoGate } from '../src/web/src/lib/photo-gate.ts';
-import { findEvidence } from '../src/web/src/lib/verify.ts';
-import { findIbans } from '../src/web/src/lib/iban.ts';
-import type { ExtractionResult, Trap } from '../src/web/src/lib/types.ts';
+import { photoGate } from '../app/src/lib/photo-gate.ts';
+import { findEvidence } from '../app/src/lib/verify.ts';
+import { findIbans } from '../app/src/lib/iban.ts';
+import type { ExtractionResult, Trap } from '../app/src/lib/types.ts';
 
 const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -67,7 +67,7 @@ if (!health?.live) throw new Error(`Live proxy not reachable or not live at ${ba
 
 /* Rendering ---------------------------------------------------------------- */
 
-const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright') as typeof import('playwright');
 const browser = await chromium.launch();
 const page = await browser.newPage();

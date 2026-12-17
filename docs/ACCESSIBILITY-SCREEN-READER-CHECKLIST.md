@@ -11,7 +11,7 @@ for anything surprising.
 ## Setup
 
 1. Open the production build in Safari or Chrome:
-   `npm run build:web`, serve `src/web/dist`, then open the local URL.
+   `npm run build:web`, serve `app/dist`, then open the local URL.
 2. Start VoiceOver: **Cmd-F5** (or System Settings → Accessibility → VoiceOver).
 3. Use **Control-Option** as the VO modifier. Turn the screen curtain on
    (**VO-Shift-F11**) if you want to test without sight.

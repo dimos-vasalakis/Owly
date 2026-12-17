@@ -14,19 +14,19 @@ import {
 } from '../scripts/lib/case-anchor.ts';
 import { CaseReadLimiter, readCasePhotoBuffer } from '../scripts/lib/case-read.ts';
 import type { PhotoOcrFn } from '../scripts/lib/photo-ocr.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
-import { compareCase } from '../src/web/src/lib/case/compare.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import { compareCase } from '../app/src/lib/case/compare.ts';
 import {
   buildCaseDraft,
   renderCaseDraftText,
   verifyExportPermission,
-} from '../src/web/src/lib/case/response.ts';
+} from '../app/src/lib/case/response.ts';
 import {
   createInitialCaseState,
   isApprovalValidForCase,
   transitionCase,
-} from '../src/web/src/lib/case/state.ts';
-import type { CaseDocument, CaseDocumentWire } from '../src/web/src/lib/case/types.ts';
+} from '../app/src/lib/case/state.ts';
+import type { CaseDocument, CaseDocumentWire } from '../app/src/lib/case/types.ts';
 
 function makePng(seedByte: number): Buffer {
   const buf = Buffer.alloc(32);

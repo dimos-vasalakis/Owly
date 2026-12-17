@@ -38,7 +38,7 @@ const describe = `(el) => {
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
 
 const stops = [];
 stops.push({ index: 0, focus: await page.evaluate((src) => (0, eval)(`(${src})`)(document.activeElement), describe) });
@@ -53,7 +53,7 @@ const result = {
   baseUrl: BASE,
   capturedAt: new Date().toISOString(),
   commit: git('git rev-parse --short HEAD'),
-  appBlob: git('git hash-object src/web/src/App.tsx'),
+  appBlob: git('git hash-object app/src/App.tsx'),
   stops,
 };
 await fs.mkdir(OUT, { recursive: true });

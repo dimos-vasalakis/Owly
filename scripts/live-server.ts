@@ -31,17 +31,17 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { intakePastedText } from '../src/web/src/lib/intake.ts';
-import { detectLanguage } from '../src/web/src/lib/language.ts';
-import type { ExtractionResult, RunOrigin, SourceDocument } from '../src/web/src/lib/types.ts';
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
-import { anchorTrustFields } from '../src/web/src/lib/trust.ts';
-import { isCardLanguage, isTrapList } from '../src/web/src/lib/card-translation.ts';
-import type { TranslateCardResponse } from '../src/web/src/lib/card-translation.ts';
-import { CASE_READ_ENDPOINT, CASE_ROLE_HEADER } from '../src/web/src/lib/case/types.ts';
-import type { CaseReadApiResponse, CaseReadFailureCode } from '../src/web/src/lib/case/types.ts';
-import { validateSchema } from '../src/web/src/lib/verify.ts';
+import { intakePastedText } from '../app/src/lib/intake.ts';
+import { detectLanguage } from '../app/src/lib/language.ts';
+import type { ExtractionResult, RunOrigin, SourceDocument } from '../app/src/lib/types.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import { anchorTrustFields } from '../app/src/lib/trust.ts';
+import { isCardLanguage, isTrapList } from '../app/src/lib/card-translation.ts';
+import type { TranslateCardResponse } from '../app/src/lib/card-translation.ts';
+import { CASE_READ_ENDPOINT, CASE_ROLE_HEADER } from '../app/src/lib/case/types.ts';
+import type { CaseReadApiResponse, CaseReadFailureCode } from '../app/src/lib/case/types.ts';
+import { validateSchema } from '../app/src/lib/verify.ts';
 import { DEFAULT_MODEL, MissingKeyError, runTrustEngine, translateCardLive } from './lib/live.ts';
 import {
   CaseReadLimiter,

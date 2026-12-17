@@ -20,14 +20,14 @@
  */
 import { createHash } from 'node:crypto';
 
-import { detectInjectionSpans } from '../../src/web/src/lib/injection.ts';
-import { detectLanguage } from '../../src/web/src/lib/language.ts';
-import { mapSpanToPhotoLines } from '../../src/web/src/lib/photo-geometry.ts';
-import type { InjectionSpan, SkepticResult, SourceDocument } from '../../src/web/src/lib/types.ts';
+import { detectInjectionSpans } from '../../app/src/lib/injection.ts';
+import { detectLanguage } from '../../app/src/lib/language.ts';
+import { mapSpanToPhotoLines } from '../../app/src/lib/photo-geometry.ts';
+import type { InjectionSpan, SkepticResult, SourceDocument } from '../../app/src/lib/types.ts';
 import {
   CASE_CONTRACT_VERSION,
   CASE_DOCUMENT_ROLES,
-} from '../../src/web/src/lib/case/types.ts';
+} from '../../app/src/lib/case/types.ts';
 import type {
   CaseDetectedRole,
   CaseDocumentIssue,
@@ -38,7 +38,7 @@ import type {
   CaseReadApiResponse,
   CaseReadError,
   CaseReadFailureCode,
-} from '../../src/web/src/lib/case/types.ts';
+} from '../../app/src/lib/case/types.ts';
 import {
   interpretSkeptic,
   stripFences,

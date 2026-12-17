@@ -209,8 +209,8 @@ Before editing these shared files, check open PRs:
 
 - `README.md`
 - `docs/DEMO-SCRIPT.md`
-- `src/web/src/App.tsx`
-- `src/web/src/lib/contract.ts`
+- `app/src/App.tsx`
+- `app/src/lib/contract.ts`
 - `scripts/fireworks-extract.ts`
 - `scripts/evaluate.ts`
 

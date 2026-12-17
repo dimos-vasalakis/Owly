@@ -33,7 +33,7 @@ Not in scope for V3:
 
 ## Consequences
 
-- `src/web/src/lib/case/types.ts` and `tests/case-fixtures.ts` freeze `plainpaper.case/v1` for parallel M1–M6 implementation.
+- `app/src/lib/case/types.ts` and `tests/case-fixtures.ts` freeze `plainpaper.case/v1` for parallel M1–M6 implementation.
 - `docs/PRODUCT-SPEC.md`, `docs/CONTRACT.md`, and `docs/DATA-PATH-REVIEW.md` document the V3 scope, frozen contract, and runtime data path while preserving V1/V2 records as historical/fallback behavior.
 - The V2 practice appeal remains in the codebase for compatibility but is kept out of the V3 narrative.
 - Only fictional or permission-cleared non-sensitive documents may be used in local testing and demos; the bottom line **"Only the issuer can confirm your balance."** stays visible throughout.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
+import { sanitizePhotoLines } from '../app/src/lib/photo-geometry.ts';
 import {
   CASE_BENCHMARK_FROZEN_AT,
   CASE_BENCHMARK_MANIFEST_VERSION,

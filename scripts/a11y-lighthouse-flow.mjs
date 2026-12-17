@@ -64,7 +64,7 @@ try {
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
   const flow = await startFlow(page, { name: 'PlainPaper accessibility' });
 
-  await flow.navigate(BASE, { name: 'intake' });
+  await flow.navigate(`${BASE}/app`, { name: 'intake' });
   await flow.snapshot({ name: 'intake' });
 
   await clickSample(page, 'Insurance denial, clean scan');
@@ -81,7 +81,7 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 500));
   await flow.snapshot({ name: 'result-evidence' });
 
-  await flow.navigate(BASE, { name: 'refusal-start' });
+  await flow.navigate(`${BASE}/app`, { name: 'refusal-start' });
   await clickSample(page, 'Cropped page, deadline missing');
   await waitForHeading(page, 'I can’t read this letter safely');
   await flow.snapshot({ name: 'refusal' });

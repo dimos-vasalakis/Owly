@@ -72,7 +72,7 @@ Only the comparison row below tests the V3 case flow. Earlier reader and CLI evi
 | V2 38-letter live benchmark vs. naive LLM | `evaluation/benchmark/latest.md` and `latest.jsonl` | live benchmark |
 | Live extraction via Nexus | `evaluation/nexus/matrix-live.md` and `matrix-live.jsonl` (five synthetic CLI cases) | live CLI |
 | Labeled live reading in the browser | `docs/LIVE-RUNTIME.md`; synthetic browser cue run in `docs/DEMO-REHEARSAL.md` | unit + stub + live rehearsal |
-| Evidence must match the letter | `src/web/src/lib/verify.ts`, `tests/validators.test.ts` | unit |
+| Evidence must match the letter | `app/src/lib/verify.ts`, `tests/validators.test.ts` | unit |
 | Safe refusals (cropped, blurry, conflicting, empty, malformed) | `evaluation/results/latest.md` | mock |
 | Prompt-injection defense | `docs/SECURITY-HOSTILE-DOCUMENTS.md`, evaluation results | unit + mock |
 | Malformed model output rejected | `npm run evaluate` (`Malformed output` check) and `tests/live.test.ts` | mock + unit |

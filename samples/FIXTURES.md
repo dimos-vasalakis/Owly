@@ -31,7 +31,7 @@ synthetic payload in `scripts/evaluate.ts` and rejected by `validateSchema`.
 
 ## Provenance
 
-- Text fixtures are written in `src/web/src/lib/fixtures.ts`.
+- Text fixtures are written in `app/src/lib/fixtures.ts`.
 - Generated binary fixtures live in `samples/generated/` and are produced by:
   `node scripts/intake.ts make-fixtures samples/generated`
 - Generator source: `scripts/intake/main.swift` (CoreGraphics/CoreText).

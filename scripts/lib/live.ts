@@ -21,18 +21,18 @@ import type {
   Trap,
   VerificationReport,
   VerificationTelemetry,
-} from '../../src/web/src/lib/types.ts';
+} from '../../app/src/lib/types.ts';
 import {
   SOURCE_CARD_LANGUAGE,
   applyTranslation,
   checkTranslationLocked,
   translatableStrings,
-} from '../../src/web/src/lib/card-translation.ts';
-import type { CardLanguage, TranslateCardResponse } from '../../src/web/src/lib/card-translation.ts';
-import { checkPrintedContact } from '../../src/web/src/lib/contact-check.ts';
-import { detectTraps, escalateSkepticInjection } from '../../src/web/src/lib/traps.ts';
-import { buildChecks, findInjectionEchoes } from '../../src/web/src/lib/trust.ts';
-import { findEvidence, validateCard, validateSchema } from '../../src/web/src/lib/verify.ts';
+} from '../../app/src/lib/card-translation.ts';
+import type { CardLanguage, TranslateCardResponse } from '../../app/src/lib/card-translation.ts';
+import { checkPrintedContact } from '../../app/src/lib/contact-check.ts';
+import { detectTraps, escalateSkepticInjection } from '../../app/src/lib/traps.ts';
+import { buildChecks, findInjectionEchoes } from '../../app/src/lib/trust.ts';
+import { findEvidence, validateCard, validateSchema } from '../../app/src/lib/verify.ts';
 
 export const BASE_URL = process.env.FIREWORKS_BASE_URL ?? 'https://api.fireworks.ai/inference/v1';
 // Nexus Auto is the routing the current plan allows; explicit open-model IDs

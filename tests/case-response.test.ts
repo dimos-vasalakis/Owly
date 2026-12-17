@@ -13,11 +13,11 @@ import {
   sanitizeInlineText,
   sha256Hex,
   verifyExportPermission,
-} from '../src/web/src/lib/case/response.ts';
+} from '../app/src/lib/case/response.ts';
 import {
   CASE_BOTTOM_LINE,
   CASE_CONTRACT_VERSION,
-} from '../src/web/src/lib/case/types.ts';
+} from '../app/src/lib/case/types.ts';
 import type {
   CaseApprovalBinding,
   CaseClauseId,
@@ -27,9 +27,9 @@ import type {
   CaseInvalidationEvent,
   CaseState,
   CaseVerdict,
-} from '../src/web/src/lib/case/types.ts';
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
+} from '../app/src/lib/case/types.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
 import {
   CASE_FIXTURE_AMBIGUOUS_REF,
   CASE_FIXTURE_CONFLICTING_IDS,
@@ -312,14 +312,14 @@ test('pure-TS sha256Hex matches node:crypto SHA-256 across empty, ASCII, multi-b
 
 test('response.ts is browser-safe (no Node imports) and ResponseReview.tsx avoids dangerouslySetInnerHTML', () => {
   const responseSource = readFileSync(
-    resolve('src/web/src/lib/case/response.ts'),
+    resolve('app/src/lib/case/response.ts'),
     'utf8',
   );
   assert.doesNotMatch(responseSource, /from\s+['"]node:/);
   assert.doesNotMatch(responseSource, /\brequire\s*\(/);
 
   const componentSource = readFileSync(
-    resolve('src/web/src/components/case/ResponseReview.tsx'),
+    resolve('app/src/components/case/ResponseReview.tsx'),
     'utf8',
   );
   assert.doesNotMatch(componentSource, /dangerouslySetInnerHTML/);
@@ -1017,18 +1017,18 @@ test('control characters, newlines, bidi overrides, and angle brackets in labels
 /* ------------------------------------------------------------------------- */
 
 async function loadResponseReviewForSsr() {
-  const tsMod = await import('../src/web/node_modules/typescript/lib/typescript.js');
+  const tsMod = await import('../app/node_modules/typescript/lib/typescript.js');
   const ts = tsMod.default;
-  const reactMod = await import('../src/web/node_modules/react/index.js');
+  const reactMod = await import('../app/node_modules/react/index.js');
   const React = reactMod.default;
-  const reactDomServer = await import('../src/web/node_modules/react-dom/server.node.js');
+  const reactDomServer = await import('../app/node_modules/react-dom/server.node.js');
 
   const tmpDir = mkdtempSync(join(tmpdir(), 'plainpaper-m3-ssr-'));
 
-  const reactUrl = pathToFileURL(resolve('src/web/node_modules/react/index.js')).href;
-  const jsxRuntimeUrl = pathToFileURL(resolve('src/web/node_modules/react/jsx-runtime.js')).href;
-  const responseUrl = pathToFileURL(resolve('src/web/src/lib/case/response.ts')).href;
-  const typesUrl = pathToFileURL(resolve('src/web/src/lib/case/types.ts')).href;
+  const reactUrl = pathToFileURL(resolve('app/node_modules/react/index.js')).href;
+  const jsxRuntimeUrl = pathToFileURL(resolve('app/node_modules/react/jsx-runtime.js')).href;
+  const responseUrl = pathToFileURL(resolve('app/src/lib/case/response.ts')).href;
+  const typesUrl = pathToFileURL(resolve('app/src/lib/case/types.ts')).href;
 
   const rewriteImports = (jsCode: string, iconsFileUrl?: string): string => {
     let out = jsCode
@@ -1054,13 +1054,13 @@ async function loadResponseReviewForSsr() {
     jsx: ts.JsxEmit.ReactJSX,
   };
 
-  const iconsSrc = readFileSync(resolve('src/web/src/components/icons.tsx'), 'utf8');
+  const iconsSrc = readFileSync(resolve('app/src/components/icons.tsx'), 'utf8');
   const iconsJs = rewriteImports(ts.transpileModule(iconsSrc, { compilerOptions }).outputText);
   const iconsPath = join(tmpDir, 'icons.mjs');
   writeFileSync(iconsPath, iconsJs, 'utf8');
 
   const reviewSrc = readFileSync(
-    resolve('src/web/src/components/case/ResponseReview.tsx'),
+    resolve('app/src/components/case/ResponseReview.tsx'),
     'utf8',
   );
   const reviewJs = rewriteImports(

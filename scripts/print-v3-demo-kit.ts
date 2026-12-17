@@ -1149,7 +1149,7 @@ export async function generateV3DemoKit(
 
   const pdfFiles: string[] = [];
   if (!options.htmlOnly) {
-    const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+    const require = createRequire(new URL('../app/package.json', import.meta.url));
     const { chromium } = require('playwright') as typeof import('playwright');
     const browser = await chromium.launch();
     try {

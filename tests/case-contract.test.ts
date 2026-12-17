@@ -6,9 +6,9 @@ import {
   CASE_CONTRACT_VERSION,
   CASE_READ_ENDPOINT,
   CASE_ROLE_HEADER,
-} from '../src/web/src/lib/case/types.ts';
-import type { CaseDocument } from '../src/web/src/lib/case/types.ts';
-import { mapSpanToPhotoLines, sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
+} from '../app/src/lib/case/types.ts';
+import type { CaseDocument } from '../app/src/lib/case/types.ts';
+import { mapSpanToPhotoLines, sanitizePhotoLines } from '../app/src/lib/photo-geometry.ts';
 import {
   CASE_FIXTURES,
   CASE_FIXTURE_AMBIGUOUS_REF,

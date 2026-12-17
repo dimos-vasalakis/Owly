@@ -3,8 +3,8 @@
 Status: **frozen** 2026-12-15 as `plainpaper.action-card/v1`. Breaking changes
 need a new version string and a decision note.
 
-Source of truth: `src/web/src/lib/contract.ts` (envelope, eligibility,
-validator) and `src/web/src/lib/types.ts` (`ActionCard`, `VerificationReport`).
+Source of truth: `app/src/lib/contract.ts` (envelope, eligibility,
+validator) and `app/src/lib/types.ts` (`ActionCard`, `VerificationReport`).
 
 ## Envelope
 
@@ -57,8 +57,8 @@ over every fixture).
 
 ## Consumers
 
-- Frontend: `src/web/src/components/ResultView.tsx`, `WorkflowPanel.tsx`.
-- Workflow: `src/web/src/lib/workflow.ts` (`planFromEnvelope`, `runWorkflow`).
+- Frontend: `app/src/components/ResultView.tsx`, `WorkflowPanel.tsx`.
+- Workflow: `app/src/lib/workflow.ts` (`planFromEnvelope`, `runWorkflow`).
 - Evidence: `scripts/workflow-run.ts` → `evaluation/workflow/`.
 
 ## Action workflow (issues #16, #17)
@@ -79,7 +79,7 @@ stop message and receipt. "Cancel and keep the card" returns to the card.
 `POST /api/extract` and `POST /api/photo` add three optional fields to the
 `ExtractionResult` (card *and* failure variants). They are not part of the
 frozen v1 envelope (`toEnvelope` does not export them). Types live in
-`src/web/src/lib/types.ts` (`TrustFields`).
+`app/src/lib/types.ts` (`TrustFields`).
 
 ```ts
 verificationTelemetry: {
@@ -104,7 +104,7 @@ injectionSpans: { excerpt; start; end; pattern; bounds? }[]
   (`mapSpanToPhotoLines`), or `null` when the geometry does not fully cover
   it. Model output never supplies coordinates.
 - Traps are computed by plain code from the source text only
-  (`src/web/src/lib/traps.ts`); the model's card cannot suppress them.
+  (`app/src/lib/traps.ts`); the model's card cannot suppress them.
 - Skeptic findings are kept only when their quoted evidence is found in the
   source. A skeptic that times out, errors or is switched off is a `warn`
   check, never a `pass`.
@@ -112,7 +112,7 @@ injectionSpans: { excerpt; start; end; pattern; bounds? }[]
   the source text exactly, and drops malformed telemetry whole.
 - Optional request header `x-plainpaper-issuer: <directory key>` picks the
   issuer outside the letter; otherwise a directory name printed in the letterhead (first two non-empty lines) of
-  `src/web/src/lib/reference/public-directory.ts` is used. A match never
+  `app/src/lib/reference/public-directory.ts` is used. A match never
   authenticates a letter.
 - Env: `FIREWORKS_SKEPTIC_MODEL` (default: extractor model),
   `FIREWORKS_SKEPTIC_TIMEOUT_MS` (default 20000), `PLAINPAPER_SKEPTIC=0` to
@@ -121,9 +121,9 @@ injectionSpans: { excerpt; start; end; pattern; bounds? }[]
 ## V2 card translation (Milestone 2)
 
 `POST /api/translate-card` translates only the human-readable copy of a
-verified card. Shared logic: `src/web/src/lib/card-translation.ts`; client
-cache: `src/web/src/lib/translate.ts`; React hook:
-`src/web/src/lib/useCardTranslation.ts`.
+verified card. Shared logic: `app/src/lib/card-translation.ts`; client
+cache: `app/src/lib/translate.ts`; React hook:
+`app/src/lib/useCardTranslation.ts`.
 
 ```ts
 // request
@@ -179,7 +179,7 @@ cache: `src/web/src/lib/translate.ts`; React hook:
 ### Multilingual photo path
 
 - `source.language` is now `'en' | 'es' | 'el' | 'other'` (`detectLanguage`
-  in `src/web/src/lib/language.ts`). The Vision OCR helper reads `en-US`,
+  in `app/src/lib/language.ts`). The Vision OCR helper reads `en-US`,
   `es-ES` and `el-GR`.
 - The photo path no longer refuses Greek letters. Appeal-deadline and payable-amount
   checks (`verifyDemoDeadline`, `verifyDemoAmount`) accept explicit Spanish and
@@ -191,7 +191,7 @@ cache: `src/web/src/lib/translate.ts`; React hook:
   into look-alike Cyrillic/Latin letters. `misreadAlphabet` (intake quality
   check) catches this and refuses before any model call, pointing to the text
   path, which reads Greek. Reading Greek photos needs a different OCR engine.
-- Photo show-or-refuse rule: `photoGate` (`src/web/src/lib/photo-gate.ts`),
+- Photo show-or-refuse rule: `photoGate` (`app/src/lib/photo-gate.ts`),
   shared by `ResultView` and `scripts/photo-gate-eval.ts`. It refuses on a
   hostile instruction, conflicting dates or amounts, an appeal letter without
   a deadline verified on its exact printed line, or a model `failure_state`
@@ -218,7 +218,7 @@ Status: **frozen in M0** (2026-12-17) as `plainpaper.case/v1` (see
 [decision 0004](decisions/0004-v3-case-comparison-and-reply.md)). Breaking
 changes require versioning the contract before parallel merges.
 
-Source of truth: `src/web/src/lib/case/types.ts` and offline fixtures in
+Source of truth: `app/src/lib/case/types.ts` and offline fixtures in
 `tests/case-fixtures.ts` (validated by `tests/case-contract.test.ts`).
 
 ### Core objects
@@ -274,7 +274,7 @@ Add, replace, remove, retry, clause-selection toggle, or clear:
 
 ### Endpoint and failure codes
 
-- **`POST /api/case/read`** (proxied in `src/web/vite.config.ts` on the same
+- **`POST /api/case/read`** (proxied in `app/vite.config.ts` on the same
   `VITE_PLAINPAPER_JUDGE_PHOTO=1` loopback `127.0.0.1` gate as `/api/photo`;
   never exposed in production browser builds)
   - Request: raw `image/jpeg` or `image/png` bytes with required header
@@ -293,22 +293,22 @@ Add, replace, remove, retry, clause-selection toggle, or clear:
 
 ### Agreed module exports and UI callbacks
 
-- **M1 (`src/web/src/lib/case/read.ts`)**: `readCaseDocument` (`ReadCaseDocumentFn`),
+- **M1 (`app/src/lib/case/read.ts`)**: `readCaseDocument` (`ReadCaseDocumentFn`),
   `releaseCaseDocumentMedia` (`ReleaseCaseDocumentMediaFn`). Live intake is
   narrowed to `CaseLiveIntake` (`'photo' | 'paper_lab'`).
-- **M2 (`src/web/src/lib/case/compare.ts`, `state.ts`)**: `compareCase`
+- **M2 (`app/src/lib/case/compare.ts`, `state.ts`)**: `compareCase`
   (`CompareCaseFn`, taking `CaseState['slots']` so empty, reading, ready, and
   document-less failed slots are distinct), `createInitialCaseState`
   (`CreateInitialCaseStateFn`), `transitionCase` (`TransitionCaseFn`, accepting
   optional `CaseTransitionOptions` with `{ compare?, buildDraft? }` so M2 and
   M3 stay decoupled), `isApprovalValidForCase` (`IsApprovalValidForCaseFn`).
-- **M3 (`src/web/src/lib/case/response.ts`, `src/web/src/components/case/ResponseReview.tsx`)**:
+- **M3 (`app/src/lib/case/response.ts`, `app/src/components/case/ResponseReview.tsx`)**:
   `buildCaseDraft` (`BuildCaseDraftFn`), `verifyExportPermission`
   (`VerifyExportPermissionFn`, accepting optional `draft` and `approval`
   overrides to test stale/replayed approvals), `renderCaseDraftText`
   (`RenderCaseDraftTextFn`), `renderCasePrintDocument`
   (`RenderCasePrintDocumentFn`).
-- **M4 (`src/web/src/components/case/Case*.tsx`)**: `CaseUiCallbacks`
+- **M4 (`app/src/components/case/Case*.tsx`)**: `CaseUiCallbacks`
   (`onSubmitPhoto`, `onRetrySlot`, `onRemoveSlot`, `onClearCase`,
   `onSelectFact`, `onToggleOptionalClause`, `onApproveDraft`,
   `onRevokeApproval`, `onCopyDraft`, `onPrintDraft`).

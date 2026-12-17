@@ -10,10 +10,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { toEnvelope, validateEnvelope } from '../src/web/src/lib/contract.ts';
-import { resolveExtraction } from '../src/web/src/lib/extract.ts';
-import type { StopReason, WorkflowReceipt } from '../src/web/src/lib/workflow.ts';
-import { MOCK_APPEAL_PORTAL, MOCK_APPEAL_PORTAL_CHANGED, runWorkflow } from '../src/web/src/lib/workflow.ts';
+import { toEnvelope, validateEnvelope } from '../app/src/lib/contract.ts';
+import { resolveExtraction } from '../app/src/lib/extract.ts';
+import type { StopReason, WorkflowReceipt } from '../app/src/lib/workflow.ts';
+import { MOCK_APPEAL_PORTAL, MOCK_APPEAL_PORTAL_CHANGED, runWorkflow } from '../app/src/lib/workflow.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);

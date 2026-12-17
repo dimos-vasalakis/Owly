@@ -8,16 +8,16 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, test } from 'node:test';
 
-import { canonicalPhone, findPrintedPhones } from '../src/web/src/lib/contact-check.ts';
-import { findIbans, ibanMod97, validateIban } from '../src/web/src/lib/iban.ts';
-import { detectInjectionSpans } from '../src/web/src/lib/injection.ts';
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
-import { findClaimedIssuer, PUBLIC_DIRECTORY } from '../src/web/src/lib/reference/public-directory.ts';
-import { detectTraps } from '../src/web/src/lib/traps.ts';
-import { sanitizeTrustFields, withSanitizedTrust } from '../src/web/src/lib/trust.ts';
-import type { ActionCard, ExtractionResult, SourceDocument, Trap } from '../src/web/src/lib/types.ts';
-import { verifyDemoDeadline } from '../src/web/src/lib/verify.ts';
+import { canonicalPhone, findPrintedPhones } from '../app/src/lib/contact-check.ts';
+import { findIbans, ibanMod97, validateIban } from '../app/src/lib/iban.ts';
+import { detectInjectionSpans } from '../app/src/lib/injection.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
+import { findClaimedIssuer, PUBLIC_DIRECTORY } from '../app/src/lib/reference/public-directory.ts';
+import { detectTraps } from '../app/src/lib/traps.ts';
+import { sanitizeTrustFields, withSanitizedTrust } from '../app/src/lib/trust.ts';
+import type { ActionCard, ExtractionResult, SourceDocument, Trap } from '../app/src/lib/types.ts';
+import { verifyDemoDeadline } from '../app/src/lib/verify.ts';
 
 const doc = (text: string, language: SourceDocument['language'] = 'en'): SourceDocument => ({ text, label: 'Synthetic', language });
 const fixtureText = (name: string) => readFileSync(new URL(`../evaluation/fixtures/judge-demo/${name}.txt`, import.meta.url), 'utf8');

@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { DEFAULT_HELPER_BUILD_TIMEOUT_MS } from './lib/intake-helper.ts';
 import { DEFAULT_OCR_TIMEOUT_MS } from './lib/photo-ocr.ts';
 
-const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const axePath = require.resolve('axe-core/axe.min.js');
 const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5188/');
@@ -210,7 +210,7 @@ try {
     // the warm outcome timings below.
     assert.equal(existsSync(helperPath), false, 'Cold-start probe requires no prebuilt helper');
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
-    await page.goto(base.href);
+    await page.goto(new URL('app', base).href);
     const raster = await rasterize(page);
     const started = performance.now();
     const { response } = await upload(page, raster.denialFile);
@@ -249,7 +249,7 @@ try {
     const errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
     if (viewport.width === 1280) await page.clock.setFixedTime(new Date('2027-02-15T12:00:00Z'));
-    await page.goto(base.href);
+    await page.goto(new URL('app', base).href);
     const raster = await rasterize(page);
     await page.getByRole('button', { name: 'Display' }).click();
     await page.getByRole('switch', { name: /High contrast/ }).click();

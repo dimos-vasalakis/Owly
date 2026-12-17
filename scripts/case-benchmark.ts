@@ -30,17 +30,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { detectInjectionSpans } from '../src/web/src/lib/injection.ts';
-import { sanitizePhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import { compareCase } from '../src/web/src/lib/case/compare.ts';
+import { detectInjectionSpans } from '../app/src/lib/injection.ts';
+import { sanitizePhotoLines } from '../app/src/lib/photo-geometry.ts';
+import { compareCase } from '../app/src/lib/case/compare.ts';
 import {
   buildCaseDraft,
   verifyExportPermission,
-} from '../src/web/src/lib/case/response.ts';
+} from '../app/src/lib/case/response.ts';
 import {
   createInitialCaseState,
   transitionCase,
-} from '../src/web/src/lib/case/state.ts';
+} from '../app/src/lib/case/state.ts';
 import type {
   CaseDetectedRole,
   CaseDocument,
@@ -49,7 +49,7 @@ import type {
   CaseFindingRuleId,
   CaseReadFailureCode,
   CaseVerdict,
-} from '../src/web/src/lib/case/types.ts';
+} from '../app/src/lib/case/types.ts';
 import {
   anchorAndVerifyCaseFacts,
   parseCaseDate,
@@ -1948,7 +1948,7 @@ async function prepareImages(pairs: readonly CaseBenchmarkPair[]): Promise<FullP
     }
   }
   if (!documents.length) return undefined;
-  const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+  const require = createRequire(new URL('../app/package.json', import.meta.url));
   const { chromium } = require('playwright') as typeof import('playwright');
   const images = new Map<CaseManifestDoc, Buffer>();
   const browser = await chromium.launch();

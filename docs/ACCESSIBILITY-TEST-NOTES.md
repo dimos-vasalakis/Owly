@@ -39,7 +39,7 @@ reaches the skip link, then the brand and Display control, then the form.
 - Evidence: `evaluation/a11y/tab-probe-after-fix.json` (`App.tsx` blob
   `21c58f6`): stop 1 is `a.skip-link`, stop 2 is the brand, stop 3 is Display.
 
-The fix is nine lines in `src/web/src/App.tsx`. No other UI behavior changed.
+The fix is nine lines in `app/src/App.tsx`. No other UI behavior changed.
 
 ## Automated audit
 
@@ -123,7 +123,7 @@ screen-reader speech. Do not present this audit as a screen-reader validation.
 
 ```sh
 npm run build:web
-python3 -m http.server 5188 --directory src/web/dist
+python3 -m http.server 5188 --directory app/dist
 NODE_PATH=/path/to/node_modules node scripts/a11y-audit.mjs
 NODE_PATH=/path/to/node_modules node scripts/a11y-tab-probe.mjs after-fix
 CHROME_PATH=/path/to/chrome NODE_PATH=/path/to/lighthouse-node_modules \

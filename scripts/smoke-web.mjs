@@ -1,14 +1,14 @@
 // Browser smoke test for the legacy text path (photos: judge-acceptance.mjs).
-// Usage: start the app (`npm --prefix src/web run dev`), then
-//   node scripts/smoke-web.mjs [baseUrl]        (default http://localhost:5188/)
-// Exit 0 = every step passed. Uses src/web's Playwright; no network beyond the app.
+// Usage: start the app (`npm --prefix app run dev`), then
+//   node scripts/smoke-web.mjs [baseUrl]        (default http://localhost:5188/app; / is the landing page)
+// Exit 0 = every step passed. Uses app's Playwright; no network beyond the app.
 import { createRequire } from 'node:module';
-import { getFixture } from '../src/web/src/lib/fixtures.ts';
+import { getFixture } from '../app/src/lib/fixtures.ts';
 
-const require = createRequire(new URL('../src/web/package.json', import.meta.url));
+const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright');
 
-const base = process.argv[2] ?? 'http://localhost:5188/';
+const base = process.argv[2] ?? 'http://localhost:5188/app';
 const results = [];
 const errors = [];
 

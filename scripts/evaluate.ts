@@ -12,10 +12,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { resolveExtraction } from '../src/web/src/lib/extract.ts';
-import { FIXTURES } from '../src/web/src/lib/fixtures.ts';
-import type { ActionCard, ExtractionResult } from '../src/web/src/lib/types.ts';
-import { validateSchema } from '../src/web/src/lib/verify.ts';
+import { resolveExtraction } from '../app/src/lib/extract.ts';
+import { FIXTURES } from '../app/src/lib/fixtures.ts';
+import type { ActionCard, ExtractionResult } from '../app/src/lib/types.ts';
+import { validateSchema } from '../app/src/lib/verify.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 

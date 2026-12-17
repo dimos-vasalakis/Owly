@@ -13,7 +13,7 @@ opts its own proxy in and does not need a real API key. In separate terminals
 from the repo root:
 
 ```sh
-VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix src/web run dev -- --host 127.0.0.1 --port 5188 --strictPort
+VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix app run dev -- --host 127.0.0.1 --port 5188 --strictPort
 node scripts/judge-acceptance.mjs http://127.0.0.1:5188/
 ```
 

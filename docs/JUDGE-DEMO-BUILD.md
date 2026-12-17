@@ -23,7 +23,7 @@ hand off a patch, verification command and result, and any remaining limits.
 ### A — P0: Capture one page and preserve OCR geometry
 
 - Own `scripts/intake/main.swift`, `scripts/intake.ts`, the photo/proxy data
-  path, and `src/web/src/components/Intake.tsx`. Reuse the macOS Vision helper
+  path, and `app/src/components/Intake.tsx`. Reuse the macOS Vision helper
   and existing text extraction path rather than adding an OCR vendor.
 - Provide phone camera capture with a file-picker fallback; let desktop users
   upload the same photo. Freeze and preview the page; let the user retake or
@@ -51,7 +51,7 @@ hand off a patch, verification command and result, and any remaining limits.
 
 ### B — P0: Tap a checked fact to zoom to the ink
 
-- Own `src/web/src/components/SourceDocument.tsx` and the image viewer. Keep
+- Own `app/src/components/SourceDocument.tsx` and the image viewer. Keep
   existing text evidence and keyboard/screen-reader access. Coordinate result
   layout changes with D rather than editing the same component in parallel.
 - Map already-validated text spans back to the OCR lines they overlap. Highlight

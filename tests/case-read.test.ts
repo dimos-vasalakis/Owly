@@ -8,12 +8,12 @@ import {
   CASE_CONTRACT_VERSION,
   CASE_READ_ENDPOINT,
   CASE_ROLE_HEADER,
-} from '../src/web/src/lib/case/types.ts';
-import type { CaseDocument, CaseReadApiResponse } from '../src/web/src/lib/case/types.ts';
-import { readCaseDocument, releaseCaseDocumentMedia } from '../src/web/src/lib/case/read.ts';
-import { MAX_PHOTO_BYTES } from '../src/web/src/lib/photo.ts';
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
-import type { PhotoLine } from '../src/web/src/lib/photo-geometry.ts';
+} from '../app/src/lib/case/types.ts';
+import type { CaseDocument, CaseReadApiResponse } from '../app/src/lib/case/types.ts';
+import { readCaseDocument, releaseCaseDocumentMedia } from '../app/src/lib/case/read.ts';
+import { MAX_PHOTO_BYTES } from '../app/src/lib/photo.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
+import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
 import {
   anchorAndVerifyCaseFacts,
   parseCaseDate,

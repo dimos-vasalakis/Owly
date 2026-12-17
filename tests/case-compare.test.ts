@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { compareCase, computeValueDiff } from '../src/web/src/lib/case/compare.ts';
+import { compareCase, computeValueDiff } from '../app/src/lib/case/compare.ts';
 import {
   createInitialCaseState,
   isApprovalValidForCase,
   transitionCase,
-} from '../src/web/src/lib/case/state.ts';
+} from '../app/src/lib/case/state.ts';
 import {
   CASE_BOTTOM_LINE,
   CASE_CONTRACT_VERSION,
-} from '../src/web/src/lib/case/types.ts';
+} from '../app/src/lib/case/types.ts';
 import type {
   BuildCaseDraftFn,
   CaseClause,
@@ -24,8 +24,8 @@ import type {
   CaseFactTypedValue,
   CaseReadError,
   CaseState,
-} from '../src/web/src/lib/case/types.ts';
-import { mapSpanToPhotoLines } from '../src/web/src/lib/photo-geometry.ts';
+} from '../app/src/lib/case/types.ts';
+import { mapSpanToPhotoLines } from '../app/src/lib/photo-geometry.ts';
 import {
   CASE_FIXTURE_AMBIGUOUS_REF,
   CASE_FIXTURE_CONFLICTING_IDS,
