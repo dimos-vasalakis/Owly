@@ -1,5 +1,5 @@
 /**
- * PlainPaper V3 Case Investigation contract (`plainpaper.case/v1`).
+ * Owly V3 Case Investigation contract (`plainpaper.case/v1`).
  *
  * Frozen in M0 for parallel implementation across:
  *   - M1: runtime OCR + extraction + local span/box anchoring (`read.ts`, `scripts/lib/case-*.ts`)

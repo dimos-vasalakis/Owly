@@ -1,4 +1,4 @@
-# PlainPaper handoff · Thursday, December 17, 2026
+# Owly handoff · Thursday, December 17, 2026
 
 **First awake?** Comment on [pinned tracker #15](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/15) with your lane and ETA. Do **#8**, then take **#9**. No printer? Start **#12** and arrange capture. Leave the UI to the product owner unless you agree otherwise. You don't need an API key to start.
 

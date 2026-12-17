@@ -52,7 +52,7 @@ export function FailureView({
       <VerdictHead
         id="failure-title"
         title={photoPath && !failure.readingFailed ? failure.message : ui.title}
-        sub={photoPath && !failure.readingFailed ? 'PlainPaper stopped instead of guessing.' : failure.message}
+        sub={photoPath && !failure.readingFailed ? 'Owly stopped instead of guessing.' : failure.message}
         pill={{ tone: ui.tone, Icon: ui.Icon, label: retake ? copy.pill.fullPage : ui.pill }}
       />
 
@@ -61,7 +61,7 @@ export function FailureView({
       {retake ? (
         <section className="retake" aria-labelledby="retake-title">
           <h2 id="retake-title" className="retake-title">Take a photo of the full page</h2>
-          <p className="retake-body">Get all four edges in the frame, including the bottom. PlainPaper won’t guess a missing date.</p>
+          <p className="retake-body">Get all four edges in the frame, including the bottom. Owly won’t guess a missing date.</p>
           <button type="button" className="btn btn--primary btn--lg" onClick={onRestart}>
             Retake full page
           </button>

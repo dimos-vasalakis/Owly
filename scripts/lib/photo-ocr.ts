@@ -90,7 +90,7 @@ function failure(
 export function unsupportedPhotoFailure(): PhotoOcrFailure {
   return failure(
     'unsupported_type',
-    'This file isn’t a JPEG or PNG photo. PlainPaper reads one page from a JPEG or PNG image.',
+    'This file isn’t a JPEG or PNG photo. Owly reads one page from a JPEG or PNG image.',
     ['Take a new photo or export the page as JPEG or PNG.', TEXT_FALLBACK],
     415,
   );
@@ -99,7 +99,7 @@ export function unsupportedPhotoFailure(): PhotoOcrFailure {
 export function requestTooLargeFailure(): PhotoOcrFailure {
   return failure(
     'too_large',
-    'This photo is larger than 10 MB. PlainPaper only accepts photos up to 10 MB.',
+    'This photo is larger than 10 MB. Owly only accepts photos up to 10 MB.',
     ['Take a new photo at a lower resolution or compress it.', TEXT_FALLBACK],
     413,
   );

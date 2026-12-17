@@ -16,7 +16,7 @@ const FACE = OWL_COLORS.W;
 const LINE = OWL_COLORS.o;
 
 /**
- * PlainPaper's mascot: a pixel-art white owl (grid in owl-art.ts), drawn as
+ * Owly's mascot: a pixel-art white owl (grid in owl-art.ts), drawn as
  * crisp SVG rects. It blinks and, unless `followPointer` is off, looks toward
  * the pointer one pixel at a time. Decorative unless `label` is set. Size
  * comes from `size` or CSS. Under prefers-reduced-motion it holds still.

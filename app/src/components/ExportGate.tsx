@@ -5,7 +5,7 @@ import { URGENCY_COPY } from '../lib/urgency';
 import { CheckIcon, CopyIcon, MessageIcon } from './icons';
 
 /**
- * Export gate. PlainPaper never sends anything by itself; a person approves
+ * Export gate. Owly never sends anything by itself; a person approves
  * before any summary leaves the screen. Cards that failed a check export as a
  * review copy that carries the warnings.
  */
@@ -44,7 +44,7 @@ export function ExportGate({
       </header>
       <div className="panel-body stack">
         <p className="muted">
-          Copy a plain-text summary for a relative, caseworker, or helpline. PlainPaper never sends
+          Copy a plain-text summary for a relative, caseworker, or helpline. Owly never sends
           anything by itself.
           {blocked ? ' Because the checks found problems, the summary includes those warnings.' : ''}
         </p>
@@ -88,7 +88,7 @@ export function ExportGate({
 
 function buildExportText(card: ActionCard, source: SourceDocument, report: VerificationReport | undefined): string {
   const lines = [
-    'PlainPaper Access — review copy',
+    'Owly — review copy',
     `Document: ${card.document_type ?? 'unknown'}`,
     `Urgency: ${URGENCY_COPY[card.urgency].label}`,
     '',

@@ -1,4 +1,4 @@
-/* PlainPaper's pixel owl (components/design/OwlMascot.tsx). The SVG is one
+/* Owly's pixel owl (components/design/OwlMascot.tsx). The SVG is one
    unit per pixel, so px in transforms here are whole owl pixels, and every
    animation moves in steps: nothing slides between pixels. */
 

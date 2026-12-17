@@ -1,5 +1,5 @@
 /**
- * PlainPaper V3 Multi-Receipt Triage State Machine (`plainpaper.case/v1`).
+ * Owly V3 Multi-Receipt Triage State Machine (`plainpaper.case/v1`).
  *
  * Browser-safe pure TypeScript (zero Node built-in imports, zero `any`).
  *

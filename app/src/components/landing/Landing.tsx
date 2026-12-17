@@ -10,7 +10,7 @@ import { TextDecode } from '../ui/TextDecode';
 import { cn } from '../../lib/cn';
 
 /**
- * PlainPaper landing page: "Daylight Owl".
+ * Owly landing page: "Daylight Owl".
  *
  * A morning sky, a white owl, and white paper. The hero is the editorial
  * serif headline with the owl beside the words and the highlighter drawn
@@ -81,7 +81,7 @@ const RECEIPTS: Receipt[] = [
     note: 'Bottom cut off',
     status: 'retake',
     statusLabel: 'Retake',
-    verdict: 'The payment reference line is cropped out. PlainPaper asks for a clearer photo instead of guessing.',
+    verdict: 'The payment reference line is cropped out. Owly asks for a clearer photo instead of guessing.',
   },
   {
     id: 'E',
@@ -189,12 +189,12 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
     <main id="main" className="lp min-h-dvh overflow-x-clip bg-white font-sans text-ink">
       {/* ---------- Nav: one white glass pill ---------- */}
       <nav
-        aria-label="PlainPaper"
+        aria-label="Owly"
         className="fixed top-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/75 p-1.5 pl-4 shadow-[0_0_0_1px_rgba(13,22,38,0.07),0_12px_32px_-12px_rgba(31,63,112,0.35)] backdrop-blur-xl"
       >
         <a href="#lp-title" className="mr-2 flex items-center gap-2 text-[1.0625rem] font-semibold tracking-[-0.01em] text-ink no-underline">
           <OwlMark className="size-5 text-ink [--owl-eye:#ffffff]" />
-          PlainPaper
+          Owly
         </a>
         <a href="#lp-how" className="nav-link hidden md:inline-flex">
           How it works
@@ -229,7 +229,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
           <Rise now delay={0.15} className="mt-7 max-w-[38rem]">
             <p className="text-[1.1875rem] leading-[1.55] text-ink-2">
-              PlainPaper reads a final payment notice for traps, finds which of your bank receipts really pays it, and drafts a careful
+              Owly reads a final payment notice for traps, finds which of your bank receipts really pays it, and drafts a careful
               reply. Every fact is marked on the printed line.
             </p>
           </Rise>
@@ -255,9 +255,9 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
         {/* The product window, with the owl perched on it */}
         <Rise now delay={0.35} className="relative mx-auto mt-16 max-w-[68rem] px-4 sm:px-6">
-          <OwlMascot className="perch perch--window absolute -top-[5.25rem] right-[8%] z-20 sm:right-[12%]" size={132} label="PlainPaper owl" />
+          <OwlMascot className="perch perch--window absolute -top-[5.25rem] right-[8%] z-20 sm:right-[12%]" size={132} label="Owly owl" />
           <BorderBeam radius={22} className="shadow-[0_40px_100px_-40px_rgba(31,63,112,0.55)]">
-            <figure className="m-0 overflow-hidden rounded-[22px] bg-white shadow-[0_0_0_1px_rgba(13,22,38,0.08)]" aria-label="PlainPaper checking the sample notice">
+            <figure className="m-0 overflow-hidden rounded-[22px] bg-white shadow-[0_0_0_1px_rgba(13,22,38,0.08)]" aria-label="Owly checking the sample notice">
               <div className="flex items-center gap-3 border-b border-ink/8 bg-[#f7f9fc] px-4 py-3">
                 <span className="flex gap-1.5" aria-hidden="true">
                   <span className="size-3 rounded-full bg-[#ff5f57]" />
@@ -265,7 +265,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
                   <span className="size-3 rounded-full bg-[#28c840]" />
                 </span>
                 <span className="mx-auto flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[0.8125rem] whitespace-nowrap text-ink-3 shadow-[0_0_0_1px_rgba(13,22,38,0.06)]">
-                  <OwlMark className="size-3.5 text-ink [--owl-eye:#ffffff]" /> PlainPaper<span className="hidden sm:inline"> · Vet the notice</span>
+                  <OwlMark className="size-3.5 text-ink [--owl-eye:#ffffff]" /> Owly<span className="hidden sm:inline"> · Vet the notice</span>
                 </span>
                 <span className="w-[54px]" aria-hidden="true" />
               </div>
@@ -336,7 +336,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         </Rise>
 
         {/* Highlighter tape: the checks the owl runs */}
-        <div className="relative mt-[-3.5rem] h-40 sm:h-44" role="region" aria-label="Checks PlainPaper runs">
+        <div className="relative mt-[-3.5rem] h-40 sm:h-44" role="region" aria-label="Checks Owly runs">
           <InfiniteRibbon rotation={-3} duration={46} className="absolute top-14">
             <RibbonItems />
           </InfiniteRibbon>
@@ -366,7 +366,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
                 body: 'Deadline, amount and reference are marked on the page. The IBAN checksum and the phone number are checked. Printed orders to the AI are flagged, not followed.',
                 img: '/landing/notice.webp',
                 h: 955,
-                alt: 'PlainPaper’s notice screen: Act now, a final payment notice from North Quay Housing, deadline 18 January 2027, amount EUR 1,240.00, next to the original letter with each fact highlighted.',
+                alt: 'Owly’s notice screen: Act now, a final payment notice from North Quay Housing, deadline 18 January 2027, amount EUR 1,240.00, next to the original letter with each fact highlighted.',
               },
               {
                 n: '02',
@@ -547,7 +547,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             <div>
               <Eyebrow className="text-crimson">Refusals</Eyebrow>
               <h2 id="lp-never" className="mt-4 font-display text-[clamp(2.2rem,1.4rem+2.8vw,3.5rem)] leading-[1] font-normal tracking-[-0.02em]">
-                What PlainPaper will never do
+                What Owly will never do
               </h2>
             </div>
           </Rise>
@@ -617,6 +617,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
               <span>React, Vite, Tailwind and Motion</span>
             </FootCol>
             <FootCol title="Credits">
+              <a href="https://meetowly.com" target="_blank" rel="noreferrer">meetowly.com</a>
               <span>Type: Instrument Serif, Geist, Geist Mono (OFL)</span>
             </FootCol>
             <p className="text-[0.875rem] text-ink-3 sm:col-span-2 lg:col-span-4">Fictional demo letters only. Not legal or financial advice.</p>

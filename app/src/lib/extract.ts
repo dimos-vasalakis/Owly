@@ -104,7 +104,7 @@ async function extractViaProxy(text: string): Promise<ExtractionResult | null> {
       kind: 'failure',
       failure: 'needs_human_review',
       source: null,
-      message: 'The reading service sent back something PlainPaper could not check, so nothing is shown. Nothing was guessed.',
+      message: 'The reading service sent back something Owly could not check, so nothing is shown. Nothing was guessed.',
       recovery: ['Try again in a moment.', 'Or use one of the sample letters.'],
       origin: { mode: 'live' },
     };
@@ -151,9 +151,9 @@ const UNKNOWN: ExtractionResult = {
   failure: 'needs_human_review',
   source: null,
   message:
-    'Live reading is not switched on in this copy of PlainPaper, so I cannot read a new letter. I will not guess what it means — a wrong guess about a deadline or an amount is worse than no answer.',
+    'Live reading is not switched on in this copy of Owly, so I cannot read a new letter. I will not guess what it means — a wrong guess about a deadline or an amount is worse than no answer.',
   recovery: [
-    'Use one of the sample letters to see how PlainPaper works.',
+    'Use one of the sample letters to see how Owly works.',
     'To read your own text, start the local live server (see README: "Live reading").',
   ],
 };

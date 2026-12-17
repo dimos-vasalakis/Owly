@@ -66,7 +66,7 @@ await step('guided appeal draft stops before sending', async () => {
   for (const box of await page.getByRole('checkbox', { name: /I approve this value/ }).all()) await box.check();
   await page.getByRole('checkbox', { name: /I have read the whole draft/ }).check();
   await page.getByRole('button', { name: 'Check my draft' }).click();
-  await page.getByText(/PlainPaper stops here|Stopped safely/).waitFor({ timeout: 3000 });
+  await page.getByText(/Owly stops here|Stopped safely/).waitFor({ timeout: 3000 });
   await page.locator('summary', { hasText: 'Receipt' }).click();
   expect(await page.getByText('Submitted:').isVisible(), 'receipt missing "Submitted:"');
 });

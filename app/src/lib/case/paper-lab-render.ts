@@ -1,6 +1,6 @@
 /**
  * Pure, browser-safe document specification and canvas PNG renderer for
- * PlainPaper V3 Paper Lab (M5 — Judge Challenge Generator).
+ * Owly V3 Paper Lab (M5 — Judge Challenge Generator).
  *
  * INTEGRITY INVARIANT:
  *   - `PaperLabDocumentSpec` and the generated PNG `Blob` contain strictly

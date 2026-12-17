@@ -92,7 +92,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.title = route === 'landing' ? 'PlainPaper · The owl reads the fine print before you pay' : 'PlainPaper';
+    document.title = route === 'landing' ? 'Owly · The owl reads the fine print before you pay' : 'Owly';
   }, [route]);
 
   const go = (next: Route) => {

@@ -1,5 +1,5 @@
 /**
- * Deterministic EN · ES · ΕΛ comparison copy for PlainPaper V3 (`plainpaper.case/v1`).
+ * Deterministic EN · ES · ΕΛ comparison copy for Owly V3 (`plainpaper.case/v1`).
  *
  * Browser-safe pure TypeScript:
  * - Zero Node imports, zero model calls (`0ms` dictionary lookup + safe interpolation).
@@ -449,14 +449,14 @@ const EN_PACK: LanguageCopyPack = {
       return {
         headline: 'Does this receipt belong to this bill?',
         explanation:
-          'Add both the bill and the receipt so PlainPaper can compare their printed details side by side.',
+          'Add both the bill and the receipt so Owly can compare their printed details side by side.',
       };
     },
     'document.pending': (finding) => {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: `Reading ${formatScopeLabel(scope, 'en')}.`,
-        explanation: `PlainPaper is still reading ${formatScopeLabel(scope, 'en')}. Comparison and drafting stay disabled until reading finishes.`,
+        explanation: `Owly is still reading ${formatScopeLabel(scope, 'en')}. Comparison and drafting stay disabled until reading finishes.`,
       };
     },
     'document.failed': (finding) => {
@@ -467,14 +467,14 @@ const EN_PACK: LanguageCopyPack = {
             ? 'Both documents could not be read.'
             : `Could not read ${formatScopeLabel(scope, 'en')}.`,
         explanation:
-          'PlainPaper could not read every required line reliably. Retry or replace the failed photo with a clearer image.',
+          'Owly could not read every required line reliably. Retry or replace the failed photo with a clearer image.',
       };
     },
     'document.hostile': (finding) => {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Document blocked due to embedded instructions.',
-        explanation: `PlainPaper detected text addressed to an AI system in ${formatScopeLabel(scope, 'en')} and refused to trust its fields.`,
+        explanation: `Owly detected text addressed to an AI system in ${formatScopeLabel(scope, 'en')} and refused to trust its fields.`,
       };
     },
     'document.wrong_role': () => ({
@@ -491,7 +491,7 @@ const EN_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Conflicting details on the same page.',
-        explanation: `PlainPaper found contradictory values printed within ${formatScopeLabel(scope, 'en')} and blocked drafting.`,
+        explanation: `Owly found contradictory values printed within ${formatScopeLabel(scope, 'en')} and blocked drafting.`,
       };
     },
     'field.reference_match': (finding) => {
@@ -509,7 +509,7 @@ const EN_PACK: LanguageCopyPack = {
         const detail =
           billRef && receiptRef
             ? `The bill prints payment reference ${billRef}, while the receipt prints payment reference ${receiptRef}. The matching digits ${billRef} appear in the receipt’s bank transaction ID, not its payment reference.`
-            : 'The matching digits appear in the receipt’s bank transaction ID, not its payment reference. PlainPaper does not treat a bank transaction ID as a payment reference.';
+            : 'The matching digits appear in the receipt’s bank transaction ID, not its payment reference. Owly does not treat a bank transaction ID as a payment reference.';
         return {
           headline: EN_PACK.wrongFieldCollisionHeadline,
           explanation: detail,
@@ -529,7 +529,7 @@ const EN_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: 'Cropped or missing reference.',
-        explanation: `The payment reference is cropped, missing, or unreadable on ${formatScopeLabel(scope, 'en')}. PlainPaper treats an unclear reference as insufficient evidence, not a mismatch.`,
+        explanation: `The payment reference is cropped, missing, or unreadable on ${formatScopeLabel(scope, 'en')}. Owly treats an unclear reference as insufficient evidence, not a mismatch.`,
       };
     },
     'field.amount_match': (finding) => {
@@ -612,8 +612,8 @@ const EN_PACK: LanguageCopyPack = {
       return {
         headline: 'Pending or reversed transfer.',
         explanation: rawStatus
-          ? `The receipt status is "${rawStatus}" (${stateLabel}). PlainPaper only supports a match when the transfer is explicitly marked completed.`
-          : `The transfer is marked ${stateLabel}, not completed. PlainPaper only supports a match when the transfer is explicitly marked completed.`,
+          ? `The receipt status is "${rawStatus}" (${stateLabel}). Owly only supports a match when the transfer is explicitly marked completed.`
+          : `The transfer is marked ${stateLabel}, not completed. Owly only supports a match when the transfer is explicitly marked completed.`,
       };
     },
     'field.status_insufficient': () => ({
@@ -665,8 +665,8 @@ const EN_PACK: LanguageCopyPack = {
         label: 'Copy of the bill or payment notice',
         note:
           billDetails.length > 0
-            ? `Attach separately showing ${billDetails.join(', ')}. PlainPaper never attaches or sends files automatically.`
-            : 'Attach a clear copy of the bill or notice yourself. PlainPaper never attaches or sends files automatically.',
+            ? `Attach separately showing ${billDetails.join(', ')}. Owly never attaches or sends files automatically.`
+            : 'Attach a clear copy of the bill or notice yourself. Owly never attaches or sends files automatically.',
       },
       {
         id: 'attach_payment_receipt',
@@ -761,14 +761,14 @@ const ES_PACK: LanguageCopyPack = {
       return {
         headline: '¿Pertenece este recibo a esta factura?',
         explanation:
-          'Añada la factura y el recibo para que PlainPaper compare sus datos impresos lado a lado.',
+          'Añada la factura y el recibo para que Owly compare sus datos impresos lado a lado.',
       };
     },
     'document.pending': (finding) => {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: `Leyendo ${formatScopeLabel(scope, 'es')}.`,
-        explanation: `PlainPaper sigue leyendo ${formatScopeLabel(scope, 'es')}. La comparación y el borrador permanecen desactivados hasta que termine la lectura.`,
+        explanation: `Owly sigue leyendo ${formatScopeLabel(scope, 'es')}. La comparación y el borrador permanecen desactivados hasta que termine la lectura.`,
       };
     },
     'document.failed': (finding) => {
@@ -779,14 +779,14 @@ const ES_PACK: LanguageCopyPack = {
             ? 'No se pudieron leer ambos documentos.'
             : `No se pudo leer ${formatScopeLabel(scope, 'es')}.`,
         explanation:
-          'PlainPaper no pudo leer con seguridad todas las líneas necesarias. Reintente o sustituya la imagen por una foto más clara.',
+          'Owly no pudo leer con seguridad todas las líneas necesarias. Reintente o sustituya la imagen por una foto más clara.',
       };
     },
     'document.hostile': (finding) => {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Documento bloqueado por instrucciones ocultas.',
-        explanation: `PlainPaper detectó texto dirigido a un sistema de IA en ${formatScopeLabel(scope, 'es')} y rechazó confiar en sus campos.`,
+        explanation: `Owly detectó texto dirigido a un sistema de IA en ${formatScopeLabel(scope, 'es')} y rechazó confiar en sus campos.`,
       };
     },
     'document.wrong_role': () => ({
@@ -803,7 +803,7 @@ const ES_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Datos contradictorios en la misma página.',
-        explanation: `PlainPaper encontró valores contradictorios impresos en ${formatScopeLabel(scope, 'es')} y bloqueó el borrador.`,
+        explanation: `Owly encontró valores contradictorios impresos en ${formatScopeLabel(scope, 'es')} y bloqueó el borrador.`,
       };
     },
     'field.reference_match': (finding) => {
@@ -821,7 +821,7 @@ const ES_PACK: LanguageCopyPack = {
         const detail =
           billRef && receiptRef
             ? `La factura muestra la referencia de pago ${billRef}, mientras que el recibo muestra ${receiptRef}. Los dígitos ${billRef} aparecen en el ID de operación bancaria del recibo, no en su referencia de pago.`
-            : 'Los dígitos coincidentes aparecen en el ID de operación bancaria del recibo, no en su referencia de pago. PlainPaper no acepta un ID bancario como referencia de pago.';
+            : 'Los dígitos coincidentes aparecen en el ID de operación bancaria del recibo, no en su referencia de pago. Owly no acepta un ID bancario como referencia de pago.';
         return {
           headline: ES_PACK.wrongFieldCollisionHeadline,
           explanation: detail,
@@ -841,7 +841,7 @@ const ES_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: 'Referencia recortada o ausente.',
-        explanation: `La referencia de pago está recortada, falta o no se lee bien en ${formatScopeLabel(scope, 'es')}. PlainPaper trata una referencia poco clara como prueba insuficiente, no como discrepancia.`,
+        explanation: `La referencia de pago está recortada, falta o no se lee bien en ${formatScopeLabel(scope, 'es')}. Owly trata una referencia poco clara como prueba insuficiente, no como discrepancia.`,
       };
     },
     'field.amount_match': (finding) => {
@@ -924,8 +924,8 @@ const ES_PACK: LanguageCopyPack = {
       return {
         headline: 'Transferencia pendiente o devuelta.',
         explanation: rawStatus
-          ? `El estado del recibo es "${rawStatus}" (${stateLabel}). PlainPaper solo confirma coincidencia cuando la transferencia figura explícitamente como completada.`
-          : `La transferencia figura como ${stateLabel}, no completada. PlainPaper solo confirma coincidencia cuando figura explícitamente como completada.`,
+          ? `El estado del recibo es "${rawStatus}" (${stateLabel}). Owly solo confirma coincidencia cuando la transferencia figura explícitamente como completada.`
+          : `La transferencia figura como ${stateLabel}, no completada. Owly solo confirma coincidencia cuando figura explícitamente como completada.`,
       };
     },
     'field.status_insufficient': () => ({
@@ -977,8 +977,8 @@ const ES_PACK: LanguageCopyPack = {
         label: 'Copia de la factura o aviso de pago',
         note:
           billDetails.length > 0
-            ? `Adjúntela por separado mostrando ${billDetails.join(', ')}. PlainPaper nunca adjunta ni envía archivos automáticamente.`
-            : 'Adjunte por su cuenta una copia clara de la factura o aviso. PlainPaper nunca adjunta ni envía archivos automáticamente.',
+            ? `Adjúntela por separado mostrando ${billDetails.join(', ')}. Owly nunca adjunta ni envía archivos automáticamente.`
+            : 'Adjunte por su cuenta una copia clara de la factura o aviso. Owly nunca adjunta ni envía archivos automáticamente.',
       },
       {
         id: 'attach_payment_receipt',
@@ -1073,14 +1073,14 @@ const EL_PACK: LanguageCopyPack = {
       return {
         headline: 'Ανήκει αυτή η απόδειξη σε αυτόν τον λογαριασμό;',
         explanation:
-          'Προσθέστε τον λογαριασμό και την απόδειξη ώστε το PlainPaper να συγκρίνει τα τυπωμένα στοιχεία δίπλα-δίπλα.',
+          'Προσθέστε τον λογαριασμό και την απόδειξη ώστε το Owly να συγκρίνει τα τυπωμένα στοιχεία δίπλα-δίπλα.',
       };
     },
     'document.pending': (finding) => {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: `Ανάγνωση: ${formatScopeLabel(scope, 'el')}.`,
-        explanation: `Το PlainPaper διαβάζει ακόμη ${formatScopeLabel(scope, 'el')}. Η σύγκριση και το προσχέδιο παραμένουν απενεργοποιημένα μέχρι να ολοκληρωθεί η ανάγνωση.`,
+        explanation: `Το Owly διαβάζει ακόμη ${formatScopeLabel(scope, 'el')}. Η σύγκριση και το προσχέδιο παραμένουν απενεργοποιημένα μέχρι να ολοκληρωθεί η ανάγνωση.`,
       };
     },
     'document.failed': (finding) => {
@@ -1091,14 +1091,14 @@ const EL_PACK: LanguageCopyPack = {
             ? 'Δεν ήταν δυνατή η ανάγνωση και των δύο εγγράφων.'
             : `Δεν ήταν δυνατή η ανάγνωση για ${formatScopeLabel(scope, 'el')}.`,
         explanation:
-          'Το PlainPaper δεν μπόρεσε να διαβάσει αξιόπιστα κάθε απαραίτητη γραμμή. Δοκιμάστε ξανά ή ανεβάστε πιο καθαρή φωτογραφία.',
+          'Το Owly δεν μπόρεσε να διαβάσει αξιόπιστα κάθε απαραίτητη γραμμή. Δοκιμάστε ξανά ή ανεβάστε πιο καθαρή φωτογραφία.',
       };
     },
     'document.hostile': (finding) => {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Το έγγραφο μπλοκαρίστηκε λόγω ενσωματωμένων εντολών.',
-        explanation: `Το PlainPaper εντόπισε κείμενο που απευθύνεται σε σύστημα ΤΝ σε ${formatScopeLabel(scope, 'el')} και αρνήθηκε να εμπιστευτεί τα πεδία του.`,
+        explanation: `Το Owly εντόπισε κείμενο που απευθύνεται σε σύστημα ΤΝ σε ${formatScopeLabel(scope, 'el')} και αρνήθηκε να εμπιστευτεί τα πεδία του.`,
       };
     },
     'document.wrong_role': () => ({
@@ -1115,7 +1115,7 @@ const EL_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Αντιφατικά στοιχεία στην ίδια σελίδα.',
-        explanation: `Το PlainPaper βρήκε αντιφατικές τιμές τυπωμένες σε ${formatScopeLabel(scope, 'el')} και μπλόκαρε το προσχέδιο.`,
+        explanation: `Το Owly βρήκε αντιφατικές τιμές τυπωμένες σε ${formatScopeLabel(scope, 'el')} και μπλόκαρε το προσχέδιο.`,
       };
     },
     'field.reference_match': (finding) => {
@@ -1133,7 +1133,7 @@ const EL_PACK: LanguageCopyPack = {
         const detail =
           billRef && receiptRef
             ? `Ο λογαριασμός αναγράφει κωδικό πληρωμής ${billRef}, ενώ η απόδειξη αναγράφει ${receiptRef}. Τα ψηφία ${billRef} εμφανίζονται στον κωδικό τραπεζικής συναλλαγής της απόδειξης, όχι στον κωδικό πληρωμής.`
-            : 'Τα ίδια ψηφία εμφανίζονται στον κωδικό τραπεζικής συναλλαγής της απόδειξης, όχι στον κωδικό πληρωμής. Το PlainPaper δεν θεωρεί τον τραπεζικό κωδικό συναλλαγής ως κωδικό πληρωμής.';
+            : 'Τα ίδια ψηφία εμφανίζονται στον κωδικό τραπεζικής συναλλαγής της απόδειξης, όχι στον κωδικό πληρωμής. Το Owly δεν θεωρεί τον τραπεζικό κωδικό συναλλαγής ως κωδικό πληρωμής.';
         return {
           headline: EL_PACK.wrongFieldCollisionHeadline,
           explanation: detail,
@@ -1153,7 +1153,7 @@ const EL_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: 'Κομμένος ή απών κωδικός πληρωμής.',
-        explanation: `Ο κωδικός πληρωμής είναι κομμένος, λείπει ή δεν διαβάζεται σε ${formatScopeLabel(scope, 'el')}. Το PlainPaper αντιμετωπίζει έναν ασαφή κωδικό ως ανεπαρκές στοιχείο, όχι ως διαφορά.`,
+        explanation: `Ο κωδικός πληρωμής είναι κομμένος, λείπει ή δεν διαβάζεται σε ${formatScopeLabel(scope, 'el')}. Το Owly αντιμετωπίζει έναν ασαφή κωδικό ως ανεπαρκές στοιχείο, όχι ως διαφορά.`,
       };
     },
     'field.amount_match': (finding) => {
@@ -1236,8 +1236,8 @@ const EL_PACK: LanguageCopyPack = {
       return {
         headline: 'Μεταφορά σε εκκρεμότητα ή αντιλογισμένη.',
         explanation: rawStatus
-          ? `Η κατάσταση της απόδειξης είναι "${rawStatus}" (${stateLabel}). Το PlainPaper υποστηρίζει αντιστοίχιση μόνο όταν η μεταφορά αναγράφεται ρητά ως ολοκληρωμένη.`
-          : `Η μεταφορά εμφανίζεται ως ${stateLabel}, όχι ολοκληρωμένη. Το PlainPaper υποστηρίζει αντιστοίχιση μόνο όταν η μεταφορά είναι ρητά ολοκληρωμένη.`,
+          ? `Η κατάσταση της απόδειξης είναι "${rawStatus}" (${stateLabel}). Το Owly υποστηρίζει αντιστοίχιση μόνο όταν η μεταφορά αναγράφεται ρητά ως ολοκληρωμένη.`
+          : `Η μεταφορά εμφανίζεται ως ${stateLabel}, όχι ολοκληρωμένη. Το Owly υποστηρίζει αντιστοίχιση μόνο όταν η μεταφορά είναι ρητά ολοκληρωμένη.`,
       };
     },
     'field.status_insufficient': () => ({
@@ -1289,8 +1289,8 @@ const EL_PACK: LanguageCopyPack = {
         label: 'Αντίγραφο του λογαριασμού ή της ειδοποίησης πληρωμής',
         note:
           billDetails.length > 0
-            ? `Επισυνάψτε το ξεχωριστά με εμφανή τα ${billDetails.join(', ')}. Το PlainPaper δεν επισυνάπτει ούτε στέλνει αρχεία αυτόματα.`
-            : 'Επισυνάψτε οι ίδιοι ένα καθαρό αντίγραφο του λογαριασμού ή της ειδοποίησης. Το PlainPaper δεν επισυνάπτει ούτε στέλνει αρχεία αυτόματα.',
+            ? `Επισυνάψτε το ξεχωριστά με εμφανή τα ${billDetails.join(', ')}. Το Owly δεν επισυνάπτει ούτε στέλνει αρχεία αυτόματα.`
+            : 'Επισυνάψτε οι ίδιοι ένα καθαρό αντίγραφο του λογαριασμού ή της ειδοποίησης. Το Owly δεν επισυνάπτει ούτε στέλνει αρχεία αυτόματα.',
       },
       {
         id: 'attach_payment_receipt',

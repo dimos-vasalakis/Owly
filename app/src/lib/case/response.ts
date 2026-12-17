@@ -1,5 +1,5 @@
 /**
- * PlainPaper V3 — Allowlisted Response Drafting & Export Gate (M3).
+ * Owly V3 — Allowlisted Response Drafting & Export Gate (M3).
  *
  * Browser-safe pure TypeScript (zero Node built-ins) so Vite bundles cleanly
  * and Node tests execute the exact same verification logic.
@@ -584,7 +584,7 @@ export const buildCaseDraft: BuildCaseDraftFn = (
       id: 'attach_bill_notice',
       label: 'Copy of the bill or final notice',
       documentId: billDoc.id,
-      note: `Attach separately if helpful (showing notice date ${formattedBillDate}, ${formattedAmount}, and reference ${safeReference}). PlainPaper never attaches or sends files automatically.`,
+      note: `Attach separately if helpful (showing notice date ${formattedBillDate}, ${formattedAmount}, and reference ${safeReference}). Owly never attaches or sends files automatically.`,
     },
     {
       id: 'attach_payment_receipt',
@@ -805,7 +805,7 @@ export const verifyExportPermission: VerifyExportPermissionFn = (
 export const renderCaseDraftText: RenderCaseDraftTextFn = (draft: CaseDraft): string => {
   const safeBody = sanitizeInlineText(draft.renderedText);
   const lines: string[] = [
-    'PlainPaper — Payment crediting inquiry (review copy)',
+    'Owly — Payment crediting inquiry (review copy)',
     '',
     safeBody,
     '',
@@ -821,7 +821,7 @@ export const renderCaseDraftText: RenderCaseDraftTextFn = (draft: CaseDraft): st
     ),
     '',
     CASE_BOTTOM_LINE,
-    'PlainPaper does not send messages, attach files, or verify contact details. Send this only through a contact channel you have verified yourself.',
+    'Owly does not send messages, attach files, or verify contact details. Send this only through a contact channel you have verified yourself.',
   ];
   return lines.join('\n');
 };

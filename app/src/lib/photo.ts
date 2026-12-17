@@ -84,7 +84,7 @@ export function validatePhotoFile(file: { name?: string; type?: string; size: nu
   if (!photoMimeOf(file)) {
     return {
       code: 'unsupported_type',
-      message: `“${file.name ?? 'This file'}” isn’t a JPEG or PNG photo. PlainPaper reads one page from a JPEG or PNG image.`,
+      message: `“${file.name ?? 'This file'}” isn’t a JPEG or PNG photo. Owly reads one page from a JPEG or PNG image.`,
       recovery: ['Take a new photo or export the page as JPEG or PNG.', 'Or paste the text or upload a .txt file.'],
     };
   }
@@ -98,7 +98,7 @@ export function validatePhotoFile(file: { name?: string; type?: string; size: nu
   if (file.size > MAX_PHOTO_BYTES) {
     return {
       code: 'too_large',
-      message: 'This photo is larger than 10 MB. PlainPaper only accepts photos up to 10 MB.',
+      message: 'This photo is larger than 10 MB. Owly only accepts photos up to 10 MB.',
       recovery: ['Take a new photo at a lower resolution or compress it.', 'Or paste the text or upload a .txt file.'],
     };
   }
@@ -112,7 +112,7 @@ function problemResult(problem: PhotoFileProblem): ExtractionResult {
 function liveDisabledResult(): ExtractionResult {
   return failureResult(
     'needs_human_review',
-    'Live reading is not switched on in this copy of PlainPaper, so I cannot read a photo. Nothing was guessed.',
+    'Live reading is not switched on in this copy of Owly, so I cannot read a photo. Nothing was guessed.',
     [
       'Start the local live server (see README: "Live reading") and try again.',
       'Or use one of the sample letters.',
@@ -137,7 +137,7 @@ function cancelledResult(): ExtractionResult {
 function malformedResult(): ExtractionResult {
   return failureResult(
     'needs_human_review',
-    'The reading service sent back something PlainPaper could not check, so nothing is shown. Nothing was guessed.',
+    'The reading service sent back something Owly could not check, so nothing is shown. Nothing was guessed.',
     ['Try again in a moment.', 'Or use one of the sample letters.'],
   );
 }

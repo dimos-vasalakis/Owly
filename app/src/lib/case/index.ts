@@ -1,5 +1,5 @@
 /**
- * PlainPaper V3 Case Investigation & Multi-Receipt Triage Engine (`plainpaper.case/v1`).
+ * Owly V3 Case Investigation & Multi-Receipt Triage Engine (`plainpaper.case/v1`).
  *
  * Clean, browser-safe barrel export for UI integration (Issue #10) and tests.
  * Zero Node built-in imports.

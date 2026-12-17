@@ -76,7 +76,7 @@ export function WorkflowPanel({ envelope }: { envelope: ActionCardEnvelopeV1 }) 
       <div className="panel-body stack">
         <p className="muted">{envelope.workflow.reason}</p>
         <p className="note">
-          This fills a practice form, not the insurer’s real website. PlainPaper never signs in, pays, or
+          This fills a practice form, not the insurer’s real website. Owly never signs in, pays, or
           presses submit — you approve every value, and it stops before sending.
         </p>
 
@@ -149,7 +149,7 @@ export function WorkflowPanel({ envelope }: { envelope: ActionCardEnvelopeV1 }) 
                 <span>
                   <strong>I have read the whole draft and approve it.</strong>
                   <span className="subtle" style={{ display: 'block' }}>
-                    PlainPaper will still stop before anything is sent. You submit it yourself.
+                    Owly will still stop before anything is sent. You submit it yourself.
                   </span>
                 </span>
               </label>
@@ -176,7 +176,7 @@ export function WorkflowPanel({ envelope }: { envelope: ActionCardEnvelopeV1 }) 
               )}
               <div>
                 <h3 className="callout-title">
-                  {ready ? 'Your draft is ready — PlainPaper stops here' : 'Stopped safely'}
+                  {ready ? 'Your draft is ready — Owly stops here' : 'Stopped safely'}
                 </h3>
                 <p className="callout-body">{receipt.stop.message}</p>
               </div>

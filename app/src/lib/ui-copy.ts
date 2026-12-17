@@ -87,7 +87,7 @@ const EN: UiCopy = {
     none: ['Check the original letter.', 'Use a contact you find yourself before you call or pay.'],
   },
   blockedTitle: 'Don’t pay or call from this letter',
-  blockedInjectionSub: 'It has hidden text written to trick the AI. PlainPaper ignored it.',
+  blockedInjectionSub: 'It has hidden text written to trick the AI. Owly ignored it.',
   blockedTrapSub: 'Something on the page doesn’t add up.',
   blockedSteps: [
     'Don’t pay or call using details printed on it.',
@@ -144,7 +144,7 @@ const ES: UiCopy = {
     none: ['Revise la carta original.', 'Use un contacto que busque usted antes de llamar o pagar.'],
   },
   blockedTitle: 'No pague ni llame con esta carta',
-  blockedInjectionSub: 'Tiene texto oculto escrito para engañar a la IA. PlainPaper lo ignoró.',
+  blockedInjectionSub: 'Tiene texto oculto escrito para engañar a la IA. Owly lo ignoró.',
   blockedTrapSub: 'Algo en la página no cuadra.',
   blockedSteps: [
     'No pague ni llame con los datos impresos en ella.',
@@ -201,7 +201,7 @@ const EL: UiCopy = {
     none: ['Ελέγξτε την πρωτότυπη επιστολή.', 'Βρείτε μόνοι σας τα στοιχεία επικοινωνίας πριν τηλεφωνήσετε ή πληρώσετε.'],
   },
   blockedTitle: 'Μην πληρώσετε ούτε τηλεφωνήσετε με αυτή την επιστολή',
-  blockedInjectionSub: 'Έχει κρυφό κείμενο γραμμένο για να ξεγελάσει την ΤΝ. Το PlainPaper το αγνόησε.',
+  blockedInjectionSub: 'Έχει κρυφό κείμενο γραμμένο για να ξεγελάσει την ΤΝ. Το Owly το αγνόησε.',
   blockedTrapSub: 'Κάτι στη σελίδα δεν ταιριάζει.',
   blockedSteps: [
     'Μην πληρώσετε και μην τηλεφωνήσετε με τα στοιχεία που είναι τυπωμένα.',

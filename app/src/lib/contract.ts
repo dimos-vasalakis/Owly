@@ -97,7 +97,7 @@ export function workflowEligibility(
   return {
     eligible: true,
     task: 'insurance_appeal',
-    reason: 'This letter allows a written appeal. PlainPaper can help you draft it and will stop before anything is sent.',
+    reason: 'This letter allows a written appeal. Owly can help you draft it and will stop before anything is sent.',
     facts: {
       claim_number: claim,
       deadline: deadline.kind === 'verified' ? card.deadline.date : null,
@@ -117,7 +117,7 @@ export function toEnvelope(result: ExtractionResult): ActionCardEnvelopeV1 {
       card: null,
       refusal: { failure_state: result.failure, message: result.message, recovery: result.recovery },
       verification: null,
-      workflow: NOT_ELIGIBLE('PlainPaper could not read this letter reliably, so there is nothing safe to act on.'),
+      workflow: NOT_ELIGIBLE('Owly could not read this letter reliably, so there is nothing safe to act on.'),
     };
   }
   return {

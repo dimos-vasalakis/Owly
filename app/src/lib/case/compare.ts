@@ -1,5 +1,5 @@
 /**
- * PlainPaper V3 pure comparison engine (`plainpaper.case/v1`).
+ * Owly V3 pure comparison engine (`plainpaper.case/v1`).
  *
  * Strictly pure TypeScript:
  * - Zero network calls, zero model confidence thresholds, zero filename checks,
@@ -295,7 +295,7 @@ function comparePaymentReference(bill: CaseDocument, receipt: CaseDocument): Cas
       priority: 3,
       field: 'payment_reference',
       headline: `Retake ${!billRef.ok && !receiptRef.ok ? 'both photos' : !billRef.ok ? 'the bill' : 'the receipt'} with the reference visible.`,
-      reason: `${gaps.join('; ')}. PlainPaper treats an unclear reference as insufficient evidence, not a mismatch.`,
+      reason: `${gaps.join('; ')}. Owly treats an unclear reference as insufficient evidence, not a mismatch.`,
       supportingFactIds: ids,
       conflictingFactIds: [],
       diff: null,
@@ -556,7 +556,7 @@ function comparePaymentStatus(receipt: CaseDocument): CaseFinding {
     priority: 3,
     field: 'payment_status',
     headline: `Transfer is marked ${state}, not completed.`,
-    reason: `The receipt status is "${statusFact.fact.rawValue}" (${state}). PlainPaper only supports a match when the transfer is explicitly marked completed.`,
+    reason: `The receipt status is "${statusFact.fact.rawValue}" (${state}). Owly only supports a match when the transfer is explicitly marked completed.`,
     supportingFactIds: [statusFact.fact.id],
     conflictingFactIds: [],
     diff: null,
@@ -656,7 +656,7 @@ function buildMissingDocsResult(slots: CaseState['slots']): CaseComparisonResult
     nextAction = 'Add a photo of the bill or notice to compare it with the receipt.';
   } else {
     headline = 'Does this receipt belong to this bill?';
-    reason = 'Add both the bill and the receipt so PlainPaper can compare their printed details side by side.';
+    reason = 'Add both the bill and the receipt so Owly can compare their printed details side by side.';
     nextAction = 'Add a photo of the bill and a photo of the receipt.';
   }
 
@@ -740,7 +740,7 @@ export const compareCase: CompareCaseFn = (slots: CaseState['slots']): CaseCompa
       priority: 1,
       field: 'document',
       headline: pendingRoles.length === 2 ? 'Reading both documents.' : `Reading ${label}.`,
-      reason: `PlainPaper is still reading ${label}. Comparison and drafting stay disabled until reading finishes.`,
+      reason: `Owly is still reading ${label}. Comparison and drafting stay disabled until reading finishes.`,
       supportingFactIds: [],
       conflictingFactIds: [],
       diff: null,
@@ -760,7 +760,7 @@ export const compareCase: CompareCaseFn = (slots: CaseState['slots']): CaseCompa
       priority: 1,
       field: 'document',
       headline: 'Document blocked due to embedded instructions.',
-      reason: `PlainPaper detected text addressed to an AI system in ${label} and refused to trust its fields.`,
+      reason: `Owly detected text addressed to an AI system in ${label} and refused to trust its fields.`,
       supportingFactIds: [],
       conflictingFactIds: [],
       diff: null,
@@ -836,7 +836,7 @@ export const compareCase: CompareCaseFn = (slots: CaseState['slots']): CaseCompa
       priority: 1,
       field: 'document',
       headline: 'Conflicting details on the same page.',
-      reason: `PlainPaper found contradictory values printed within ${label} and blocked drafting.`,
+      reason: `Owly found contradictory values printed within ${label} and blocked drafting.`,
       supportingFactIds: [],
       conflictingFactIds: contradictionFactIds,
       diff: null,

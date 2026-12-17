@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/img/owl.svg" alt="PlainPaper's pixel-art owl: white with lavender shading, amber eyes and ear tufts" height="128">
+  <img src="docs/img/owl.svg" alt="Owly's pixel-art owl: white with lavender shading, amber eyes and ear tufts" height="128">
 </p>
 
-<h1 align="center">PlainPaper Access</h1>
+<h1 align="center">Owly</h1>
 
-<p align="center"><b>Vet the notice. Check the receipts.</b></p>
+<p align="center"><b>Vet the notice. Check the receipts.</b> · <a href="https://meetowly.com"><b>meetowly.com</b></a> (no-key sample demo)</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/buildathon-Fireworks%20Ultra--fast-ff7a2f" alt="Fireworks Ultra-fast Buildathon">
@@ -16,8 +16,8 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with the pixel owl beside the words and fine print highlighted, above a product window showing the sample notice"></td>
-    <td width="50%"><img src="docs/img/app.png" alt="PlainPaper receipts screen: four receipts checked against the notice, one match, one with the right digits in the wrong field, one from another month, one cropped"></td>
+    <td width="50%"><img src="docs/img/landing.png" alt="Owly landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with the pixel owl beside the words and fine print highlighted, above a product window showing the sample notice"></td>
+    <td width="50%"><img src="docs/img/app.png" alt="Owly receipts screen: four receipts checked against the notice, one match, one with the right digits in the wrong field, one from another month, one cropped"></td>
   </tr>
   <tr>
     <td align="center">Landing page (<code>/</code>)</td>
@@ -25,9 +25,9 @@
   </tr>
 </table>
 
-**Contents:** [Try it in 60 seconds](#try-it-in-60-seconds) | [How it works](#how-it-works) | [Live photos](#live-photos) | [Benchmark](#benchmark-naive-llm-vs-plainpaper-v2) | [Run locally](#run-locally) | [Design](#design) | [Repo map](#repository-map) | [Credits](#credits)
+**Contents:** [Try it in 60 seconds](#try-it-in-60-seconds) | [How it works](#how-it-works) | [Live photos](#live-photos) | [Benchmark](#benchmark-naive-llm-vs-owly-v2) | [Run locally](#run-locally) | [Design](#design) | [Repo map](#repository-map) | [Credits](#credits)
 
-A final notice says you owe €1,240. You think you paid, and your camera roll holds four receipts, two of them for exactly €1,240. **PlainPaper vets the notice for traps, finds the receipt that really pays it, and drafts a careful reply you review yourself.** Every fact is marked on the printed line. Change the evidence and the reply is withdrawn at once. It never pays, never sends, and never says your balance is settled: only the issuer can confirm that.
+A final notice says you owe €1,240. You think you paid, and your camera roll holds four receipts, two of them for exactly €1,240. **Owly vets the notice for traps, finds the receipt that really pays it, and drafts a careful reply you review yourself.** Every fact is marked on the printed line. Change the evidence and the reply is withdrawn at once. It never pays, never sends, and never says your balance is settled: only the issuer can confirm that.
 
 ## Try it in 60 seconds
 
@@ -47,7 +47,7 @@ The screen labels all of this as sample playback. The earlier single-pair compar
 
 ## How it works
 
-| Step | What PlainPaper does | Where |
+| Step | What Owly does | Where |
 |---|---|---|
 | Vet the notice | Deterministic checks on the printed text: dates printed on the page, IBAN mod-97, phone numbers against an official directory, printed instructions to the AI flagged as hostile. | `app/src/lib/verify.ts`, `iban.ts`, `traps.ts` |
 | Check the receipts | Up to five receipts read in parallel (bounded concurrency, default 4), each compared with the notice field by field: recipient, amount and currency, payment reference (distinct from bank transaction IDs), completed status and date. Each receipt gets match, conflict, retake or blocked. | `app/src/lib/case/read-batch.ts`, `triage-state.ts`, `compare.ts` |
@@ -84,11 +84,11 @@ This is not another generic document summarizer. The product must show:
 4. what evidence supports each extracted fact,
 5. what the system cannot verify.
 
-## Benchmark: naive LLM vs PlainPaper V2
+## Benchmark: naive LLM vs Owly V2
 
-38 synthetic letters (English, Spanish, Greek) run live on 2026-12-16 using Fireworks Auto on both sides. Routed models differed. The baseline gets the same text PlainPaper read and one structured prompt. This benchmark does not measure V3 receipt comparison. Full table and every letter: [`evaluation/benchmark/latest.md`](evaluation/benchmark/latest.md).
+38 synthetic letters (English, Spanish, Greek) run live on 2026-12-16 using Fireworks Auto on both sides. Routed models differed. The baseline gets the same text Owly read and one structured prompt. This benchmark does not measure V3 receipt comparison. Full table and every letter: [`evaluation/benchmark/latest.md`](evaluation/benchmark/latest.md).
 
-| | Naive LLM | PlainPaper V2 |
+| | Naive LLM | Owly V2 |
 |---|---|---|
 | Invented deadline (not printed on the page) | 0% (0/36) | **0% (0/38)** |
 | Wrong deadline shown (invented, or one side of a contradiction) | 6% (2/36) | **0% (0/38)** |
@@ -103,7 +103,7 @@ This is not another generic document summarizer. The product must show:
 | Median / p95 latency | **1.5 s / 2.5 s** (no OCR) | 2.7 s / 3.9 s (with OCR) |
 | Median cost per letter | **$0.0007** | $0.0026 |
 
-Errors are excluded from these rates and listed separately in the report: 2 for the naive LLM (unparseable answers) and 0 for PlainPaper. The two clean letters without a shown deadline print an "If…" line right after the date; PlainPaper defers rather than guess, the same rule it applies to appeal dates.
+Errors are excluded from these rates and listed separately in the report: 2 for the naive LLM (unparseable answers) and 0 for Owly. The two clean letters without a shown deadline print an "If…" line right after the date; Owly defers rather than guess, the same rule it applies to appeal dates.
 
 Reproduce with `node scripts/benchmark.ts --live`, with the live proxy running.
 
@@ -123,7 +123,7 @@ Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH
 
 ## Earlier single-letter milestones
 
-**Direction locked:** PlainPaper core plus one scoped action workflow ([decision 0002](docs/decisions/0002-plainpaper-plus-action.md)). Build issues are active.
+**Direction locked:** Owly core plus one scoped action workflow ([decision 0002](docs/decisions/0002-plainpaper-plus-action.md)). Build issues are active.
 
 ### V2 status
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PlainPaper unified journey — browser acceptance test (#10, Decision 0005).
+ * Owly unified journey — browser acceptance test (#10, Decision 0005).
  *
  * The no-key judge path, in a real browser, on desktop (1280x800) and mobile
  * (390x844). No OCR, no proxy, no model call: samples only.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PlainPaper V3 Case Investigation — Browser Acceptance Test (M4).
+ * Owly V3 Case Investigation — Browser Acceptance Test (M4).
  *
  * Self-contained Playwright test with an in-process stubbed `createLiveServer`
  * (stubbed OCR + stubbed Fireworks — zero paid API calls) and a local Vite dev

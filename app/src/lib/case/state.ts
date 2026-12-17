@@ -1,5 +1,5 @@
 /**
- * PlainPaper V3 synchronous invalidation state machine (`plainpaper.case/v1`).
+ * Owly V3 synchronous invalidation state machine (`plainpaper.case/v1`).
  *
  * Browser-safe (zero Node built-in imports).
  *

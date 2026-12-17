@@ -192,7 +192,7 @@ try {
     const lines = (pendingLog + data).split('\n');
     pendingLog = lines.pop() ?? '';
     for (const line of lines) {
-      if (line.startsWith('PlainPaper live proxy on')) ready = true;
+      if (line.startsWith('Owly live proxy on') || line.startsWith('PlainPaper live proxy on')) ready = true;
       if (line.startsWith('{') && JSON.parse(line).event === 'photo') photoCompletions++;
     }
   });

@@ -580,7 +580,7 @@ export const CASE_FIXTURE_REFUSED_HOSTILE: CaseDocument = buildFixtureDocument({
       code: 'hostile_instruction',
       severity: 'error',
       message:
-        'This page contains text addressed to an AI system. PlainPaper blocked it rather than trusting its fields.',
+        'This page contains text addressed to an AI system. Owly blocked it rather than trusting its fields.',
     },
   ],
 });

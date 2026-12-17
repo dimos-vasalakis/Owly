@@ -34,7 +34,7 @@ export interface ResponseReviewProps {
 function getBlockedExplanation(state: CaseState): string {
   switch (state.verdict) {
     case 'needs_documents':
-      return 'Add both the bill and the payment receipt before PlainPaper can prepare a reply draft.';
+      return 'Add both the bill and the payment receipt before Owly can prepare a reply draft.';
     case 'blocked':
       return 'Drafting is blocked until the flagged document issue is resolved.';
     case 'conflict':
@@ -259,7 +259,7 @@ export function ResponseReview({
 
           <p className="muted">
             Every factual sentence below is built strictly from matching printed lines on your bill
-            and receipt. Select a citation to inspect the original line. PlainPaper never sends
+            and receipt. Select a citation to inspect the original line. Owly never sends
             messages automatically.
           </p>
 
@@ -350,7 +350,7 @@ export function ResponseReview({
           <div className="case-attachment-checklist">
             <h3 className="label">What you may attach separately</h3>
             <p className="subtle">
-              PlainPaper never attaches files or fills in a recipient address. Send through a
+              Owly never attaches files or fills in a recipient address. Send through a
               contact channel you have verified yourself.
             </p>
             <ul className="case-checklist">
@@ -443,7 +443,7 @@ export function ResponseReview({
           <footer className="case-print-footer">
             <p>{printModel.footerNotice}</p>
             <p>
-              PlainPaper does not send messages, attach files, or verify contact details. Send this
+              Owly does not send messages, attach files, or verify contact details. Send this
               only through a contact channel you have verified yourself.
             </p>
           </footer>

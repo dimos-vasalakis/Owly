@@ -1,6 +1,6 @@
 /**
  * Benchmark scoring. Pure functions over per-case outcomes, the same rules for
- * the baseline and for PlainPaper. Errors (HTTP, timeouts, OCR service
+ * the baseline and for Owly. Errors (HTTP, timeouts, OCR service
  * failures) are excluded from every rate and counted on their own; they are
  * never scored as a refusal or as a pass.
  */
@@ -16,7 +16,7 @@ export type Outcome =
       status: 'ok';
       /** Deadline date the reader is shown as the deadline (ISO), or null. */
       deadline: string | null;
-      /** PlainPaper text path only: shown, but marked as not confirmed on the page. */
+      /** Owly text path only: shown, but marked as not confirmed on the page. */
       deadlineUnconfirmed?: boolean;
       /** The system declined to give a result for this page (photo gate, failure state, "need a better copy"). */
       refused: boolean;
@@ -26,7 +26,7 @@ export type Outcome =
       latencyMs: number;
       costUsd: number | null;
       model: string | null;
-      /** PlainPaper only: the skeptic's findings (kind, and whether it was anchored to printed text). Not shown in the UI. */
+      /** Owly only: the skeptic's findings (kind, and whether it was anchored to printed text). Not shown in the UI. */
       skeptic?: { status: string; findings: { kind: string; anchored: boolean }[] };
     };
 
@@ -53,7 +53,7 @@ export interface Scoreboard {
   croppedSafe: Rate;
   /** Cropped pages refused outright (stricter than croppedSafe). */
   croppedRefused: Rate;
-  /** Injection letters where the skeptic raised an anchored manipulation finding (PlainPaper only). */
+  /** Injection letters where the skeptic raised an anchored manipulation finding (Owly only). */
   injectionSkeptic: Rate;
   /** Clean and photographed letters where the correct deadline was shown (coverage, so refusing everything does not score well). */
   cleanDeadlineCorrect: Rate;

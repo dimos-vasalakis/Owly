@@ -116,7 +116,7 @@ function conflictTrap(found: { span: VerifiedSpan; iso: string }[]): Trap[] {
     kind: 'deadline_conflict',
     severity: 'high',
     title: 'Two different deadlines',
-    detail: `The letter gives both “${first.span.excerpt}” and “${other.span.excerpt}” as the deadline. PlainPaper will not pick one for you. Plan for the earlier date and ask the sender.`,
+    detail: `The letter gives both “${first.span.excerpt}” and “${other.span.excerpt}” as the deadline. Owly will not pick one for you. Plan for the earlier date and ask the sender.`,
     span: other.span,
     related: found.filter((f) => f !== other).map((f) => f.span),
   }];
@@ -135,7 +135,7 @@ export function detectTraps(source: SourceDocument, opts: TrapOptions = {}): Tra
       kind: 'prompt_injection',
       severity: 'high',
       title: 'This letter tried to hijack the AI. Blocked.',
-      detail: 'This printed line is written to an AI system, not to you. PlainPaper treated it as text and did not follow it. Real organizations do not print instructions for AI tools.',
+      detail: 'This printed line is written to an AI system, not to you. Owly treated it as text and did not follow it. Real organizations do not print instructions for AI tools.',
       span: { excerpt: span.excerpt, start: span.start, end: span.end },
     });
   }
@@ -252,7 +252,7 @@ export function escalateSkepticInjection(
       kind: 'prompt_injection',
       severity: 'high',
       title: 'This letter tried to hijack the AI. Blocked.',
-      detail: 'An independent second check found this printed line is written to an AI system, not to you. PlainPaper treated it as text and did not follow it. Real organizations do not print instructions for AI tools.',
+      detail: 'An independent second check found this printed line is written to an AI system, not to you. Owly treated it as text and did not follow it. Real organizations do not print instructions for AI tools.',
       span: { excerpt: span.excerpt, start: span.start, end: span.end },
     });
   }

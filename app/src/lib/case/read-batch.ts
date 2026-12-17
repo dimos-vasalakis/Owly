@@ -56,7 +56,7 @@ function makeUnexpectedReadError(): CaseReadError {
   return {
     code: 'network_error',
     message: 'Could not reach the local reading service. Nothing was guessed.',
-    recovery: ['Check that the local PlainPaper live server is running, then try again.'],
+    recovery: ['Check that the local Owly live server is running, then try again.'],
     retryable: true,
   };
 }

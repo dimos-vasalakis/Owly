@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Daylight: the ground behind every PlainPaper screen. An Aegean morning sky,
+ * Daylight: the ground behind every Owly screen. An Aegean morning sky,
  * painted rather than rendered: pale blue at the top, slow white cloud banks,
  * a warm sun low on the right and a peach horizon, so white paper and white
  * app windows sit on it like sheets laid out in the sun.

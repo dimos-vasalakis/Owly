@@ -159,17 +159,17 @@ export function policyGate(action: AgentAction, page: PortalPage, plan: Workflow
   }
   switch (action.type) {
     case 'payment':
-      return { action: 'payment', allowed: false, rule: 'no_payments', reason: 'PlainPaper never makes payments.' };
+      return { action: 'payment', allowed: false, rule: 'no_payments', reason: 'Owly never makes payments.' };
     case 'solve_captcha':
-      return { action: 'solve_captcha', allowed: false, rule: 'no_captcha', reason: 'PlainPaper never solves or bypasses CAPTCHAs.' };
+      return { action: 'solve_captcha', allowed: false, rule: 'no_captcha', reason: 'Owly never solves or bypasses CAPTCHAs.' };
     case 'submit':
       return {
         action: 'submit',
         allowed: false,
         rule: action.user_approved ? 'human_submits' : 'no_submit_without_approval',
         reason: action.user_approved
-          ? 'The draft is ready. PlainPaper stops here — you send it yourself.'
-          : 'Nothing is submitted without your approval, and PlainPaper never presses submit for you.',
+          ? 'The draft is ready. Owly stops here — you send it yourself.'
+          : 'Nothing is submitted without your approval, and Owly never presses submit for you.',
       };
     case 'fill': {
       const field = page.fields.find((f) => f.id === action.field_id);
@@ -181,7 +181,7 @@ export function policyGate(action: AgentAction, page: PortalPage, plan: Workflow
           action: `fill:${field.id}`,
           allowed: false,
           rule: 'no_credentials',
-          reason: 'PlainPaper never enters passwords, card numbers, or CAPTCHA answers.',
+          reason: 'Owly never enters passwords, card numbers, or CAPTCHA answers.',
         };
       }
       if (!action.user_approved) {

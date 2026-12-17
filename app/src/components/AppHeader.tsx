@@ -102,7 +102,7 @@ export function AppHeader({
             }}
           >
             <OwlMascot className="bar-owl" size={40} state={owl.state} mood={owl.mood} />
-            <span className="brand-word">PlainPaper</span>
+            <span className="brand-word">Owly</span>
           </a>
           <span className="bar-status" role="status">
             <span className="bar-dot" data-state={owl.state} aria-hidden="true" />

@@ -1,4 +1,4 @@
-# PlainPaper app (`app/`)
+# Owly app (`app/`)
 
 The accessible action-card UI. Vite + React + TypeScript, no UI framework — the
 high-contrast and large-text modes need exact control over every token.

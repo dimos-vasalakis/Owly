@@ -281,7 +281,7 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
               Already paid? Check the receipts first.
             </h2>
             <p className="case-entry-desc">
-              Add up to five receipts. PlainPaper reads them in parallel and finds the one whose payment reference matches the notice, digit by digit.
+              Add up to five receipts. Owly reads them in parallel and finds the one whose payment reference matches the notice, digit by digit.
             </p>
           </div>
           <button type="button" className="btn btn--secondary" onClick={onCompareCase}>

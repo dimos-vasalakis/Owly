@@ -327,7 +327,7 @@ export async function handlePhoto(
         result: photoFailureResult({
           ok: false,
           code: 'text_too_long',
-          message: `The text detected in this photo is longer than ${MAX_CHARS.toLocaleString('en')} characters. PlainPaper reads one letter of a few pages at most.`,
+          message: `The text detected in this photo is longer than ${MAX_CHARS.toLocaleString('en')} characters. Owly reads one letter of a few pages at most.`,
           recovery: [
             'Take a photo of only the page with the deadline and amount.',
             'Or paste only the important part of the letter.',
@@ -567,6 +567,6 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   createLiveServer({ photoEnabled: process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1' }).listen(PORT, LIVE_HOST, () => {
     const live = Boolean(process.env.FIREWORKS_API_KEY);
-    console.log(`PlainPaper live proxy on http://${LIVE_HOST}:${PORT} — live reading ${live ? 'ON' : 'OFF (no FIREWORKS_API_KEY)'}, model=${DEFAULT_MODEL}`);
+    console.log(`Owly live proxy on http://${LIVE_HOST}:${PORT} — live reading ${live ? 'ON' : 'OFF (no FIREWORKS_API_KEY)'}, model=${DEFAULT_MODEL}`);
   });
 }

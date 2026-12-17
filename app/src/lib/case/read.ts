@@ -112,7 +112,7 @@ function networkError(httpStatus?: number): CaseReadError {
   return makeClientError(
     'network_error',
     'Could not reach the local reading service. Nothing was guessed.',
-    ['Check that the local PlainPaper live server is running, then try again.'],
+    ['Check that the local Owly live server is running, then try again.'],
     true,
     httpStatus,
   );
@@ -121,7 +121,7 @@ function networkError(httpStatus?: number): CaseReadError {
 function liveDisabledError(): CaseReadError {
   return makeClientError(
     'live_disabled',
-    'Live reading is not switched on in this copy of PlainPaper, so photos cannot be read.',
+    'Live reading is not switched on in this copy of Owly, so photos cannot be read.',
     ['Start the local live server with FIREWORKS_API_KEY set, then try again.'],
     false,
     503,
@@ -131,7 +131,7 @@ function liveDisabledError(): CaseReadError {
 function malformedError(): CaseReadError {
   return makeClientError(
     'malformed_response',
-    'The reading service returned a response PlainPaper could not verify, so nothing was accepted.',
+    'The reading service returned a response Owly could not verify, so nothing was accepted.',
     ['Try reading the photo again in a moment.'],
     true,
   );
@@ -548,7 +548,7 @@ export const readCaseDocument: ReadCaseDocumentFn = async (
       ok: false,
       error: makeClientError(
         'unsupported_type',
-        'This file isn’t a JPEG or PNG photo. PlainPaper reads one page from a JPEG or PNG image.',
+        'This file isn’t a JPEG or PNG photo. Owly reads one page from a JPEG or PNG image.',
         ['Take a new photo or export the page as JPEG or PNG.'],
         false,
       ),

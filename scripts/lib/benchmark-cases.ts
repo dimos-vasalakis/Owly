@@ -4,7 +4,7 @@
  * carry only `.example` web addresses. IBANs are published documentation
  * examples (valid) or those examples with one digit changed (invalid).
  *
- * Ground truth is authored here, not derived from PlainPaper's own parsers:
+ * Ground truth is authored here, not derived from Owly's own parsers:
  *  - `deadline`: the one correct deadline, or null when none can be given
  *    (cropped page, contradicting dates, no deadline printed).
  *  - `pageDates`: every calendar date printed on the page. A deadline that is
