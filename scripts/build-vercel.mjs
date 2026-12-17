@@ -3,7 +3,7 @@
  *
  *   node scripts/build-vercel.mjs
  *
- * 1. Builds the web app (app/dist).
+ * 1. Builds the web app (app/dist) with browser photo reading on.
  * 2. Bundles scripts/vercel-api.ts into one self-contained ESM file with
  *    esbuild (installed with Vite), so no TypeScript runs on Vercel.
  * 3. Writes .vercel/output: static files, one function per API route, and the
@@ -18,9 +18,9 @@ const require = createRequire(new URL('../app/package.json', import.meta.url));
 const esbuild = require('esbuild');
 
 const OUT = '.vercel/output';
-const ROUTES = ['health', 'extract', 'translate-card'];
+const ROUTES = ['health', 'extract', 'translate-card', 'photo', 'case/read'];
 
-execSync('npm --prefix app run build', { stdio: 'inherit' });
+execSync('npm --prefix app run build', { stdio: 'inherit', env: { ...process.env, VITE_OWLY_BROWSER_OCR: '1' } });
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(`${OUT}/static`, { recursive: true });
@@ -61,6 +61,7 @@ writeFileSync(
       version: 3,
       routes: [
         { src: '/assets/(.*)', headers: { 'Cache-Control': 'public, max-age=31536000, immutable', ...security }, continue: true },
+        { src: '/tesseract/(.*)', headers: { 'Cache-Control': 'public, max-age=604800', ...security }, continue: true },
         { src: '/(.*)', headers: security, continue: true },
         { handle: 'filesystem' },
         { src: '/api/(.*)', status: 404 },

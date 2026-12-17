@@ -1,8 +1,23 @@
+import { createReadStream, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+// Browser photo reading (hosted site): Tesseract engine and language data,
+// served from our own origin under /tesseract/ so photos never leave the page.
+const OCR_ASSETS: Record<string, string> = {
+  'tesseract/worker.min.js': 'tesseract.js/dist/worker.min.js',
+  'tesseract/core/tesseract-core-lstm.wasm.js': 'tesseract.js-core/tesseract-core-lstm.wasm.js',
+  'tesseract/core/tesseract-core-simd-lstm.wasm.js': 'tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
+  'tesseract/lang/eng.traineddata.gz': '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  'tesseract/lang/ell.traineddata.gz': '@tesseract.js-data/ell/4.0.0_best_int/ell.traineddata.gz',
+  'tesseract/lang/spa.traineddata.gz': '@tesseract.js-data/spa/4.0.0_best_int/spa.traineddata.gz',
+};
+const ocrAsset = (key: string) => fileURLToPath(new URL(`./node_modules/${OCR_ASSETS[key]}`, import.meta.url));
+
 export default defineConfig(({ command, isPreview }) => {
+  const browserOcr = process.env.VITE_OWLY_BROWSER_OCR === '1';
   const judgePhoto = command === 'serve' && !isPreview && process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1';
   const proxyPort = Number(process.env.PLAINPAPER_PROXY_PORT ?? 8787);
   const localProxy = { target: `http://127.0.0.1:${proxyPort}`, changeOrigin: false };
@@ -14,8 +29,25 @@ export default defineConfig(({ command, isPreview }) => {
           throw new Error('Judge photo intake requires a dev server bound to 127.0.0.1.');
         }
       },
+    }, {
+      name: 'owly-browser-ocr-assets',
+      configureServer(server) {
+        if (!browserOcr) return;
+        server.middlewares.use((req, res, next) => {
+          const key = (req.url ?? '').split('?')[0].slice(1);
+          if (!(key in OCR_ASSETS)) return next();
+          res.setHeader('content-type', key.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+          createReadStream(ocrAsset(key)).pipe(res);
+        });
+      },
+      generateBundle() {
+        if (!browserOcr) return;
+        for (const fileName of Object.keys(OCR_ASSETS)) {
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(ocrAsset(fileName)) });
+        }
+      },
     }],
-    define: { __JUDGE_PHOTO_ENABLED__: JSON.stringify(judgePhoto) },
+    define: { __JUDGE_PHOTO_ENABLED__: JSON.stringify(judgePhoto), __BROWSER_OCR__: JSON.stringify(browserOcr) },
     server: {
       port: 5188,
       ...(judgePhoto ? { host: '127.0.0.1' } : {}),
@@ -25,7 +57,7 @@ export default defineConfig(({ command, isPreview }) => {
         '/api/health': localProxy,
         '/api/extract': localProxy,
         '/api/translate-card': localProxy,
-        ...(judgePhoto ? { '/api/photo': localProxy, '/api/case/read': localProxy } : {}),
+        ...(judgePhoto || browserOcr ? { '/api/photo': localProxy, '/api/case/read': localProxy } : {}),
       },
     },
   };

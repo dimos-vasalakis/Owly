@@ -42,7 +42,8 @@ export interface PhotoOcrSuccess {
   height: number;
   lines: PhotoLine[];
   imageBase64: string;
-  mimeType: 'image/png';
+  /** PNG from the macOS Vision helper; JPEG from browser OCR. */
+  mimeType: PhotoMime;
   averageConfidence?: number;
 }
 
@@ -304,20 +305,20 @@ function finalizePhotoOcr(result: PhotoOcrResult): PhotoOcrResult {
     !Number.isInteger(result.height) ||
     result.width <= 0 ||
     result.height <= 0 ||
-    result.mimeType !== 'image/png' ||
+    (result.mimeType !== 'image/png' && result.mimeType !== 'image/jpeg') ||
     typeof result.imageBase64 !== 'string' ||
     result.imageBase64.length === 0
   ) {
     return ocrFailedFailure();
   }
 
-  let png: Buffer;
+  let image: Buffer;
   try {
-    png = Buffer.from(result.imageBase64, 'base64');
+    image = Buffer.from(result.imageBase64, 'base64');
   } catch {
     return ocrFailedFailure();
   }
-  if (!hasPngSignature(png)) return ocrFailedFailure();
+  if (!(result.mimeType === 'image/png' ? hasPngSignature(image) : hasJpegSignature(image))) return ocrFailedFailure();
 
   return {
     ok: true,
@@ -326,7 +327,7 @@ function finalizePhotoOcr(result: PhotoOcrResult): PhotoOcrResult {
     height: result.height,
     lines: sanitizePhotoLines(result.text, result.lines),
     imageBase64: result.imageBase64,
-    mimeType: 'image/png',
+    mimeType: result.mimeType,
     ...(typeof result.averageConfidence === 'number' && Number.isFinite(result.averageConfidence)
       ? { averageConfidence: result.averageConfidence }
       : {}),

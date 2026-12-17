@@ -16,6 +16,7 @@ import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
 import { DaylightSky } from './components/design/DaylightSky';
 import { Landing } from './components/landing/Landing';
+import { PHOTO_INTAKE } from './lib/browser-ocr';
 
 type ResultViewState = { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number };
 
@@ -246,7 +247,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     if (input.kind === 'fixture') {
       return input.fixtureId === NOTICE_FIXTURE_ID ? { kind: 'fixture', document: withSamplePicture(CASE_FIXTURES.sheetA) } : null;
     }
-    if (input.kind === 'photo' && __JUDGE_PHOTO_ENABLED__) {
+    if (input.kind === 'photo' && PHOTO_INTAKE) {
       const handoff = createNoticeHandoffPayload(input.file, current.result);
       return handoff.ok ? { kind: 'photo', file: handoff.payload.file, label: handoff.payload.sourceLabel } : null;
     }
@@ -313,7 +314,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
             {view.name === 'intake' ? <Intake
               onText={(text) => void run({ kind: 'text', text })}
               onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
-              onPhoto={__JUDGE_PHOTO_ENABLED__ ? (file) => void runPhoto(file) : undefined}
+              onPhoto={PHOTO_INTAKE ? (file) => void runPhoto(file) : undefined}
               onCompareCase={() => openTriage(null, null)}
             /> : null}
 
@@ -336,7 +337,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                 <TriageWorkspace
                   key={session.key}
                   notice={session.notice}
-                  livePhotoEnabled={__JUDGE_PHOTO_ENABLED__}
+                  livePhotoEnabled={PHOTO_INTAKE}
                   onBackToNotice={view.name === 'triage' && view.from ? () => setView(view.from!) : undefined}
                   onPhaseChange={onPhaseChange}
                 />
@@ -346,7 +347,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
             {view.name === 'case' ? (
               <CaseWorkspace
                 onBackToSingleLetter={home}
-                livePhotoEnabled={__JUDGE_PHOTO_ENABLED__}
+                livePhotoEnabled={PHOTO_INTAKE}
               />
             ) : null}
           </main>

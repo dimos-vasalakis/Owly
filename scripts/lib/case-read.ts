@@ -550,7 +550,7 @@ function sourceLabelForRole(role: CaseDocumentRole): string {
   return role === 'bill' ? 'Bill photo' : 'Receipt photo';
 }
 
-function buildWireImage(ocr: { imageBase64: string; mimeType: 'image/png'; width: number; height: number }): CaseDocumentWire['image'] {
+function buildWireImage(ocr: { imageBase64: string; mimeType: 'image/png' | 'image/jpeg'; width: number; height: number }): CaseDocumentWire['image'] {
   return {
     image_base64: ocr.imageBase64,
     mime_type: ocr.mimeType,

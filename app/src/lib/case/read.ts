@@ -8,6 +8,7 @@
  * `releaseCaseDocumentMedia`.
  */
 import { photoMimeOf, validatePhotoFile } from '../photo.ts';
+import { BROWSER_OCR, BROWSER_OCR_MIME, readPhotoInBrowser } from '../browser-ocr.ts';
 import { sanitizePhotoLines, validPhotoDimensions } from '../photo-geometry.ts';
 import type { PhotoRect } from '../photo-geometry.ts';
 import type { AnchoredSpan, InjectionSpan, SkepticFinding, SkepticResult } from '../types.ts';
@@ -111,8 +112,8 @@ function cancelledError(): CaseReadError {
 function networkError(httpStatus?: number): CaseReadError {
   return makeClientError(
     'network_error',
-    'Could not reach the local reading service. Nothing was guessed.',
-    ['Check that the local Owly live server is running, then try again.'],
+    BROWSER_OCR ? 'Could not reach the reading service. Nothing was guessed.' : 'Could not reach the local reading service. Nothing was guessed.',
+    [BROWSER_OCR ? 'Check your internet connection, then try again.' : 'Check that the local Owly live server is running, then try again.'],
     true,
     httpStatus,
   );
@@ -563,16 +564,35 @@ export const readCaseDocument: ReadCaseDocumentFn = async (
   const createObjectURL = options.createObjectURL ?? defaultCreateObjectURL;
   const intake: CaseLiveIntake = options.intake ?? 'photo';
 
+  const reader = options.browserReader === undefined ? (BROWSER_OCR ? readPhotoInBrowser : null) : options.browserReader;
+  let request: { contentType: string; body: Blob | string } = { contentType: mime, body: file };
+  if (reader) {
+    try {
+      request = { contentType: BROWSER_OCR_MIME, body: JSON.stringify(await reader(file, options.signal)) };
+    } catch (error) {
+      if (isAbortError(error, options.signal)) return { ok: false, error: cancelledError() };
+      return {
+        ok: false,
+        error: makeClientError(
+          'ocr_failed',
+          'This browser could not read the photo, so nothing was sent and nothing was guessed.',
+          ['Try again with a sharper, well-lit photo of one page.'],
+          true,
+        ),
+      };
+    }
+  }
+
   let response: Response;
   try {
     response = await fetchImpl(CASE_READ_ENDPOINT, {
       method: 'POST',
       headers: {
-        'content-type': mime,
+        'content-type': request.contentType,
         accept: 'application/json',
         [CASE_ROLE_HEADER]: role,
       },
-      body: file,
+      body: request.body,
       signal: options.signal,
     });
   } catch (error) {

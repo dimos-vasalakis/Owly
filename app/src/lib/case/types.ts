@@ -599,6 +599,8 @@ export interface CaseReadClientOptions {
   intake?: CaseLiveIntake;
   fetchImpl?: typeof fetch;
   createObjectURL?: (blob: Blob) => string;
+  /** Read the photo on the device first (hosted site). Defaults to the build setting. */
+  browserReader?: ((file: Blob, signal?: AbortSignal) => Promise<unknown>) | null;
 }
 
 export type CaseReadClientResult =
