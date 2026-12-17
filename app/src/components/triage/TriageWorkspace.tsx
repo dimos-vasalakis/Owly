@@ -24,6 +24,7 @@ import type {
   CaseTriageBatchTelemetry,
   CaseTriageState,
 } from '../../lib/case/types.ts';
+import { LanguageSwitch } from '../VerdictParts';
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
@@ -481,7 +482,7 @@ export function TriageWorkspace({
     );
   });
   const stateRef = useRef(state);
-  const language: CaseCopyLanguage = 'en';
+  const [language, setLanguage] = useState<CaseCopyLanguage>('en');
   const [announcement, setAnnouncement] = useState('');
   const [selectedField, setSelectedField] = useState<CaseComparisonField>('payment_reference');
   const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
@@ -782,6 +783,7 @@ export function TriageWorkspace({
           ) : <span />}
           <div className="triage-toolbar-right">
             {anyFixture ? <span className="badge">Sample playback · offline</span> : billDoc ? <span className="badge badge--info">Live reading</span> : null}
+            <LanguageSwitch language={language} pending={null} label={ui.lang} onSelect={(l) => setLanguage(l as CaseCopyLanguage)} />
           </div>
         </div>
 

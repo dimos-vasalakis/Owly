@@ -1,22 +1,27 @@
-import type { ReactNode } from 'react';
+import { useRef } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { Trap } from '../lib/types';
+import { CARD_LANGUAGES, LANGUAGE_NAMES } from '../lib/card-translation';
+import type { CardLanguage } from '../lib/card-translation';
 import type { UiCopy } from '../lib/ui-copy';
 import type { Icon } from './icons';
 import { AlertTriangleIcon, HighlighterIcon, ShieldAlertIcon } from './icons';
 
 export type Tone = 'danger' | 'warning' | 'success' | 'neutral';
 
-/** Verdict headline block: title, one plain sentence, pill. */
+/** Verdict headline block: title, one plain sentence, pill + language switcher. */
 export function VerdictHead({
   id,
   title,
   sub,
   pill,
+  switcher,
 }: {
   id: string;
   title: ReactNode;
   sub?: ReactNode;
   pill: { tone: Tone; Icon: Icon; label: string };
+  switcher?: ReactNode;
 }) {
   return (
     <header className="verdict-head">
@@ -24,10 +29,63 @@ export function VerdictHead({
         <span className="pill" data-tone={pill.tone}>
           <pill.Icon size={14} /> {pill.label}
         </span>
+        {switcher}
       </div>
       <h1 id={id} className="verdict-title" data-view-heading tabIndex={-1}>{title}</h1>
       {sub ? <p className="verdict-sub">{sub}</p> : null}
     </header>
+  );
+}
+
+/**
+ * EN · ES · ΕΛ. A radio group with roving focus: one tab stop, arrows move.
+ * The card updates in place; the active ink highlight is kept.
+ */
+export function LanguageSwitch({
+  language,
+  pending,
+  label,
+  onSelect,
+}: {
+  language: CardLanguage;
+  pending: CardLanguage | null;
+  label: string;
+  onSelect: (language: CardLanguage) => void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  function onKeyDown(event: KeyboardEvent, index: number) {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 :
+      event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + CARD_LANGUAGES.length) % CARD_LANGUAGES.length;
+    refs.current[next]?.focus();
+    onSelect(CARD_LANGUAGES[next]);
+  }
+  return (
+    <div className="lang" role="radiogroup" aria-label={label} aria-busy={pending !== null}>
+      {CARD_LANGUAGES.map((code, i) => {
+        const checked = code === language;
+        return (
+          <button
+            key={code}
+            ref={(el) => { refs.current[i] = el; }}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            className="lang-btn"
+            data-pending={pending === code || undefined}
+            lang={code}
+            onClick={() => onSelect(code)}
+            onKeyDown={(e) => onKeyDown(e, i)}
+          >
+            <span aria-hidden="true">{LANGUAGE_NAMES[code].short}</span>
+            <span className="sr-only">{LANGUAGE_NAMES[code].native}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

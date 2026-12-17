@@ -18,7 +18,7 @@ import { FailureView } from './FailureView';
 import { Split, TrapList, checkedTraps, trapEvidence, useEvidenceSelection } from './result-shared';
 import { SourceDocument, type EvidenceItem } from './SourceDocument';
 import { VerificationStrip } from './VerificationStrip';
-import { FactChip, NextSteps, VerdictHead } from './VerdictParts';
+import { FactChip, LanguageSwitch, NextSteps, VerdictHead } from './VerdictParts';
 import type { Tone } from './VerdictParts';
 import { WorkflowPanel } from './WorkflowPanel';
 import type { Icon } from './icons';
@@ -115,6 +115,16 @@ function usePhotoTranslation(card: CardResult['card'], traps: Trap[]): CardTrans
   const [language, setLanguage] = useState<CardLanguage>(t.language);
   if (traps.length > 0) return t;
   return { language, view: t.view, pending: null, error: null, select: setLanguage };
+}
+
+function Switcher({ t, copy }: { t: CardTranslationState; copy: UiCopy }) {
+  return <LanguageSwitch language={t.language} pending={t.pending} label={copy.switcherLabel} onSelect={t.select} />;
+}
+
+function TranslationNote({ t }: { t: CardTranslationState }) {
+  if (t.error) return <p className="inline-note" data-tone="warning"><AlertTriangleIcon size={14} /> {t.error}</p>;
+  if (t.pending) return <p className="inline-note" aria-hidden="true">{UI_COPY[t.pending].translating}</p>;
+  return null;
 }
 
 const URGENCY_ICON: Record<string, { tone: Tone; Icon: Icon }> = {
@@ -214,7 +224,9 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
             title={phoneTrap ? copy.phoneTrapTitle : warned ? copy.payCheckTitle : deadlineKind === 'pay' && date ? copy.payTitle(date) : copy.photoTitle(date)}
             sub={copy.photoSub}
             pill={warned ? { tone: 'warning', Icon: ShieldAlertIcon, label: copy.pill.warnings } : { tone: 'success', Icon: ShieldCheckIcon, label: copy.pill.checked }}
+            switcher={<Switcher t={t} copy={copy} />}
           />
+          <TranslationNote t={t} />
           <ul className="facts">
             {deadline || card.deadline.date || card.deadline.evidence ? (
               <FactChip label={copy.facts.deadline} value={date} srTarget="the deadline" verified={!!deadline}
@@ -274,7 +286,9 @@ function BlockedResult({ result, photo, onRestart }: { result: CardResult; photo
             title={head.title}
             sub={head.sub}
             pill={head.pill}
+            switcher={<Switcher t={t} copy={copy} />}
           />
+          <TranslationNote t={t} />
           <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle} steps={head.steps} />
         </article>
@@ -333,7 +347,9 @@ function TextResult({ result, onRestart, onAlreadyPaid }: { result: CardResult; 
             title={head?.title ?? shown.document_type ?? 'An official letter'}
             sub={head?.sub ?? shown.summary_plain_language}
             pill={head?.pill ?? { ...urgency, label: copy.urgency[card.urgency] }}
+            switcher={<Switcher t={t} copy={copy} />}
           />
+          <TranslationNote t={t} />
           {!accepted && !head ? (
             <p className="inline-note" data-tone="warning"><AlertTriangleIcon size={14} /> {copy.personCheck}</p>
           ) : null}
