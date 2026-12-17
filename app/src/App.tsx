@@ -5,6 +5,7 @@ import { APP_SAMPLES, NOTICE_FIXTURE_ID } from './lib/fixtures';
 import type { ExtractionResult, IntakeInput } from './lib/types';
 import { createNoticeHandoffPayload } from './lib/case/handoff';
 import { CASE_FIXTURES } from '../../tests/case-fixtures.ts';
+import { withSamplePicture } from './lib/sample-images';
 import { AppHeader, type JourneyProgress, type JourneyStep, type OwlStatus } from './components/AppHeader';
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
@@ -69,7 +70,7 @@ function initialViewFromLocation(): View {
   if (mode === 'case') return { name: 'case' };
   if (mode === 'triage') {
     // The no-key demo path: the sample notice, ready for receipts.
-    return { name: 'triage', notice: { kind: 'fixture', document: CASE_FIXTURES.sheetA }, from: null };
+    return { name: 'triage', notice: { kind: 'fixture', document: withSamplePicture(CASE_FIXTURES.sheetA) }, from: null };
   }
   return { name: 'intake' };
 }
@@ -243,7 +244,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     const input = lastInput.current;
     if (!input || current.result.kind !== 'card') return null;
     if (input.kind === 'fixture') {
-      return input.fixtureId === NOTICE_FIXTURE_ID ? { kind: 'fixture', document: CASE_FIXTURES.sheetA } : null;
+      return input.fixtureId === NOTICE_FIXTURE_ID ? { kind: 'fixture', document: withSamplePicture(CASE_FIXTURES.sheetA) } : null;
     }
     if (input.kind === 'photo' && __JUDGE_PHOTO_ENABLED__) {
       const handoff = createNoticeHandoffPayload(input.file, current.result);
