@@ -72,15 +72,16 @@
   display: inline-block;
   width: 0.78em !important;
   height: 0.78em !important;
-  filter: drop-shadow(0 10px 14px rgba(31, 63, 112, 0.22));
+  filter: drop-shadow(0 6px 0 rgba(31, 63, 112, 0.14));
 }
 .lp .hero-inline,
-.lp .perch { animation: lp-bob 6s ease-in-out infinite; }
-.lp .perch { filter: drop-shadow(0 18px 24px rgba(31, 63, 112, 0.28)); }
+.lp .perch { animation: lp-bob 3.2s steps(1, end) infinite; }
+.lp .perch { filter: drop-shadow(0 8px 0 rgba(31, 63, 112, 0.16)); }
 @media (max-width: 40rem) {
   .lp .perch--window { width: 88px !important; height: 88px !important; top: -3.5rem !important; }
 }
-@keyframes lp-bob { 50% { transform: translateY(-8px) rotate(-1.5deg); } }
+/* Pixel bob: whole steps, no rotation, so the pixels stay square. */
+@keyframes lp-bob { 0% { transform: translateY(0); } 25% { transform: translateY(-4px); } 50% { transform: translateY(-8px); } 75% { transform: translateY(-4px); } }
 
 /* The sample notice on paper; facts highlighted one after another. */
 .lp .paper-sheet { box-shadow: 0 1px 1px rgba(13, 22, 38, 0.04), 0 18px 40px -18px rgba(31, 63, 112, 0.35); }

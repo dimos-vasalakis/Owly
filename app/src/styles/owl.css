@@ -1,5 +1,6 @@
-/* PlainPaper's owl (components/design/OwlMascot.tsx). SVG transforms use
-   user units, so px here are units of the owl's 100-unit drawing. */
+/* PlainPaper's pixel owl (components/design/OwlMascot.tsx). The SVG is one
+   unit per pixel, so px in transforms here are whole owl pixels, and every
+   animation moves in steps: nothing slides between pixels. */
 
 .owl-mascot {
   display: inline-block;
@@ -7,68 +8,58 @@
   --owl-x: 0;
   --owl-y: 0;
 }
-.owl-mascot svg { display: block; overflow: visible; }
+.owl-mascot svg { display: block; overflow: visible; image-rendering: pixelated; }
 
-.owl-mascot .owl-pose { transform-origin: 50px 90px; }
-.owl-mascot .owl-breath { transform-origin: 50px 90px; animation: owl-breathe 4.8s ease-in-out infinite; }
-@keyframes owl-breathe { 50% { transform: scale(1.012, 1.018); } }
+/* Eyes follow the pointer, one pixel at a time; states may take them over. */
+.owl-mascot .owl-pupil { transform: translate(calc(var(--owl-x) * 1px), calc(var(--owl-y) * 1px)); }
 
-/* Eyes follow the pointer; each state may take the pupils over. */
-.owl-mascot .owl-pupil {
-  transform: translate(calc(var(--owl-x) * 2.8px), calc(var(--owl-y) * 2.4px));
-  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
-}
+/* Overlays are hidden until a state or the blink shows them. */
+.owl-mascot .owl-lid-closed,
+.owl-mascot .owl-lid-upper,
+.owl-mascot .owl-lid-lower { visibility: hidden; }
 
-/* Blink: the lids drop from the top of each eye. */
-.owl-mascot .owl-lid {
-  transform-box: fill-box;
-  transform-origin: 50% 0;
-  transform: scaleY(0);
-  animation: owl-blink 5.4s infinite;
-}
+/* Blink: two frames closed every few seconds. */
+.owl-mascot .owl-lid-closed { animation: owl-blink 5.4s steps(1, end) infinite; }
 @keyframes owl-blink {
-  0%, 93%, 100% { transform: scaleY(0); }
-  95.5% { transform: scaleY(1); }
+  0%, 94% { visibility: hidden; }
+  95%, 97% { visibility: visible; }
+  98%, 100% { visibility: hidden; }
 }
 
-/* Happy: lower lids rise into a smiling squint; the eyes stay open. */
-.owl-mascot .owl-lid-low {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  transform: scaleY(0);
-  transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.owl-mascot[data-happy] .owl-lid-low { transform: scaleY(0.36); }
+/* Happy: lower lids up into a smiling squint. */
+.owl-mascot[data-happy] .owl-lid-lower { visibility: visible; }
 
 /* thinking: looks up and aside */
-.owl-mascot[data-state='thinking'] .owl-pupil { transform: translate(2px, -2.8px); }
-.owl-mascot[data-state='thinking'] .owl-pose { transform: rotate(-4deg); transition: transform 300ms ease-out; }
+.owl-mascot[data-state='thinking'] .owl-pupil { transform: translate(1px, -1px); }
 
-/* working: reads a line left to right, then returns */
-.owl-mascot[data-state='working'] .owl-pupil { animation: owl-read 2.4s ease-in-out infinite; }
+/* working: reads a line left to right, a pixel at a time */
+.owl-mascot[data-state='working'] .owl-pupil { animation: owl-read 1.8s steps(1, end) infinite; }
 @keyframes owl-read {
-  0%, 100% { transform: translate(-2.6px, 1.6px); }
-  45%, 55% { transform: translate(2.6px, 1.6px); }
+  0% { transform: translate(-1px, 1px); }
+  33% { transform: translate(0, 1px); }
+  66% { transform: translate(1px, 1px); }
 }
 
-/* waiting: head tilted, looking at you */
-.owl-mascot[data-state='waiting'] .owl-pose { animation: owl-tilt 3.6s ease-in-out infinite; }
-@keyframes owl-tilt { 50% { transform: rotate(-7deg); } }
+/* waiting: a slow one-pixel bob */
+.owl-mascot[data-state='waiting'] .owl-pose { animation: owl-bob 1.6s steps(1, end) infinite; }
+@keyframes owl-bob { 50% { transform: translateY(-1px); } }
 
-/* blocked: brows down, eyes half closed */
-.owl-mascot[data-state='blocked'] .owl-lid { animation: none; transform: scaleY(0.45); }
-.owl-mascot[data-state='blocked'] .owl-brows { transform: translateY(2px); stroke: #7d8797; }
+/* blocked: eyes narrowed from above */
+.owl-mascot[data-state='blocked'] .owl-lid-upper { visibility: visible; }
+.owl-mascot[data-state='blocked'] .owl-lid-closed { animation: none; }
 
-/* done: happy eyes and a small hop */
-.owl-mascot[data-state='done'] .owl-pose { animation: owl-hop 2.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+/* done: a two-pixel hop */
+.owl-mascot[data-state='done'] .owl-pose { animation: owl-hop 2.4s steps(1, end) infinite; }
 @keyframes owl-hop {
-  0%, 30%, 100% { transform: translateY(0); }
-  12% { transform: translateY(-5px); }
+  0% { transform: translateY(0); }
+  8% { transform: translateY(-1px); }
+  14% { transform: translateY(-2px); }
+  20% { transform: translateY(-1px); }
+  26%, 100% { transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .owl-mascot .owl-breath,
-  .owl-mascot .owl-lid,
+  .owl-mascot .owl-lid-closed,
   .owl-mascot .owl-pose,
-  .owl-mascot[data-state] .owl-pupil { animation: none; transition: none; }
+  .owl-mascot[data-state] .owl-pupil { animation: none; }
 }
