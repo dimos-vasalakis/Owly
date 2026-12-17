@@ -836,8 +836,12 @@ export function TriageWorkspace({
             ))}
             {!livePhotoEnabled && state.candidates.length === 0 ? (
               <li className="rc rc--add">
-                <button type="button" className="rc-drop" onClick={loadSampleStack}>
-                  <UploadIcon size={20} />
+                <button type="button" className="rc-drop rc-drop--sample" onClick={loadSampleStack}>
+                  <span className="rc-sample-stack" aria-hidden="true">
+                    {['B', 'C', 'D', 'E'].map((id) => (
+                      <span key={id}>{id}</span>
+                    ))}
+                  </span>
                   <span className="rc-drop-title">{ui.sampleAdd}</span>
                   <span className="rc-drop-hint">{ui.sampleHint}</span>
                 </button>
