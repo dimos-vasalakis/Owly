@@ -63,6 +63,11 @@ import {
 import type { OcrPhotoOptions, PhotoOcrFailure, PhotoOcrFn } from './lib/photo-ocr.ts';
 import { MAX_BROWSER_OCR_BYTES, isBrowserOcrRequest, parseBrowserOcrPayload } from './lib/browser-ocr-intake.ts';
 import type { BrowserOcrIntake } from './lib/browser-ocr-intake.ts';
+import { STACK_CLASSIFY_ENDPOINT, STACK_MAX_CLASSIFY_BODY_BYTES } from '../app/src/lib/stack/types.ts';
+import { handleStackClassify } from './lib/stack-classify.ts';
+import type { StackClassifyFetcher } from './lib/stack-classify.ts';
+
+export { handleStackClassify };
 
 const PORT = Number(process.env.PORT ?? 8787);
 export const LIVE_HOST = '127.0.0.1';
@@ -382,6 +387,8 @@ export interface LiveServerOptions {
   photoTmpDir?: string;
   caseMaxConcurrent?: number;
   caseReadOptions?: Omit<CaseReadOptions, 'ocr' | 'ocrTimeoutMs' | 'tmpDir' | 'limiter'>;
+  /** Test seam for POST /api/stack/classify model calls. */
+  stackClassifyModel?: StackClassifyFetcher;
 }
 
 function logEarlyCaseReject(
@@ -482,6 +489,29 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
           return;
         }
         const { status, body } = await handleTranslateCard(parsed);
+        send(res, status, body);
+        return;
+      }
+      if (req.method === 'POST' && req.url === STACK_CLASSIFY_ENDPOINT) {
+        const contentLength = Number(req.headers['content-length']);
+        if (Number.isFinite(contentLength) && contentLength > STACK_MAX_CLASSIFY_BODY_BYTES) {
+          sendAndClose(res, 413, { error: 'too_large' });
+          return;
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse((await readBuffer(req, STACK_MAX_CLASSIFY_BODY_BYTES)).toString('utf8'));
+        } catch (error) {
+          if (error instanceof RequestTooLargeError) {
+            sendAndClose(res, 413, { error: 'too_large' });
+            return;
+          }
+          send(res, 400, { error: 'bad_json' });
+          return;
+        }
+        const { status, body } = await handleStackClassify(parsed, {
+          ...(opts.stackClassifyModel ? { callModel: opts.stackClassifyModel } : {}),
+        });
         send(res, status, body);
         return;
       }

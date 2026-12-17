@@ -18,7 +18,7 @@ export const BROWSER_OCR: boolean = BUILD_BROWSER_OCR && !BUILD_JUDGE_PHOTO;
 export const PHOTO_INTAKE: boolean = BUILD_JUDGE_PHOTO || BUILD_BROWSER_OCR;
 export const BROWSER_OCR_MIME = 'application/vnd.owly.photo+json';
 
-const MAX_SIDE = 2000;
+export const OCR_MAX_SIDE = 2000;
 const LANGS = ['eng', 'ell', 'spa'];
 
 export interface BrowserOcrPayload {
@@ -27,19 +27,32 @@ export interface BrowserOcrPayload {
   ocr: { text: string; width: number; height: number; lines: PhotoLine[]; average_confidence: number };
 }
 
-type Worker = Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>>;
-let workerPromise: Promise<Worker> | null = null;
+export interface CanvasOcrResult {
+  text: string;
+  width: number;
+  height: number;
+  lines: PhotoLine[];
+  average_confidence: number;
+  canvas: HTMLCanvasElement;
+}
 
-function getWorker(): Promise<Worker> {
+export type TesseractWorker = Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>>;
+let workerPromise: Promise<TesseractWorker> | null = null;
+
+/** Create a self-hosted Tesseract worker using `/tesseract/` assets. */
+export async function createTesseractWorker(): Promise<TesseractWorker> {
+  const { createWorker } = await import('tesseract.js');
+  return createWorker(LANGS, 1, {
+    workerPath: new URL('/tesseract/worker.min.js', location.href).href,
+    corePath: new URL('/tesseract/core', location.href).href,
+    langPath: new URL('/tesseract/lang', location.href).href,
+    gzip: true,
+  });
+}
+
+function getWorker(): Promise<TesseractWorker> {
   if (!workerPromise) {
-    workerPromise = import('tesseract.js').then(({ createWorker }) =>
-      createWorker(LANGS, 1, {
-        workerPath: new URL('/tesseract/worker.min.js', location.href).href,
-        corePath: new URL('/tesseract/core', location.href).href,
-        langPath: new URL('/tesseract/lang', location.href).href,
-        gzip: true,
-      }),
-    );
+    workerPromise = createTesseractWorker();
     workerPromise.catch(() => {
       workerPromise = null;
     });
@@ -47,9 +60,10 @@ function getWorker(): Promise<Worker> {
   return workerPromise;
 }
 
-async function toCanvas(file: Blob): Promise<HTMLCanvasElement> {
+/** Decode an image Blob into an orientation-corrected, downscaled canvas. */
+export async function blobToCanvas(file: Blob, maxSide = OCR_MAX_SIDE): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -61,9 +75,13 @@ async function toCanvas(file: Blob): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-async function jpegBase64(canvas: HTMLCanvasElement, quality = 0.88): Promise<string> {
+async function canvasToJpegBlobRaw(canvas: HTMLCanvasElement, quality = 0.88): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
   if (!blob) throw new Error('no_jpeg');
+  return blob;
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -82,6 +100,23 @@ function scaled(source: HTMLCanvasElement, factor: number): HTMLCanvasElement {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
+}
+
+/** Convert a canvas into a sized JPEG Blob (under the server base64 cap). */
+export async function canvasToSizedJpeg(
+  canvas: HTMLCanvasElement,
+  maxBase64 = MAX_IMAGE_BASE64,
+): Promise<{ blob: Blob; base64: string; width: number; height: number }> {
+  let image = canvas;
+  let blob = await canvasToJpegBlobRaw(image, 0.88);
+  let base64 = await blobToBase64(blob);
+  for (let i = 0; i < 3 && base64.length > maxBase64; i++) {
+    image = scaled(image, 0.75);
+    blob = await canvasToJpegBlobRaw(image, 0.8);
+    base64 = await blobToBase64(blob);
+  }
+  if (base64.length > maxBase64) throw new Error('photo_too_large');
+  return { blob, base64, width: image.width, height: image.height };
 }
 
 /**
@@ -114,22 +149,23 @@ const abortIf = (signal?: AbortSignal) => {
 };
 
 /**
- * Read a photo on the device. Returns the request body for the photo endpoints.
- * Phone photos without a rotation tag can arrive sideways; when the first
- * reading is weak, the other three orientations are tried and the most
- * confident reading wins (the image sent on is turned to match).
+ * Recognize text and normalized line boxes from a canvas using a Tesseract worker.
+ * Optionally retries sideways/upside-down orientations when confidence is weak.
  */
-export type BrowserPhotoReader = (file: Blob, signal?: AbortSignal) => Promise<BrowserOcrPayload>;
-
-export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Promise<BrowserOcrPayload> {
-  let canvas = await toCanvas(file);
+export async function recognizeCanvasWithWorker(
+  worker: TesseractWorker,
+  initialCanvas: HTMLCanvasElement,
+  signal?: AbortSignal,
+  opts: { tryRotations?: boolean } = {},
+): Promise<CanvasOcrResult> {
+  const tryRotations = opts.tryRotations !== false;
+  let canvas = initialCanvas;
   abortIf(signal);
-  const worker = await getWorker();
   const read = async (c: HTMLCanvasElement) => (await worker.recognize(c, {}, { blocks: true, text: false })).data;
   let data = await read(canvas);
   abortIf(signal);
   // Blank or non-text photos have nothing to turn upright: don't re-read them.
-  if (data.confidence < 75 && (data.blocks?.length ?? 0) > 0) {
+  if (tryRotations && data.confidence < 75 && (data.blocks?.length ?? 0) > 0) {
     const upright = canvas;
     for (const turns of [1, 3, 2] as const) {
       if (turns === 2 && data.confidence >= 60) break; // upside down is rare; only when still weak
@@ -171,24 +207,137 @@ export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Prom
       }
     }
   }
-  // Keep the request under the host's body limit (boxes are relative, so a
-  // smaller copy of the image still lines up).
-  let image = canvas;
-  let encoded = await jpegBase64(image);
-  for (let i = 0; i < 3 && encoded.length > MAX_IMAGE_BASE64; i++) {
-    image = scaled(image, 0.75);
-    encoded = await jpegBase64(image, 0.8);
-  }
-  if (encoded.length > MAX_IMAGE_BASE64) throw new Error('photo_too_large');
+
   return {
-    image_base64: encoded,
+    text: parts.join('\n'),
+    width: canvas.width,
+    height: canvas.height,
+    lines,
+    average_confidence: lines.length ? confidenceSum / lines.length / 100 : 0,
+    canvas,
+  };
+}
+
+/**
+ * Bounded pool of Tesseract workers for parallel OCR (scanned PDF pages and
+ * multi-image stacks). Lazily allocates workers up to `maxWorkers` (2–3) and
+ * terminates all owned workers when `dispose()` is called.
+ */
+export class OcrWorkerPool {
+  private readonly maxWorkers: number;
+  private readonly idle: TesseractWorker[] = [];
+  private readonly all: TesseractWorker[] = [];
+  private readonly waiters: Array<{ resolve: (w: TesseractWorker) => void; reject: (err: unknown) => void }> = [];
+  private created = 0;
+  private disposed = false;
+
+  constructor(maxWorkers = 2) {
+    this.maxWorkers = Math.max(1, Math.min(3, Math.floor(maxWorkers)));
+  }
+
+  private async acquire(signal?: AbortSignal): Promise<TesseractWorker> {
+    abortIf(signal);
+    if (this.disposed) throw new DOMException('Aborted', 'AbortError');
+    const existing = this.idle.pop();
+    if (existing) return existing;
+    if (this.created < this.maxWorkers) {
+      this.created += 1;
+      try {
+        const worker = await createTesseractWorker();
+        if (this.disposed) {
+          void worker.terminate();
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        this.all.push(worker);
+        return worker;
+      } catch (err) {
+        this.created -= 1;
+        throw err;
+      }
+    }
+    return new Promise<TesseractWorker>((resolve, reject) => {
+      const entry = {
+        resolve: (worker: TesseractWorker) => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve(worker);
+        },
+        reject: (err: unknown) => {
+          signal?.removeEventListener('abort', onAbort);
+          reject(err);
+        },
+      };
+      const onAbort = () => {
+        const idx = this.waiters.indexOf(entry);
+        if (idx >= 0) this.waiters.splice(idx, 1);
+        reject(new DOMException('Aborted', 'AbortError'));
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      this.waiters.push(entry);
+    });
+  }
+
+  private release(worker: TesseractWorker): void {
+    if (this.disposed) {
+      void worker.terminate();
+      return;
+    }
+    const waiter = this.waiters.shift();
+    if (waiter) {
+      waiter.resolve(worker);
+    } else {
+      this.idle.push(worker);
+    }
+  }
+
+  async recognizeCanvas(
+    canvas: HTMLCanvasElement,
+    signal?: AbortSignal,
+    opts?: { tryRotations?: boolean },
+  ): Promise<CanvasOcrResult> {
+    const worker = await this.acquire(signal);
+    try {
+      return await recognizeCanvasWithWorker(worker, canvas, signal, opts);
+    } finally {
+      this.release(worker);
+    }
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true;
+    const workers = this.all.splice(0, this.all.length);
+    this.idle.length = 0;
+    const pending = this.waiters.splice(0, this.waiters.length);
+    for (const waiter of pending) {
+      waiter.reject(new DOMException('Aborted', 'AbortError'));
+    }
+    await Promise.allSettled(workers.map((w) => w.terminate()));
+  }
+}
+
+/**
+ * Read a photo on the device. Returns the request body for the photo endpoints.
+ * Phone photos without a rotation tag can arrive sideways; when the first
+ * reading is weak, the other three orientations are tried and the most
+ * confident reading wins (the image sent on is turned to match).
+ */
+export type BrowserPhotoReader = (file: Blob, signal?: AbortSignal) => Promise<BrowserOcrPayload>;
+
+export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Promise<BrowserOcrPayload> {
+  const initialCanvas = await blobToCanvas(file);
+  abortIf(signal);
+  const worker = await getWorker();
+  const ocr = await recognizeCanvasWithWorker(worker, initialCanvas, signal, { tryRotations: true });
+  abortIf(signal);
+  const sized = await canvasToSizedJpeg(ocr.canvas);
+  return {
+    image_base64: sized.base64,
     mime_type: 'image/jpeg',
     ocr: {
-      text: parts.join('\n'),
-      width: image.width,
-      height: image.height,
-      lines,
-      average_confidence: lines.length ? confidenceSum / lines.length / 100 : 0,
+      text: ocr.text,
+      width: sized.width,
+      height: sized.height,
+      lines: ocr.lines,
+      average_confidence: ocr.average_confidence,
     },
   };
 }

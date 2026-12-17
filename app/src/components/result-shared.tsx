@@ -48,9 +48,10 @@ export function useEvidenceSelection(evidence: EvidenceItem[]) {
 }
 
 /** The 50/50 frame: verdict left, letter right, receipt strip along the bottom. */
-export function Split({ kind, onRestart, left, right, strip, announcement, finalCard = true }: {
+export function Split({ kind, onRestart, backLabel = 'New letter', left, right, strip, announcement, finalCard = true }: {
   kind: 'card' | 'failure' | 'blocked';
   onRestart: () => void;
+  backLabel?: string;
   left: ReactNode;
   right: ReactNode;
   strip: ReactNode;
@@ -63,7 +64,7 @@ export function Split({ kind, onRestart, left, right, strip, announcement, final
       <div className="split">
         <div className="split-left enter" {...(finalCard ? { 'data-final-card': '' } : {})}>
           <button type="button" className="back-link" onClick={onRestart}>
-            <ArrowLeftIcon size={14} /> New letter
+            <ArrowLeftIcon size={14} /> {backLabel}
           </button>
           {left}
         </div>

@@ -4,12 +4,14 @@ import { extract, resolveExtraction } from './lib/extract';
 import { APP_SAMPLES, NOTICE_FIXTURE_ID } from './lib/fixtures';
 import type { ExtractionResult, IntakeInput } from './lib/types';
 import { createNoticeHandoffPayload } from './lib/case/handoff';
+import { releaseCaseDocumentMedia } from './lib/case/read';
 import { CASE_FIXTURES } from '../../tests/case-fixtures.ts';
 import { withSamplePicture } from './lib/sample-images';
 import { AppHeader, type JourneyProgress, type JourneyStep, type OwlStatus } from './components/AppHeader';
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
 import { ResultView } from './components/ResultView';
+import { StackView } from './components/StackView';
 import { CaseWorkspace } from './components/case/CaseWorkspace';
 import { TriageWorkspace, type NoticeSource, type TriagePhase } from './components/triage/TriageWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
@@ -17,16 +19,41 @@ import { useDisplayPrefs } from './hooks/useDisplayPrefs';
 import { DaylightSky } from './components/design/DaylightSky';
 import { Landing } from './components/landing/Landing';
 import { PHOTO_INTAKE } from './lib/browser-ocr';
+import { runStackPipeline } from './lib/stack/pipeline';
+import { STACK_COPY } from './lib/stack/copy';
+import { buildCaseBillFromStackLetter } from './lib/stack/handoff';
+import { formatPageRange } from './lib/stack/grouping';
+import { renderPdfPageAsJpeg } from './lib/stack/pdf-reader';
+import type { StackInput, StackLetterResult, StackProgressSnapshot } from './lib/stack/types';
 
-type ResultViewState = { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number };
+type StackViewState = {
+  name: 'stack';
+  runId: number;
+  input: StackInput;
+  snapshot: StackProgressSnapshot;
+};
 
-type TriageSession = { key: number; notice: NoticeSource | null; fromRunId: number | null };
+type ResultViewState = {
+  name: 'result';
+  runId: number;
+  result: ExtractionResult;
+  photo?: PhotoEvidence;
+  photoStartedAt?: number;
+  fromStack?: StackViewState;
+  stackLetter?: StackLetterResult;
+  backLabel?: string;
+};
+
+type TriageReturnView = ResultViewState | StackViewState;
+
+type TriageSession = { key: number; notice: NoticeSource | null; fromKey: string | null };
 
 type View =
   | { name: 'intake' }
   | { name: 'processing' }
   | ResultViewState
-  | { name: 'triage'; notice: NoticeSource | null; from: ResultViewState | null }
+  | StackViewState
+  | { name: 'triage'; notice: NoticeSource | null; from: TriageReturnView | null }
   | { name: 'case' };
 
 type Route = 'landing' | 'app';
@@ -45,6 +72,19 @@ function owlFor(view: View, phase: TriagePhase): OwlStatus {
   switch (view.name) {
     case 'processing':
       return { state: 'working', mood: 'neutral', label: 'Reading the notice' };
+    case 'stack': {
+      const { stage, telemetry, actionable } = view.snapshot;
+      if (stage === 'reading' || stage === 'classifying' || stage === 'extracting') {
+        return { state: 'working', mood: 'neutral', label: `Reading stack (${telemetry.pagesRead}/${telemetry.totalPages || '…'})` };
+      }
+      if (stage === 'error') return { state: 'blocked', mood: 'neutral', label: 'Could not read stack' };
+      if (stage === 'cancelled') return { state: 'waiting', mood: 'neutral', label: 'Stack stopped' };
+      return {
+        state: 'idle',
+        mood: 'happy',
+        label: actionable.length > 0 ? `${actionable.length} ${actionable.length === 1 ? 'letter needs' : 'letters need'} you` : 'Stack checked',
+      };
+    }
     case 'triage':
       if (phase.approved) return { state: 'idle', mood: 'happy', label: 'Reply approved' };
       if (phase.replyReady) return { state: 'idle', mood: 'happy', label: 'One receipt matches' };
@@ -74,6 +114,40 @@ function initialViewFromLocation(): View {
     return { name: 'triage', notice: { kind: 'fixture', document: withSamplePicture(CASE_FIXTURES.sheetA) }, from: null };
   }
   return { name: 'intake' };
+}
+
+function initialStackSnapshot(input: StackInput): StackProgressSnapshot {
+  const totalPages = input.kind === 'images' ? input.files.length : 0;
+  return {
+    stage: 'reading',
+    sourceName: input.kind === 'pdf' ? input.file.name || 'Document.pdf' : `${input.files.length} photos`,
+    inputKind: input.kind,
+    totalPages,
+    pages: [],
+    classifications: {},
+    actionable: [],
+    informational: [],
+    irrelevant: [],
+    telemetry: {
+      totalPages,
+      pagesRead: 0,
+      pagesClassified: 0,
+      textPages: 0,
+      ocrPages: 0,
+      classifyCalls: 0,
+      actionableFound: 0,
+      actionableExtracted: 0,
+      paymentCount: 0,
+      irrelevantCount: 0,
+      wallTimeMs: 0,
+      readMs: 0,
+      classifyMs: 0,
+      extractMs: 0,
+      models: [],
+      costUsd: null,
+    },
+    error: null,
+  };
 }
 
 /**
@@ -123,7 +197,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   // the selection and any approval, and never re-reads a photo.
   const triageKey = useRef(0);
   const [session, setSession] = useState<TriageSession | null>(() =>
-    view.name === 'triage' ? { key: 0, notice: view.notice, fromRunId: view.from?.runId ?? null } : null,
+    view.name === 'triage' ? { key: 0, notice: view.notice, fromKey: view.from ? `${view.from.name}-${view.from.runId}` : null } : null,
   );
   const [step, setStep] = useState<ExtractStep['id']>('reading');
   const [phase, setPhase] = useState<TriagePhase>({ replyReady: false, approved: false });
@@ -134,6 +208,9 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   const lastInput = useRef<{ kind: 'fixture'; fixtureId: string } | { kind: 'photo'; file: File } | { kind: 'text' } | null>(null);
 
   const photoRequest = useRef<AbortController | null>(null);
+  const stackRequest = useRef<AbortController | null>(null);
+  const latestStackRef = useRef<StackViewState | null>(null);
+  const receiptHandoffSeq = useRef(0);
 
   function clearPhoto() {
     photoRequest.current?.abort();
@@ -142,9 +219,16 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     currentPhotoRef.current = null;
   }
 
+  function clearStack() {
+    stackRequest.current?.abort();
+    stackRequest.current = null;
+    latestStackRef.current = null;
+  }
+
   useEffect(() => () => {
     runIdRef.current++;
     clearPhoto();
+    clearStack();
   }, []);
 
   useEffect(() => {
@@ -168,6 +252,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   function beginRun() {
     const runId = ++runIdRef.current;
     clearPhoto();
+    clearStack();
     setSession(null);
     setView({ name: 'processing' });
     setStep('reading');
@@ -199,6 +284,122 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     setView({ name: 'result', runId, result, photo, photoStartedAt });
   }
 
+  async function runStack(input: StackInput) {
+    const runId = ++runIdRef.current;
+    clearPhoto();
+    clearStack();
+    lastInput.current = null;
+    setSession(null);
+    const controller = new AbortController();
+    stackRequest.current = controller;
+
+    const initial: StackViewState = {
+      name: 'stack',
+      runId,
+      input,
+      snapshot: initialStackSnapshot(input),
+    };
+    latestStackRef.current = initial;
+    setView(initial);
+
+    const finalSnapshot = await runStackPipeline(input, {
+      signal: controller.signal,
+      onProgress: (snap) => {
+        if (runIdRef.current !== runId) return;
+        const nextState: StackViewState = { name: 'stack', runId, input, snapshot: snap };
+        latestStackRef.current = nextState;
+        setView((prev) => (prev.name === 'stack' && prev.runId === runId ? nextState : prev));
+      },
+    });
+
+    if (runIdRef.current !== runId) return;
+    stackRequest.current = null;
+    const doneState: StackViewState = { name: 'stack', runId, input, snapshot: finalSnapshot };
+    latestStackRef.current = doneState;
+    setView((prev) => (prev.name === 'stack' && prev.runId === runId ? doneState : prev));
+  }
+
+  function cancelStack() {
+    stackRequest.current?.abort();
+  }
+
+  function openStackLetter(stackState: StackViewState, letter: StackLetterResult) {
+    if (!letter.extraction) return;
+    clearPhoto();
+    const pageRange = formatPageRange(letter.group.pages);
+    const multi = letter.group.pages.length > 1;
+    const firstPage = stackState.snapshot.pages.find((p) => p.index === letter.group.startPage);
+    // Label the source clearly with the page number(s) so evidence links point back to the stack page.
+    const extraction: ExtractionResult =
+      letter.extraction.kind === 'card'
+        ? {
+            ...letter.extraction,
+            source: {
+              ...letter.extraction.source,
+              label: `${stackState.snapshot.sourceName} · ${multi ? `Pages ${pageRange}` : `Page ${pageRange}`}`,
+            },
+          }
+        : letter.extraction;
+
+    let photo: PhotoEvidence | undefined;
+    if (firstPage?.imageBlob && !multi && firstPage.width > 0 && firstPage.height > 0) {
+      const imageUrl = URL.createObjectURL(firstPage.imageBlob);
+      photo = {
+        imageUrl,
+        width: firstPage.width,
+        height: firstPage.height,
+        alt: `Page ${pageRange} from ${stackState.snapshot.sourceName}`,
+        lines: firstPage.lines,
+      };
+      currentPhotoRef.current = photo;
+    }
+
+    setView({
+      name: 'result',
+      runId: stackState.runId,
+      result: extraction,
+      photo,
+      fromStack: stackState,
+      stackLetter: letter,
+      backLabel: STACK_COPY.en.backToStack(pageRange, multi),
+    });
+  }
+
+  async function openStackReceiptCheck(stackState: StackViewState, letter: StackLetterResult, returnTo: TriageReturnView) {
+    const fromKey = `stack-${stackState.runId}-${letter.group.id}`;
+    // Reuse the existing triage session immediately without re-rendering or allocating a new Blob URL.
+    if (session && session.fromKey === fromKey) {
+      setView({ name: 'triage', notice: session.notice, from: returnTo });
+      return;
+    }
+
+    const seq = ++receiptHandoffSeq.current;
+    const firstPage = stackState.snapshot.pages.find((p) => p.index === letter.group.startPage);
+    let imageBlob = firstPage?.imageBlob ?? null;
+    let imageWidth = firstPage?.width;
+    let imageHeight = firstPage?.height;
+
+    // For text-layer PDF notices, render the notice page on demand so receipt matching shows the page still too.
+    if (!imageBlob && stackState.input.kind === 'pdf') {
+      const rendered = await renderPdfPageAsJpeg(stackState.input.file, letter.group.startPage);
+      if (runIdRef.current !== stackState.runId || receiptHandoffSeq.current !== seq) return;
+      if (rendered) {
+        imageBlob = rendered.blob;
+        imageWidth = rendered.width;
+        imageHeight = rendered.height;
+      }
+    }
+
+    if (runIdRef.current !== stackState.runId || receiptHandoffSeq.current !== seq) return;
+    const billDoc = buildCaseBillFromStackLetter(letter, stackState.snapshot.pages, {
+      imageBlob,
+      imageWidth,
+      imageHeight,
+    });
+    if (!billDoc) return;
+    openTriage({ kind: 'document', document: billDoc }, returnTo, fromKey);
+  }
+
   // Deep links are text sample playback, never photo reads.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -221,6 +422,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   const home = () => {
     runIdRef.current++;
     clearPhoto();
+    clearStack();
     lastInput.current = null;
     setSession(null);
     if (window.location.pathname !== '/app' || window.location.search) window.history.replaceState(null, '', '/app');
@@ -228,20 +430,24 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     setStep('reading');
   };
 
-  const openTriage = (notice: NoticeSource | null, from: ResultViewState | null) => {
-    const fromRunId = from?.runId ?? null;
-    if (session && from && session.fromRunId === fromRunId) {
-      // Back to the same notice's receipts: keep everything as it was.
+  const openTriage = (notice: NoticeSource | null, from: TriageReturnView | null, explicitKey?: string) => {
+    const fromKey = explicitKey ?? (from ? `${from.name}-${from.runId}` : null);
+    if (session && fromKey && session.fromKey === fromKey) {
+      // Back to the same notice's receipts: release any unused newly created document media and keep session.
+      if (notice?.kind === 'document' && notice.document !== (session.notice?.kind === 'document' ? session.notice.document : null)) {
+        releaseCaseDocumentMedia(notice.document);
+      }
       setView({ name: 'triage', notice: session.notice, from });
       return;
     }
     setPhase({ replyReady: false, approved: false });
-    setSession({ key: ++triageKey.current, notice, fromRunId });
+    setSession({ key: ++triageKey.current, notice, fromKey });
     setView({ name: 'triage', notice, from });
   };
 
   /** Can this notice result hand off to receipt triage without a new upload? */
   function handoffFor(current: ResultViewState): NoticeSource | null {
+    if (current.fromStack) return null;
     const input = lastInput.current;
     if (!input || current.result.kind !== 'card') return null;
     if (input.kind === 'fixture') {
@@ -255,6 +461,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   }
 
   const resultHandoff = view.name === 'result' ? handoffFor(view) : null;
+  const hasStackReceiptHandoff = Boolean(view.name === 'result' && view.fromStack && view.stackLetter?.canCheckReceipt);
 
   const onPhaseChange = useCallback((next: TriagePhase) => {
     setPhase((prev) => (prev.replyReady === next.replyReady && prev.approved === next.approved ? prev : next));
@@ -265,7 +472,9 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     const done = new Set<JourneyStep>();
     let current: JourneyStep = 'vet';
     if (view.name === 'result') {
-      if (resultHandoff) reachable.add('receipts');
+      if (resultHandoff || hasStackReceiptHandoff) reachable.add('receipts');
+    } else if (view.name === 'stack') {
+      if (view.snapshot.actionable.some((a) => a.canCheckReceipt)) reachable.add('receipts');
     } else if (view.name === 'triage') {
       current = phase.replyReady ? 'reply' : 'receipts';
       if (view.from) {
@@ -286,9 +495,22 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       reachable,
       done,
       onStep: (target) => {
-        if (target === 'vet' && view.name === 'triage' && view.from) setView(view.from);
-        else if (target === 'receipts' && view.name === 'result' && resultHandoff) openTriage(resultHandoff, view);
-        else if (view.name === 'triage') {
+        if (target === 'vet' && view.name === 'triage' && view.from) {
+          if (view.from.name === 'stack' && latestStackRef.current && latestStackRef.current.runId === view.from.runId) {
+            setView(latestStackRef.current);
+          } else {
+            setView(view.from);
+          }
+        } else if (target === 'receipts' && view.name === 'result' && (resultHandoff || hasStackReceiptHandoff)) {
+          if (view.fromStack && view.stackLetter) {
+            void openStackReceiptCheck(view.fromStack, view.stackLetter, view);
+          } else if (resultHandoff) {
+            openTriage(resultHandoff, view);
+          }
+        } else if (target === 'receipts' && view.name === 'stack') {
+          const payment = view.snapshot.actionable.find((a) => a.canCheckReceipt);
+          if (payment) void openStackReceiptCheck(view, payment, view);
+        } else if (view.name === 'triage') {
           const id = target === 'reply' ? 'triage-reply' : 'triage-receipts';
           const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
           document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
@@ -315,20 +537,46 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
               onText={(text) => void run({ kind: 'text', text })}
               onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
               onPhoto={PHOTO_INTAKE ? (file) => void runPhoto(file) : undefined}
+              onStack={(input) => void runStack(input)}
               onCompareCase={() => openTriage(null, null)}
             /> : null}
 
             {view.name === 'processing' ? <Processing step={step} /> : null}
 
+            {view.name === 'stack' ? (
+              <StackView
+                snapshot={view.snapshot}
+                onRestart={home}
+                onCancel={cancelStack}
+                onOpenLetter={(letter) => openStackLetter(view, letter)}
+                onCheckReceipt={(letter) => void openStackReceiptCheck(view, letter, view)}
+              />
+            ) : null}
+
             {view.name === 'result' ? (
               <ResultView
-                key={view.runId}
+                key={`${view.runId}-${view.stackLetter?.group.id ?? 'single'}`}
                 result={view.result}
                 photo={view.photo}
                 photoStartedAt={view.photoStartedAt}
-                onRestart={home}
+                backLabel={view.backLabel}
+                onRestart={() => {
+                  if (view.fromStack) {
+                    clearPhoto();
+                    const latest = latestStackRef.current;
+                    setView(latest && latest.runId === view.fromStack.runId ? latest : view.fromStack);
+                  } else {
+                    home();
+                  }
+                }}
                 onSample={() => void run({ kind: 'fixture', fixtureId: NOTICE_FIXTURE_ID })}
-                onAlreadyPaid={resultHandoff ? () => openTriage(resultHandoff, view) : undefined}
+                onAlreadyPaid={
+                  view.fromStack && view.stackLetter?.canCheckReceipt
+                    ? () => void openStackReceiptCheck(view.fromStack!, view.stackLetter!, view)
+                    : resultHandoff
+                      ? () => openTriage(resultHandoff, view)
+                      : undefined
+                }
               />
             ) : null}
 
@@ -338,7 +586,18 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                   key={session.key}
                   notice={session.notice}
                   livePhotoEnabled={PHOTO_INTAKE}
-                  onBackToNotice={view.name === 'triage' && view.from ? () => setView(view.from!) : undefined}
+                  onBackToNotice={
+                    view.name === 'triage' && view.from
+                      ? () => {
+                          const target = view.from!;
+                          if (target.name === 'stack' && latestStackRef.current && latestStackRef.current.runId === target.runId) {
+                            setView(latestStackRef.current);
+                          } else {
+                            setView(target);
+                          }
+                        }
+                      : undefined
+                  }
                   onPhaseChange={onPhaseChange}
                 />
               </div>

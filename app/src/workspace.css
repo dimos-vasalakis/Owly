@@ -213,7 +213,7 @@ button.step-btn:focus-visible { box-shadow: var(--focus); }
 .ws .footer { color: var(--text-3); }
 
 /* Display voice: view headlines speak in the landing page's serif. */
-.ws :is(.intake-title, .verdict-title, .triage-title, .case-title) {
+.ws :is(.intake-title, .verdict-title, .triage-title, .case-title, .sv-title) {
   font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: -0.01em;

@@ -5,19 +5,34 @@ import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
 import type { PhotoFileProblem } from '../lib/photo';
+import { STACK_COPY } from '../lib/stack/copy';
+import { STACK_MAX_IMAGES } from '../lib/stack/types';
+import type { StackInput } from '../lib/stack/types';
 import { AlertTriangleIcon, ArrowRightIcon, CameraIcon, ChevronDownIcon, UploadIcon } from './icons';
 
 interface IntakeProps {
   onText: (text: string) => void;
   onFixture: (fixtureId: string) => void;
-  /** Present only in the loopback judge build. */
+  /** Present when either local judge photo mode or hosted browser OCR is enabled. */
   onPhoto?: (file: File) => void;
+  /** Multi-page PDF (up to 60 pages) or 2–12 photos at once. */
+  onStack?: (input: StackInput) => void;
   /** Isolated V3 bill-and-receipt comparison workspace entry. */
   onCompareCase?: () => void;
 }
 
 type Fixture = (typeof APP_SAMPLES)[number];
 type Drawer = 'samples' | 'paste' | null;
+
+const STACK_ACCEPT = `${PHOTO_ACCEPT},application/pdf,.pdf`;
+
+function isPdfFile(file: File): boolean {
+  return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+}
+
+function isTextFile(file: File): boolean {
+  return file.type.startsWith('text/') || /\.(txt|md)$/i.test(file.name);
+}
 
 /** Outcome tag for a sample, derived from its expected result — never hand-labeled. */
 function outcomeOf(f: Fixture): { label: string; tone: 'success' | 'warning' | 'danger' } {
@@ -27,11 +42,12 @@ function outcomeOf(f: Fixture): { label: string; tone: 'success' | 'warning' | '
 }
 
 /**
- * Intake: one calm focal action. With photo reading on, that is the photo
- * drop zone; otherwise the text box. Samples and pasting sit in a quiet
- * drawer underneath.
+ * Intake: one calm focal action. With photo reading on, that is the photo/PDF
+ * drop zone; otherwise the text box (with .txt and PDF upload). A single image
+ * keeps the exact single-photo confirm path; a PDF or 2–12 photos enter the
+ * Stack reader.
  */
-export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProps) {
+export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: IntakeProps) {
   const [text, setText] = useState('');
   const [drag, setDrag] = useState(false);
   const [fileMessage, setFileMessage] = useState<string | null>(null);
@@ -43,6 +59,7 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
   const previewUrlRef = useRef<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const photoMode = !!onPhoto;
+  const stackCopy = STACK_COPY.en;
 
   useEffect(() => {
     let alive = true;
@@ -95,43 +112,88 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
     setFileMessage(null);
   }
 
-  function readFile(file: File | undefined) {
-    if (!file) return;
+  function handleFiles(fileList: FileList | readonly File[] | null | undefined) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
     setFileMessage(null);
-    const isText = file.type.startsWith('text/') || /\.(txt|md)$/i.test(file.name);
-    if (isText) {
+    setPhotoProblem(null);
+
+    if (files.length === 1) {
+      const file = files[0];
+      if (isTextFile(file)) {
+        clearPhoto();
+        void file.text().then((content) => {
+          setText(content);
+          setDrawer('paste');
+        });
+        return;
+      }
+      if (isPdfFile(file) && onStack) {
+        clearPhoto();
+        if (file.size === 0) {
+          setFileMessage(`“${file.name}” is empty. Choose another PDF.`);
+          return;
+        }
+        onStack({ kind: 'pdf', file });
+        return;
+      }
+      if (onPhoto) {
+        selectPhotoFile(file);
+        return;
+      }
       clearPhoto();
-      setPhotoProblem(null);
-      void file.text().then((content) => {
-        setText(content);
-        setDrawer('paste');
-      });
+      setFileMessage(`“${file.name}” isn’t a text or PDF file. Paste the text, upload a .txt file, or upload a PDF.`);
       return;
     }
-    if (onPhoto) {
-      selectPhotoFile(file);
+
+    // Multiple files: only images (2..12) are allowed in a multi-file stack.
+    if (!onStack || !onPhoto) {
+      clearPhoto();
+      setFileMessage('Multiple photos require photo reading to be enabled. Upload one PDF or paste text instead.');
       return;
+    }
+    if (files.some(isPdfFile)) {
+      clearPhoto();
+      setFileMessage(stackCopy.intakeMixError);
+      return;
+    }
+    if (files.length > STACK_MAX_IMAGES) {
+      clearPhoto();
+      setFileMessage(stackCopy.intakeCapImagesError(files.length, STACK_MAX_IMAGES));
+      return;
+    }
+    for (const file of files) {
+      const problem = validatePhotoFile(file);
+      if (problem) {
+        clearPhoto();
+        setPhotoProblem(problem);
+        return;
+      }
     }
     clearPhoto();
-    setPhotoProblem(null);
-    setFileMessage(`“${file.name}” isn’t a text file. Paste the text or upload a .txt file.`);
+    onStack({ kind: 'images', files });
   }
 
   function onTextFile(event: ChangeEvent<HTMLInputElement>) {
-    readFile(event.target.files?.[0]);
+    handleFiles(event.target.files);
+    event.target.value = '';
+  }
+
+  function onPdfFile(event: ChangeEvent<HTMLInputElement>) {
+    handleFiles(event.target.files);
     event.target.value = '';
   }
 
   function onPhotoInput(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const files = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = '';
-    if (file) selectPhotoFile(file);
+    handleFiles(files);
   }
 
   function onDrop(event: DragEvent) {
     event.preventDefault();
     setDrag(false);
-    readFile(event.dataTransfer.files?.[0]);
+    handleFiles(event.dataTransfer.files);
   }
 
   function chooseAnother() {
@@ -158,6 +220,12 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
           <UploadIcon /> Upload .txt
           <input type="file" accept=".txt,.md,text/plain" onChange={onTextFile} />
         </label>
+        {onStack && !photoMode ? (
+          <label className="btn btn--ghost file-trigger">
+            <UploadIcon /> {stackCopy.intakePdfBtn}
+            <input type="file" accept="application/pdf,.pdf" onChange={onPdfFile} />
+          </label>
+        ) : null}
         <button type="submit" className="btn btn--primary" disabled={!canSubmit}>
           Explain this letter
           <ArrowRightIcon size={16} />
@@ -206,10 +274,17 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
           </section>
         ) : photoMode ? (
           <label className="drop">
-            <input ref={photoInputRef} type="file" accept={PHOTO_ACCEPT} aria-label="Upload photo" onChange={onPhotoInput} />
+            <input
+              ref={photoInputRef}
+              type="file"
+              multiple
+              accept={STACK_ACCEPT}
+              aria-label="Upload photo or PDF"
+              onChange={onPhotoInput}
+            />
             <span className="drop-icon" aria-hidden="true"><CameraIcon size={28} /></span>
-            <span className="drop-cta">Choose a photo</span>
-            <span className="drop-hint">or drop it anywhere on this page · JPEG or PNG</span>
+            <span className="drop-cta">{stackCopy.intakeDropCta}</span>
+            <span className="drop-hint">{stackCopy.intakeDropHint}</span>
           </label>
         ) : (
           composer
@@ -227,7 +302,7 @@ export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProp
           </div>
         ) : null}
         {fileMessage ? (
-          <p className="problem" role="status"><AlertTriangleIcon size={16} /> {fileMessage}</p>
+          <p className="problem" role="alert"><AlertTriangleIcon size={16} /> {fileMessage}</p>
         ) : null}
 
         <p className="live-line" id="live-line" data-live={live?.available ? 'on' : 'off'} hidden={!!photoFile}>

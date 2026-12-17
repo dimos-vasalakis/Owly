@@ -43,6 +43,7 @@ import { sampleImageOf, withSamplePicture, type SampleImage } from '../../lib/sa
 /** Where the notice (the bill side of the comparison) comes from. */
 export type NoticeSource =
   | { kind: 'fixture'; document: CaseDocument }
+  | { kind: 'document'; document: CaseDocument }
   | { kind: 'photo'; file: Blob | File; label: string };
 
 export interface TriagePhase {
@@ -502,10 +503,16 @@ export function TriageWorkspace({
 }) {
   const [state, setState] = useState<CaseTriageState>(() => {
     const initial = createInitialTriageState();
-    if (notice?.kind !== 'fixture') return initial;
+    if (notice?.kind !== 'fixture' && notice?.kind !== 'document') return initial;
     return transitionTriageState(
       initial,
-      { type: 'SET_BILL_FROM_VETTED', sourceLabel: notice.document.sourceLabel, intake: 'fixture', startedAt: new Date().toISOString(), document: notice.document },
+      {
+        type: 'SET_BILL_FROM_VETTED',
+        sourceLabel: notice.document.sourceLabel,
+        intake: notice.kind === 'fixture' ? 'fixture' : 'photo',
+        startedAt: new Date().toISOString(),
+        document: notice.document,
+      },
       TRANSITION_OPTIONS,
     );
   });
