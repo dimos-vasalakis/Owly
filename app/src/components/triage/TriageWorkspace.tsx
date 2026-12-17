@@ -38,6 +38,7 @@ import {
 import { CaseEvidenceCompare } from '../case/CaseEvidenceCompare';
 import { PaperLab } from '../case/PaperLab';
 import { ResponseReview } from '../case/ResponseReview';
+import { sampleImageOf, type SampleImage } from '../../lib/sample-images';
 
 /** Where the notice (the bill side of the comparison) comes from. */
 export type NoticeSource =
@@ -69,6 +70,9 @@ const UI = {
     empty: 'Which receipt pays this notice?',
     emptyNext: 'Add up to five receipts or bank statements. Each one is checked against the notice at the same time.',
     notice: 'Notice',
+    photo: 'Phone photo',
+    pdf: 'Bank PDF',
+    openImage: 'Open full size',
     receipts: 'Receipts',
     add: 'Add receipts',
     addHint: 'Photos of receipts, up to five at once',
@@ -111,6 +115,9 @@ const UI = {
     empty: '¿Qué recibo paga este aviso?',
     emptyNext: 'Añada hasta cinco recibos o extractos. Cada uno se compara con el aviso al mismo tiempo.',
     notice: 'Aviso',
+    photo: 'Foto con el móvil',
+    pdf: 'PDF del banco',
+    openImage: 'Abrir a tamaño completo',
     receipts: 'Recibos',
     add: 'Añadir recibos',
     addHint: 'Fotos de recibos, hasta cinco a la vez',
@@ -153,6 +160,9 @@ const UI = {
     empty: 'Ποια απόδειξη εξοφλεί αυτή την ειδοποίηση;',
     emptyNext: 'Προσθέστε έως πέντε αποδείξεις ή κινήσεις λογαριασμού. Όλες ελέγχονται ταυτόχρονα με την ειδοποίηση.',
     notice: 'Ειδοποίηση',
+    photo: 'Φωτογραφία κινητού',
+    pdf: 'PDF τράπεζας',
+    openImage: 'Άνοιγμα σε πλήρες μέγεθος',
     receipts: 'Αποδείξεις',
     add: 'Προσθήκη αποδείξεων',
     addHint: 'Φωτογραφίες αποδείξεων, έως πέντε μαζί',
@@ -255,6 +265,17 @@ function StatusIcon({ status }: { status: CaseCandidateStatusKey }) {
   }
 }
 
+function SamplePicture({ image, caption, openLabel }: { image: SampleImage; caption: string; openLabel: string }) {
+  return (
+    <figure className="rc-picture" data-kind={image.kind}>
+      <a href={image.src} target="_blank" rel="noreferrer" title={openLabel}>
+        <img src={image.src} alt={image.alt} loading="lazy" />
+      </a>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
 function ReceiptCard({
   candidate,
   active,
@@ -284,11 +305,14 @@ function ReceiptCard({
   const amountFact = factOf(doc, 'amount');
   const refFinding = candidate.comparison?.findings.find((f) => f.field === 'payment_reference' && f.diff) ?? null;
   const live = doc?.origin.mode === 'live';
+  const picture = sampleImageOf(doc);
 
   return (
     <li className="rc" data-tone={tone} data-active={active || undefined} data-status={status}>
       <article aria-labelledby={titleId}>
         <h3 id={titleId} className="rc-title">{shortLabel(candidate.label)}</h3>
+
+        {picture ? <SamplePicture image={picture} caption={picture.kind === 'pdf' ? ui.pdf : ui.photo} openLabel={ui.openImage} /> : null}
 
         <div className="rc-head">
           <p className="rc-pill" data-tone={tone}>
@@ -767,6 +791,7 @@ export function TriageWorkspace({
   const issuer = factOf(billDoc, 'issuer');
   const billAmount = factOf(billDoc, 'amount');
   const billRef = factOf(billDoc, 'payment_reference');
+  const noticePicture = sampleImageOf(billDoc);
   const dueDate = factOf(billDoc, 'due_date');
   const anyFixture = Boolean(billDoc?.origin.mode === 'fixture' || state.candidates.some((c) => c.slot.document?.origin.mode === 'fixture'));
   const hasB = state.candidates.some((c) => c.candidateId === 'cand-b');
@@ -798,6 +823,11 @@ export function TriageWorkspace({
 
         <section className="notice-bar" aria-label={ui.notice}>
           <span className="notice-bar-label">{ui.notice}</span>
+          {noticePicture ? (
+            <a className="notice-bar-thumb" href={noticePicture.src} target="_blank" rel="noreferrer" title={ui.openImage}>
+              <img src={noticePicture.src} alt={noticePicture.alt} width={44} height={44} loading="lazy" />
+            </a>
+          ) : null}
           {billDoc ? (
             <span className="notice-bar-facts">
               <span>{issuer?.rawValue ?? billDoc.sourceLabel}</span>
