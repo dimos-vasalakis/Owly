@@ -201,9 +201,15 @@ export function verifyPayByDeadline(card: ActionCard, source: SourceDocument): V
   return verifyStatedDeadline(card, source, PAY_BY, PAY_WORD, true);
 }
 
-/** The letter's own date: a bare date, or "Statement date: …" / "Fecha: …" / "Ημερομηνία: …". */
+/** The letter's own date: a bare date, or "Issued: …" / "Statement date: …" / "Fecha: …" / "Ημερομηνία: …". */
 function isDateline(folded: string): boolean {
-  const rest = folded.trim().replace(/^(?:(?:statement|letter|issue|notice|print) )?date(?: of (?:issue|letter))?:|^fecha(?: de emision)?:|^ημερομηνια(?: εκδοσης)?:/iu, '').trim();
+  const rest = folded
+    .trim()
+    .replace(
+      /^(?:(?:(?:statement|letter|issue|notice|print) )?date(?: of (?:issue|letter))?|(?:date )?(?:issued|dated)|fecha(?: de emision)?|emitid[oa]|ημερομηνια(?: εκδοσης)?|εκδοθηκε):/iu,
+      '',
+    )
+    .trim();
   const dates = findDatesInText(rest);
   return dates.length === 1 && rest.replace(dates[0].text, '').replace(/[.,\s]/g, '') === '';
 }
@@ -452,7 +458,7 @@ export function validateSchema(
 /* Cross-checks                                                               */
 /* ------------------------------------------------------------------------- */
 
-/** Month names, accent-folded and lower-case (see `foldAccents`). */
+/** Full month names, accent-folded and lower-case (see `foldAccents`). */
 const MONTHS: Record<string, number> = {
   january: 1, february: 2, march: 3, april: 4, may: 5, june: 6,
   july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
@@ -461,15 +467,39 @@ const MONTHS: Record<string, number> = {
   ιανουαριου: 1, φεβρουαριου: 2, μαρτιου: 3, απριλιου: 4, μαιου: 5, ιουνιου: 6,
   ιουλιου: 7, αυγουστου: 8, σεπτεμβριου: 9, οκτωβριου: 10, νοεμβριου: 11, δεκεμβριου: 12,
 };
-// Longest first so "mayo" is tried before "may".
+/** Abbreviated English months are matched only inside full dates with a 4-digit year (never bare "APR" or "Calle del Mar 5"). */
+const ABBREV_MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+};
+const DATE_MONTHS: Record<string, number> = { ...MONTHS, ...ABBREV_MONTHS };
+// Longest first so "mayo" is tried before "may" and "sept" before "sep".
 const MONTH_ALT = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
+const DATE_MONTH_ALT = Object.keys(DATE_MONTHS).sort((a, b) => b.length - a.length).join('|');
 const NOT_LETTER_BEFORE = '(?<![\\p{L}\\p{N}])';
 const NOT_LETTER_AFTER = '(?![\\p{L}\\p{N}])';
+
+/** Full-date matches whose month token is an abbreviation (not already matched by `MONTHS`). */
+function findAbbrevDateMatches(text: string): { at: number; month: number; day: number }[] {
+  const folded = foldAccents(text);
+  const out: { at: number; month: number; day: number }[] = [];
+  for (const p of DATE_PATTERNS) {
+    for (const m of folded.matchAll(p.re)) {
+      const token = m[p.month].toLowerCase();
+      const month = ABBREV_MONTHS[token];
+      if (month) out.push({ at: m.index, month, day: Number(m[p.day]) });
+    }
+  }
+  return out;
+}
 
 /** Month numbers of every month name printed in the text (EN/ES/EL, accents optional), in order. */
 export function findMonthNames(text: string): number[] {
   const re = new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})${NOT_LETTER_AFTER}`, 'giu');
-  return [...foldAccents(text).matchAll(re)].map((m) => monthNumber(m[1])!).filter(Boolean);
+  const entries = [
+    ...[...foldAccents(text).matchAll(re)].map((m) => ({ at: m.index, month: MONTHS[m[1].toLowerCase()] })),
+    ...findAbbrevDateMatches(text).map(({ at, month }) => ({ at, month })),
+  ];
+  return entries.filter((e) => Boolean(e.month)).sort((a, b) => a.at - b.at).map((e) => e.month);
 }
 
 /** Day–month pairs ("March 5", "5 de marzo", "5 Μαρτίου"), with or without a year, as "M-D". */
@@ -478,13 +508,14 @@ export function findDayMonths(text: string): string[] {
   const out: string[] = [];
   const re1 = new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})\\s+(\\d{1,2})${NOT_LETTER_AFTER}`, 'giu');
   const re2 = new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+(?:de\\s+)?(${MONTH_ALT})${NOT_LETTER_AFTER}`, 'giu');
-  for (const m of folded.matchAll(re1)) out.push(`${monthNumber(m[1])}-${Number(m[2])}`);
-  for (const m of folded.matchAll(re2)) out.push(`${monthNumber(m[2])}-${Number(m[1])}`);
+  for (const m of folded.matchAll(re1)) out.push(`${MONTHS[m[1].toLowerCase()]}-${Number(m[2])}`);
+  for (const m of folded.matchAll(re2)) out.push(`${MONTHS[m[2].toLowerCase()]}-${Number(m[1])}`);
+  for (const m of findAbbrevDateMatches(text)) out.push(`${m.month}-${m.day}`);
   return out;
 }
 
 function monthNumber(name: string): number | undefined {
-  return MONTHS[foldAccents(name).toLowerCase()];
+  return DATE_MONTHS[foldAccents(name).toLowerCase()];
 }
 
 function iso(y: number, m: number, d: number): string {
@@ -492,12 +523,12 @@ function iso(y: number, m: number, d: number): string {
 }
 
 const DATE_PATTERNS: { re: RegExp; day: number; month: number; year: number }[] = [
-  // January 14, 2027
-  { re: new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})\\s+(\\d{1,2}),?\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), month: 1, day: 2, year: 3 },
+  // January 14, 2027 / Jan 14, 2027
+  { re: new RegExp(`${NOT_LETTER_BEFORE}(${DATE_MONTH_ALT})\\s+(\\d{1,2}),?\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), month: 1, day: 2, year: 3 },
   // 14 de enero de 2027 / 14 de mayo del 2027
-  { re: new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+de\\s+(${MONTH_ALT})\\s+(?:de|del)\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), day: 1, month: 2, year: 3 },
-  // 14 January 2027 / 14 Ιανουαρίου 2027
-  { re: new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+(${MONTH_ALT})\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), day: 1, month: 2, year: 3 },
+  { re: new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+de\\s+(${DATE_MONTH_ALT})\\s+(?:de|del)\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), day: 1, month: 2, year: 3 },
+  // 14 January 2027 / 14 Dec 2026 / 14 Ιανουαρίου 2027
+  { re: new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+(${DATE_MONTH_ALT})\\s+(\\d{4})${NOT_LETTER_AFTER}`, 'giu'), day: 1, month: 2, year: 3 },
 ];
 
 /**
@@ -528,7 +559,7 @@ export function findRelativeDeadlines(text: string): { iso: string; text: string
   const re = new RegExp(
     `${NOT_LETTER_BEFORE}(?:within|dentro\\s+de(?:\\s+los)?|en\\s+un\\s+plazo\\s+de|εντος|μεσα\\s+σε)\\s+(\\d{1,3})\\s+` +
       `(?:days?|dias(?:\\s+naturales)?|ημερων|ημερες)\\s+(?:of|from|a\\s+partir\\s+de|desde|de|απο)${NOT_LETTER_AFTER}` +
-      `[^.\\n]{0,80}?((?:${MONTH_ALT})\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+de\\s+(?:${MONTH_ALT})\\s+(?:de|del)\\s+\\d{4}|\\d{1,2}\\s+(?:${MONTH_ALT})\\s+\\d{4})`,
+      `[^.\\n]{0,80}?((?:${DATE_MONTH_ALT})\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+de\\s+(?:${DATE_MONTH_ALT})\\s+(?:de|del)\\s+\\d{4}|\\d{1,2}\\s+(?:${DATE_MONTH_ALT})\\s+\\d{4})`,
     'giu',
   );
   for (const m of folded.matchAll(re)) {
