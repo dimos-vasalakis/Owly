@@ -122,7 +122,7 @@ Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH
 
 ## Earlier single-letter milestones
 
-**Direction locked:** PlainPaper core plus one scoped action workflow ([decision 0002](docs/decisions/0002-plainpaper-plus-action.md)). `docs/IDEAS.md` remains the comparison record; build issues are active.
+**Direction locked:** PlainPaper core plus one scoped action workflow ([decision 0002](docs/decisions/0002-plainpaper-plus-action.md)). Build issues are active.
 
 ### V2 status
 
@@ -198,12 +198,11 @@ one answer and is not stored; logs hold metadata and a hash only. See
 8. [Bill and receipt demo script](docs/PITCH.md)
 9. [Submission checklist](docs/SUBMISSION-DRAFT.md)
 10. [Research synthesis](docs/research/INTEL-2026-12-15.md)
-11. [Arcy adaptation analysis](docs/research/ARCY-ADAPTATION-ANALYSIS.md)
-12. [Hostile-document defenses](docs/SECURITY-HOSTILE-DOCUMENTS.md)
-13. [Runtime data path review](docs/DATA-PATH-REVIEW.md)
-14. [Fixture pack](samples/FIXTURES.md)
-15. [Team workflow](docs/TEAM-WORKFLOW.md)
-16. [Execution queue](docs/EXECUTION-QUEUE.md)
+11. [Hostile-document defenses](docs/SECURITY-HOSTILE-DOCUMENTS.md)
+12. [Runtime data path review](docs/DATA-PATH-REVIEW.md)
+13. [Fixture pack](samples/FIXTURES.md)
+14. [Team workflow](docs/TEAM-WORKFLOW.md)
+15. [Execution queue](docs/EXECUTION-QUEUE.md)
 
 ## Hard collaboration rules
 

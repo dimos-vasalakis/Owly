@@ -32,8 +32,3 @@ Open-weight-only is preferred because:
 ## Reversal trigger
 
 Revisit only if open-weight output cannot satisfy the core extraction contract after a focused spike, or if organizers clarify that the model option materially restricts the intended runtime architecture.
-
-
-## Arcy-inspired alternative
-
-An Arcy-inspired accessibility web agent was analyzed in `docs/research/ARCY-ADAPTATION-ANALYSIS.md`. It remains a possible future direction or stretch experiment, but not the recommended v1 headline because browser automation, consent, anti-abuse, and one-take demo reliability materially increase execution risk.
