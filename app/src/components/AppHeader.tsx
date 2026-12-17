@@ -23,7 +23,7 @@ export interface JourneyProgress {
 }
 
 const STEPS: ReadonlyArray<{ id: JourneyStep; label: string; short: string }> = [
-  { id: 'vet', label: 'Vet the notice', short: 'Notice' },
+  { id: 'vet', label: 'Read the paperwork', short: 'Read' },
   { id: 'receipts', label: 'Check receipts', short: 'Receipts' },
   { id: 'reply', label: 'Review the reply', short: 'Reply' },
 ];

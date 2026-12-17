@@ -18,7 +18,7 @@ const require = createRequire(new URL('../app/package.json', import.meta.url));
 const esbuild = require('esbuild');
 
 const OUT = '.vercel/output';
-const ROUTES = ['health', 'extract', 'translate-card', 'photo', 'case/read', 'stack/classify'];
+const ROUTES = ['health', 'extract', 'translate-card', 'photo', 'case/read', 'stack/classify', 'stack/summarize'];
 
 execSync('npm --prefix app run build', { stdio: 'inherit', env: { ...process.env, VITE_OWLY_BROWSER_OCR: '1' } });
 

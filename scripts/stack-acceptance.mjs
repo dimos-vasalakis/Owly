@@ -71,40 +71,51 @@ function startStubFireworksServer() {
       if (sys.includes('RED-TEAM SKEPTIC')) {
         content = JSON.stringify({ findings: [] });
       } else if (sys.includes('triage pages')) {
-        // Parse <page index="N">...</page> blocks deterministically from real extracted/OCR text!
-        const pages = [];
-        for (const match of usr.matchAll(/<page index="(\d+)">\n([\s\S]*?)\n<\/page>/g)) {
-          const index = Number(match[1]);
-          const body = match[2];
-          const isPayment = /FINAL\s+PAYMENT\s+NOTICE|Amount\s+requested|1,?240\.00|842719/i.test(body);
-          const isAppeal = /MAPLE\s+HARBOR|APPEAL\s+DEADLINE|DENIAL|412\.00|INSURANCE/i.test(body);
-          if (isPayment) {
-            pages.push({
-              index,
-              kind: 'payment_demand',
-              language: 'en',
-              why: 'Final payment notice from North Quay Housing requesting EUR 1,240.00 by 18 Jan 2027.',
-              continues_previous: false,
-            });
-          } else if (isAppeal) {
-            pages.push({
-              index,
-              kind: 'deadline_or_action',
-              language: 'en',
-              why: 'Insurance notice with an appeal deadline requiring action.',
-              continues_previous: false,
-            });
-          } else {
-            pages.push({
-              index,
-              kind: 'irrelevant',
-              language: 'en',
-              why: 'General statement, terms booklet, or non-actionable flyer.',
-              continues_previous: false,
-            });
-          }
-        }
+        // Deterministic triage from the real extracted/OCR text. A page continues the
+        // previous one when both carry the same document family line (the eyebrow).
+        const blocks = [...usr.matchAll(/<page index="(\d+)">\n([\s\S]*?)\n<\/page>/g)].map((m) => ({ index: Number(m[1]), body: m[2] }));
+        const family = (body) => (body.split('\n').map((l) => l.trim()).find(Boolean) ?? '').toUpperCase();
+        const pages = blocks.map(({ index, body }, i) => {
+          const prev = blocks[i - 1];
+          const continues = Boolean(prev && prev.index === index - 1 && family(prev.body) === family(body) && !/BLANK|ADVERTISEMENT/i.test(body));
+          const page = (kind, why) => ({ index, kind, language: 'en', why, continues_previous: kind === 'irrelevant' ? false : continues });
+          if (/FINAL\s+PAYMENT\s+NOTICE|Amount\s+requested|842719/i.test(body)) return page('payment_demand', 'Final payment notice from North Quay Housing requesting EUR 1,240.00 by 18 Jan 2027.');
+          if (/gift card|release fee/i.test(body)) return page('deadline_or_action', 'Parcel customs fee demand with scam signals.');
+          if (/MAPLE\s+HARBOR|APPEAL\s+DEADLINE|DENIAL|412\.00/i.test(body)) return page('deadline_or_action', 'Insurance notice with an appeal deadline requiring action.');
+          if (/renews automatically/i.test(body)) return page('deadline_or_action', 'Insurance renewal with a cancellation deadline.');
+          if (/intentionally left blank|ADVERTISEMENT|Harbor Roast Coffee|bulletin|Household paperwork/i.test(body) || !body.trim()) return page('irrelevant', 'Cover, blank page or advert.');
+          return page('informational', 'Document for your records.');
+        });
         content = JSON.stringify({ pages });
+      } else if (sys.includes('You summarise one document')) {
+        const blocks = [...usr.matchAll(/<page index="(\d+)">\n([\s\S]*?)\n<\/page>/g)].map((m) => ({ index: Number(m[1]), body: m[2] }));
+        const all = blocks.map((b) => b.body).join('\n');
+        const lines = (body) => body.split('\n').map((l) => l.trim()).filter(Boolean);
+        const heading = (body) => lines(body).find((l) => !/SYNTHETIC|^Page \d|ref:|Policy number|Account:/i.test(l)) ?? lines(body)[0] ?? 'Document';
+        const facts = [];
+        for (const b of blocks) {
+          for (const m of b.body.matchAll(/EUR\s?[\d,]+\.\d{2}/g)) facts.push({ label: 'Amount', value: m[0], page: b.index });
+          for (const m of b.body.matchAll(/\b\d{1,2} (?:Jan|Feb|Mar|Dec) 20\d\d\b/g)) facts.push({ label: 'Date', value: m[0], page: b.index });
+        }
+        const scam = /gift card|release fee/i.test(all);
+        const notice = /FINAL\s+PAYMENT\s+NOTICE/i.test(all) && /842719/.test(all);
+        const caution = /renews automatically/i.test(all);
+        content = JSON.stringify({
+          title: notice ? 'Final payment notice from North Quay Housing' : heading(blocks[0]?.body ?? '').slice(0, 80),
+          summary: notice
+            ? 'North Quay Housing asks for EUR 1,240.00 in unpaid rent by 18 January 2027, quoting reference 842719.'
+            : scam
+            ? 'A message about a parcel held at customs that asks for a small release fee and your card details.'
+            : `${heading(blocks[0]?.body ?? '')}: ${blocks.length} ${blocks.length === 1 ? 'page' : 'pages'} for your records.`,
+          key_points: notice ? ['Check whether you already paid before paying again.'] : scam ? [] : ['Keep this with your records.'],
+          facts: facts.slice(0, 8),
+          pages: blocks.map((b) => ({ index: b.index, summary: `${heading(b.body)}.` })),
+          risk: scam
+            ? { level: 'scam', reasons: ['Asks for payment by gift card.', 'Asks for your card number and PIN.'] }
+            : caution
+              ? { level: 'caution', reasons: ['Renews automatically at a higher price unless you cancel by 15 Feb 2027.'] }
+              : { level: 'none', reasons: [] },
+        });
       } else {
         // Extractor pass: quote exact lines present in `<document>...</document>` so Ink-Lock verifies every span!
         const docMatch = usr.match(/<document>\n([\s\S]*?)\n<\/document>/);
@@ -252,14 +263,17 @@ try {
     if (vp.name === 'desktop') timings.fixtureA_ms = elapsedMs;
 
     const summary = await page.getByTestId('stack-summary').innerText();
-    assert.match(summary, /30 pages read in .* · 1 needs you · 1 payment/);
-    assert.equal(await page.locator('.stack-letter').count(), 1, 'exactly 1 actionable letter (page 17)');
+    assert.match(summary, /30 pages read in .* · 4 documents · 1 needs you · 1 payment/);
+    assert.equal(await page.locator('.stack-letter[data-kind="payment_demand"]').count(), 1, 'exactly 1 payment request (page 17)');
+    assert.equal(await page.locator('.stack-letter').count(), 4, 'statement, two terms runs and the notice are each a document');
     const letterText = await page.locator('.stack-letter').first().innerText();
     assert.match(letterText, /Page 17/);
-    assert.match(letterText, /Payment demand/);
+    assert.match(letterText, /Payment request/);
     assert.match(letterText, /EUR 1,240\.00|1,240\.00/);
     assert.match(letterText, /18 January 2027/);
-    assert.match(await page.locator('.stack-ignored-summary').innerText(), /29 pages you can ignore/);
+    assert.match(await page.locator('#stack-info-heading').innerText(), /For your records/i);
+    assert.match(await page.locator('.stack-letter[data-kind="informational"]').first().innerText(), /Pages 1–6/);
+    assert.equal(await page.locator('.stack-ignored').count(), 0, 'no filler pages in this PDF');
 
     await noOverflow(page, `fixture (a) ${vp.name}`);
     assert.deepEqual(await axeViolations(page), [], `fixture (a) ${vp.name} axe`);
@@ -269,8 +283,8 @@ try {
     if (vp.name === 'desktop') {
       // Open checked card and go back to stack
       await page.getByRole('button', { name: /Open checked card/ }).click();
-      await page.getByRole('button', { name: /Back to stack · Page 17/ }).waitFor({ timeout: 5_000 });
-      await page.getByRole('button', { name: /Back to stack · Page 17/ }).click();
+      await page.getByRole('button', { name: /Back to documents · Page 17/ }).waitFor({ timeout: 5_000 });
+      await page.getByRole('button', { name: /Back to documents · Page 17/ }).click();
       await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 5_000 });
 
       // Receipt matching hand-off opens TriageWorkspace pre-filled with the notice
@@ -299,7 +313,7 @@ try {
     timings.fixtureB_ms = Date.now() - t0;
 
     const summary = await page.getByTestId('stack-summary').innerText();
-    assert.match(summary, /30 pages read in .* · 1 needs you · 1 payment/);
+    assert.match(summary, /30 pages read in .* · 4 documents · 1 needs you · 1 payment/);
     assert.match(summary, /29 text · 1 scanned \(OCR\)/);
     const letterText = await page.locator('.stack-letter').first().innerText();
     assert.match(letterText, /Page 17/);
@@ -332,29 +346,73 @@ try {
     timings.fixtureC_ms = Date.now() - t0;
 
     const summary = await page.getByTestId('stack-summary').innerText();
-    assert.match(summary, /5 pages read in .* · 2 need you · 1 payment/);
-    assert.equal(await page.locator('.stack-letter').count(), 2, 'found exactly the 2 notices');
-    assert.match(await page.locator('.stack-ignored-summary').innerText(), /3 pages you can ignore/);
+    assert.match(summary, /5 pages read in .* · 2 documents · 2 need you · 1 payment/);
+    assert.equal(await page.locator('.stack-letter[data-kind="payment_demand"], .stack-letter[data-kind="deadline_or_action"]').count(), 2, 'found exactly the 2 notices');
+    assert.match(await page.locator('.stack-letter[data-kind="payment_demand"]').innerText(), /Photo 2/);
+    // The cafe flyer, the handbook cover sheet and the newsletter are filler.
+    assert.match(await page.locator('.stack-ignored-summary').innerText(), /3 pages of filler/);
     assert.equal(await page.getByRole('button', { name: /Check your receipt/ }).count(), 1, 'receipt check offered on payment notice');
     assert.deepEqual(errors, [], 'fixture (c) page errors');
     await page.close();
   }
-  console.log(`PASS fixture (c): 5 photos via browser Tesseract OCR -> 2 notices found, 3 ignored (${timings.fixtureC_ms} ms)`);
+  console.log(`PASS fixture (c): 5 photos via browser Tesseract OCR -> 2 notices need you, 3 filler pages (${timings.fixtureC_ms} ms)`);
 
-  // === Sample stack link on the intake page loads the same 30-page PDF ===
-  {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  // === Fixture (d): the 24-page household bundle via the intake link, then the deep link ===
+  for (const vp of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'mobile', width: 390, height: 844 },
+  ]) {
+    const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /Try a 30-page stack/ }).click();
+    const t0 = Date.now();
+    await page.getByRole('button', { name: /Try a 24-page bundle/ }).click();
     await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 30_000 });
-    assert.match(await page.getByTestId('stack-summary').innerText(), /30 pages read in .* · 1 needs you · 1 payment/);
-    assert.match(await page.locator('.stack-letter').first().innerText(), /Page 17/);
-    assert.deepEqual(errors, [], 'sample stack page errors');
+    if (vp.name === 'desktop') timings.fixtureD_ms = Date.now() - t0;
+
+    assert.match(await page.getByTestId('stack-summary').innerText(), /24 pages read in .* · 8 documents · 3 need you · 1 payment/);
+    // Scam banner at the top, linking to the scam document.
+    const banner = page.getByTestId('stack-scam-banner');
+    assert.match(await banner.innerText(), /1 document looks like a scam/);
+    assert.match(await banner.innerText(), /Page 16/);
+    const scamDoc = page.locator('.stack-letter[data-risk="scam"]');
+    assert.equal(await scamDoc.count(), 1);
+    assert.match(await scamDoc.innerText(), /Looks like a scam/i);
+    assert.match(await scamDoc.innerText(), /gift card/);
+    assert.equal(await scamDoc.getByRole('button', { name: /Check your receipt/ }).count(), 0, 'no receipt check on a scam');
+    // The real payment notice still offers it.
+    const notice = page.locator('.stack-letter[data-kind="payment_demand"]:not([data-risk="scam"])');
+    assert.match(await notice.innerText(), /Page 9/);
+    assert.equal(await notice.getByRole('button', { name: /Check your receipt/ }).count(), 1);
+    // Insurance renewal: needs action, flagged to check carefully.
+    assert.match(await page.locator('.stack-letter[data-risk="caution"]').innerText(), /Pages 17–18[\s\S]*Check carefully/i);
+    // The tenancy agreement is summarised page by page with facts tied to pages.
+    const tenancy = page.locator('.stack-letter', { hasText: 'Pages 2–4' });
+    assert.match(await tenancy.innerText(), /For your records/i);
+    assert.match(await tenancy.innerText(), /EUR 1,100\.00/);
+    await tenancy.getByText('Page by page (3)').click();
+    assert.equal(await tenancy.locator('.stack-page-row').count(), 3);
+    assert.match(await page.locator('.stack-ignored-summary').innerText(), /4 pages of filler/);
+
+    await noOverflow(page, `fixture (d) ${vp.name}`);
+    assert.deepEqual(await axeViolations(page), [], `fixture (d) ${vp.name} axe`);
+    await page.screenshot({ path: join(outDir, `stack-bundle-${vp.name}.png`), fullPage: true });
+    if (vp.name === 'desktop') {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: join(outDir, 'stack-bundle-desktop-top.png') });
+    }
+    assert.deepEqual(errors, [], `fixture (d) ${vp.name} page errors`);
     await page.close();
   }
-  console.log('PASS sample stack link: "Try a 30-page stack" -> page 17 payment notice');
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    await page.goto(`${baseUrl}/app?stack=sample`, { waitUntil: 'networkidle' });
+    await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 30_000 });
+    assert.match(await page.locator('.stack-source').innerText(), /household-paperwork-24-pages\.pdf/);
+    await page.close();
+  }
+  console.log(`PASS fixture (d): 24-page bundle -> 8 documents, scam flagged with no receipt check, notice offers receipt check, page by page, axe 0; ?stack=sample deep link (${timings.fixtureD_ms} ms)`);
   console.log(`Screenshots saved to: ${outDir}`);
   console.log(`TIMINGS_JSON=${JSON.stringify({ mode: useLive ? 'live' : 'stubbed-model-real-browser-ocr', ...timings })}`);
 } finally {

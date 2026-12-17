@@ -15,6 +15,8 @@ import { cn } from '../../lib/cn';
  * A morning sky, a white owl, and white paper. The hero is the editorial
  * serif headline with the owl beside the words and the highlighter drawn
  * across "fine print", over a white app window showing the sample notice.
+ * Owly reads any paperwork, a letter, a long PDF or a pile of photos, page
+ * by page; payment notices and receipt matching are one feature of it.
  * Then: how it works, the benchmark, a receipt you can test, what it will
  * never do.
  *
@@ -23,19 +25,21 @@ import { cn } from '../../lib/cn';
  * (tests/case-fixtures.ts). Do not round, restate or invent numbers here.
  */
 
-const REPO_URL = 'https://github.com/dimos-vasalakis/PlainPaper-hackathon';
+const REPO_URL = 'https://github.com/dimos-vasalakis/Owly';
+const STACK_URL = '/app?stack=sample';
 const NOTICE_URL = '/app?sample=en-final-notice-north-quay';
 const RECEIPTS_URL = '/app?mode=triage';
 const NOTICE_REF = '842719';
 
 const CHECKS = [
-  'Deadline printed on the page',
-  'IBAN checksum',
-  'Phone number in an official directory',
+  'Each document summarised',
+  'Every fact tied to its page',
+  'Scam signals flagged',
   'Printed prompt injection flagged',
-  'Receipt lined up with the notice',
+  'IBAN checksum',
+  'Deadline printed on the page',
+  'Receipt matched digit by digit',
   'Nothing sent without your OK',
-  'Every fact linked to its line',
 ];
 
 /* ---------- The sample receipts (the app's own four-receipt stack) ---------- */
@@ -224,22 +228,22 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
                 <span className="relative z-10">fine print</span>
               </em>
             </span>
-            <span className="block">before you pay.</span>
+            <span className="block">for you.</span>
           </h1>
 
-          <Rise now delay={0.15} className="mt-7 max-w-[38rem]">
+          <Rise now delay={0.15} className="mt-7 max-w-[40rem]">
             <p className="text-[1.1875rem] leading-[1.55] text-ink-2">
-              Owly reads a final payment notice for traps, finds which of your bank receipts really pays it, and drafts a careful
-              reply. Every fact is marked on the printed line.
+              Drop a letter, a 60-page PDF or a pile of photos. Owly summarises each document page by page, flags scams and traps,
+              and when something asks you to pay, checks which of your receipts already did. Every fact is marked on the printed line.
             </p>
           </Rise>
 
           <Rise now delay={0.25} className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a href={NOTICE_URL} className="btn-ink h-12 px-6 text-[1rem]">
-              Try the €1,240 notice <span aria-hidden="true">→</span>
+            <a href={STACK_URL} className="btn-ink h-12 px-6 text-[1rem]">
+              Read a 24-page bundle <span aria-hidden="true">→</span>
             </a>
-            <a href="#lp-bench" className="btn-white h-12 px-6 text-[1rem]">
-              See the benchmark
+            <a href={NOTICE_URL} className="btn-white h-12 px-6 text-[1rem]">
+              Try the €1,240 notice
             </a>
           </Rise>
           <Rise now delay={0.3}>
@@ -265,7 +269,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
                   <span className="size-3 rounded-full bg-[#28c840]" />
                 </span>
                 <span className="mx-auto flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[0.8125rem] whitespace-nowrap text-ink-3 shadow-[0_0_0_1px_rgba(13,22,38,0.06)]">
-                  <OwlMark className="size-3.5 text-ink [--owl-eye:#ffffff]" /> Owly<span className="hidden sm:inline"> · Vet the notice</span>
+                  <OwlMark className="size-3.5 text-ink [--owl-eye:#ffffff]" /> Owly<span className="hidden sm:inline"> · Page 9 of 24</span>
                 </span>
                 <span className="w-[54px]" aria-hidden="true" />
               </div>
@@ -335,16 +339,11 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
           </BorderBeam>
         </Rise>
 
-        {/* Highlighter tape: the checks the owl runs */}
-        <div className="relative mt-[-3.5rem] h-40 sm:h-44" role="region" aria-label="Checks Owly runs">
-          <InfiniteRibbon rotation={-3} duration={46} className="absolute top-14">
+        {/* One quiet line of the checks the owl runs */}
+        <div className="relative mx-auto mt-14 max-w-[68rem] px-4 pb-14 sm:px-6" role="region" aria-label="Checks Owly runs">
+          <InfiniteRibbon duration={60} tone="line">
             <RibbonItems />
           </InfiniteRibbon>
-          <div aria-hidden="true">
-            <InfiniteRibbon rotation={2.5} duration={52} reverse tone="ink" className="absolute top-16 opacity-95">
-              <RibbonItems />
-            </InfiniteRibbon>
-          </div>
         </div>
       </section>
 
@@ -354,39 +353,39 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
           <Rise className="mx-auto max-w-[44rem] text-center">
             <Eyebrow>How it works</Eyebrow>
             <h2 id="lp-how" className="mt-4 font-display text-[clamp(2.4rem,1.4rem+3.4vw,4rem)] leading-[1] font-normal tracking-[-0.02em]">
-              From notice to reply. <em className="italic text-ink-2">No guessing.</em>
+              From a pile of paper to what matters. <em className="italic text-ink-2">No guessing.</em>
             </h2>
           </Rise>
           <ol className="mt-14 grid gap-6 md:grid-cols-3">
             {[
               {
                 n: '01',
-                title: 'Vet the notice',
-                meta: 'One page',
-                body: 'Deadline, amount and reference are marked on the page. The IBAN checksum and the phone number are checked. Printed orders to the AI are flagged, not followed.',
+                title: 'Read every page',
+                meta: 'A letter, a PDF or photos',
+                body: 'Owly sorts the pages into documents and summarises each one: what it is, the facts that matter and what it means for you, page by page. Every fact points to the page it came from.',
+                img: '/landing/stack.webp',
+                h: 1000,
+                alt: 'Owly’s overview of a 24-page bundle: a scam warning at the top, the documents that need you with their checked facts, and the rest summarised for your records.',
+              },
+              {
+                n: '02',
+                title: 'Catch the traps',
+                meta: 'Scams called out first',
+                body: 'Likely scams are flagged at the top. Deadline, amount and reference are marked on the page, the IBAN checksum and the phone number are checked, and printed orders to the AI are flagged, not followed.',
                 img: '/landing/notice.webp',
                 h: 955,
                 alt: 'Owly’s notice screen: Act now, a final payment notice from North Quay Housing, deadline 18 January 2027, amount EUR 1,240.00, next to the original letter with each fact highlighted.',
               },
               {
-                n: '02',
-                title: 'Check the receipts',
-                meta: 'Up to five, read at once',
-                body: 'Each receipt is lined up with the notice field by field. The digit that differs is marked, and a number in the wrong field is caught.',
+                n: '03',
+                title: 'Check what you paid',
+                meta: 'Up to five receipts at once',
+                body: 'When a document asks for money, Owly lines your receipts up with it field by field and marks the digit that differs. Then it drafts a careful reply you send yourself.',
                 img: '/landing/receipts.webp',
                 h: 708,
                 // The capture starts mid-heading: drop its top 24px so the crop opens on the receipt cards.
                 crop: 'aspect-[1600/684] object-cover object-bottom',
                 alt: 'Four sample receipts checked against the notice: B matches, C has the right digits in the wrong field, E has a different reference, D needs a retake.',
-              },
-              {
-                n: '03',
-                title: 'Review the reply',
-                meta: 'Nothing is sent',
-                body: 'Every sentence cites a printed line. You review it and copy it yourself. Change a receipt and the draft is withdrawn at once.',
-                img: '/landing/reply.webp',
-                h: 1163,
-                alt: 'The reply draft: every factual sentence cites a line on the bill or the receipt, with a review checkbox before copying.',
               },
             ].map((s, i) => (
               <li key={s.n} className="list-none">
@@ -583,13 +582,13 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
           <h2 id="lp-close" className="mt-6 font-display text-[clamp(2.6rem,1.4rem+4.2vw,5rem)] leading-[0.98] font-normal tracking-[-0.025em]">
             Hand the owl <em className="italic">your paperwork.</em>
           </h2>
-          <p className="mt-5 max-w-[34rem] text-[1.0625rem] leading-[1.6] text-ink-2">
-            The samples run in your browser: no account, no upload and no model call. Live reading of your own photos needs the local setup
-            in the repository.
+          <p className="mt-5 max-w-[36rem] text-[1.0625rem] leading-[1.6] text-ink-2">
+            No account. Your PDFs and photos are read in your browser and only their text goes to Fireworks AI. Use fictional documents:
+            the 24-page sample bundle is a good start.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href={NOTICE_URL} className="btn-ink h-12 px-6 text-[1rem]">
-              Vet the sample notice <span aria-hidden="true">→</span>
+            <a href={STACK_URL} className="btn-ink h-12 px-6 text-[1rem]">
+              Read the sample bundle <span aria-hidden="true">→</span>
             </a>
             <a href={RECEIPTS_URL} className="btn-white h-12 px-6 text-[1rem]">
               Check the sample receipts
@@ -598,10 +597,11 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
           <footer className="mt-24 grid w-full gap-8 rounded-[22px] bg-white/80 p-8 text-left shadow-[0_0_0_1px_rgba(13,22,38,0.07)] backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4">
             <FootCol title="The app">
+              <a href={STACK_URL}>Read the sample bundle</a>
               <a href={NOTICE_URL}>Vet the sample notice</a>
               <a href={RECEIPTS_URL}>Check the sample receipts</a>
               <a href="/app" onClick={open}>
-                Paste your own letter
+                Drop your own documents
               </a>
             </FootCol>
             <FootCol title="The project">
@@ -613,14 +613,14 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             <FootCol title="Built with">
               <a href="https://fireworks.ai">Live inference via Fireworks AI</a>
               <span>Built with Fireworks Nexus</span>
-              <span>Apple Vision for on-device OCR</span>
+              <span>pdf.js and Tesseract.js in your browser</span>
               <span>React, Vite, Tailwind and Motion</span>
             </FootCol>
             <FootCol title="Credits">
               <a href="https://meetowly.com" target="_blank" rel="noreferrer">meetowly.com</a>
               <span>Type: Instrument Serif, Geist, Geist Mono (OFL)</span>
             </FootCol>
-            <p className="text-[0.875rem] text-ink-3 sm:col-span-2 lg:col-span-4">Fictional demo letters only. Not legal or financial advice.</p>
+            <p className="text-[0.875rem] text-ink-3 sm:col-span-2 lg:col-span-4">Fictional demo documents only. Not legal or financial advice.</p>
           </footer>
         </div>
       </section>
@@ -634,8 +634,9 @@ function RibbonItems() {
   return (
     <>
       {CHECKS.map((c) => (
-        <span key={c} className="mx-6 inline-flex items-center gap-2 font-mono text-[0.875rem] font-medium tracking-[0.12em] whitespace-nowrap uppercase">
-          <span aria-hidden="true">✓</span> {c}
+        <span key={c} className="mx-5 inline-flex items-center gap-2 font-mono text-[0.75rem] font-medium tracking-[0.1em] whitespace-nowrap text-ink-2 uppercase">
+          <span className="grid size-4 place-items-center rounded-full bg-[#eff8f2] text-[0.625rem] text-[#0b6b40]" aria-hidden="true">✓</span>
+          {c}
         </span>
       ))}
     </>

@@ -82,7 +82,7 @@ try {
     // 1. Vet the notice.
     await page.goto(`${BASE_URL}app?sample=en-final-notice-north-quay&fast=1`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { level: 1, name: /Final payment notice from North Quay Housing/ }).waitFor();
-    assert.equal(await page.locator('.step-btn[aria-current="step"]').innerText().then((t) => /Vet the notice|Notice/.test(t)), true);
+    assert.equal(await page.locator('.step-btn[aria-current="step"]').innerText().then((t) => /Read the paperwork|Read/.test(t)), true);
 
     // 2. Hand off without re-upload.
     await page.getByRole('button', { name: /I already paid: check my receipts/ }).click();
@@ -139,7 +139,7 @@ try {
     await page.keyboard.press('Escape');
 
     // 6. Back to the vetted notice through the stepper.
-    await page.locator('.stepper').getByRole('button', { name: /Vet the notice|Notice/ }).click();
+    await page.locator('.stepper').getByRole('button', { name: /Read the paperwork|Read/ }).click();
     await page.getByRole('heading', { level: 1, name: /Final payment notice from North Quay Housing/ }).waitFor();
     // ...and forward again: the same check, still holding all four receipts.
     await page.locator('.stepper').getByRole('button', { name: /Check receipts|Receipts/ }).click();

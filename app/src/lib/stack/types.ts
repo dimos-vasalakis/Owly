@@ -7,6 +7,7 @@ import type { ExtractionResult } from '../types.ts';
 import type { PhotoEvidence, PhotoLine } from '../photo.ts';
 
 export const STACK_CLASSIFY_ENDPOINT = '/api/stack/classify' as const;
+export const STACK_SUMMARIZE_ENDPOINT = '/api/stack/summarize' as const;
 
 /** Hard intake caps enforced on both client and server. */
 export const STACK_MAX_PDF_PAGES = 60;
@@ -27,6 +28,14 @@ export const STACK_MAX_CLASSIFY_BODY_BYTES = 128 * 1024;
 export const STACK_TEXT_LAYER_MIN_MEANINGFUL = 40;
 /** Maximum characters passed into /api/extract for a grouped letter (matches live-server MAX_CHARS). */
 export const STACK_MAX_EXTRACT_CHARS = 20_000;
+/** Most documents in one stack that get a summary (in priority order). */
+export const STACK_MAX_SUMMARIZED = 15;
+/** Text budget for one document sent to POST /api/stack/summarize (spread across its pages). */
+export const STACK_MAX_SUMMARY_DOC_CHARS = 24_000;
+/** Floor for each page's share of that budget, so long documents still show every page. */
+export const STACK_MIN_SUMMARY_PAGE_CHARS = 500;
+/** Maximum raw JSON request body size for POST /api/stack/summarize. */
+export const STACK_MAX_SUMMARIZE_BODY_BYTES = 192 * 1024;
 
 export const STACK_PAGE_KINDS = [
   'payment_demand',
@@ -68,6 +77,39 @@ export interface StackClassifyMeta {
 
 export interface StackClassifyResponse {
   pages: StackPageClassification[];
+  meta: StackClassifyMeta;
+}
+
+export interface StackSummarizeRequest {
+  /** The document's pages, in order (1..STACK_MAX_PDF_PAGES pages). */
+  pages: StackClassifyPageInput[];
+}
+
+/** A fact the model read on a page. The server keeps it only if the value is printed on that page. */
+export interface StackSummaryFact {
+  label: string;
+  value: string;
+  page: number;
+}
+
+export const STACK_RISK_LEVELS = ['none', 'caution', 'scam'] as const;
+export type StackRiskLevel = (typeof STACK_RISK_LEVELS)[number];
+
+export interface StackDocumentSummary {
+  title: string;
+  /** 2-3 plain sentences: what the document is and what it means for the reader. */
+  summary: string;
+  key_points: string[];
+  facts: StackSummaryFact[];
+  /** One short line per page, in page order. */
+  pages: Array<{ index: number; summary: string }>;
+  risk: { level: StackRiskLevel; reasons: string[] };
+  /** Deterministic: the document contains instructions aimed at AI tools. */
+  injection_detected: boolean;
+}
+
+export interface StackSummarizeResponse {
+  summary: StackDocumentSummary;
   meta: StackClassifyMeta;
 }
 
@@ -114,6 +156,13 @@ export interface StackLetterGroup {
 
 export type StackLetterStatus = 'pending' | 'extracting' | 'ready' | 'failed' | 'skipped_cap';
 
+export type StackSummaryStatus = 'pending' | 'summarizing' | 'ready' | 'failed' | 'skipped_cap';
+
+export interface StackSummaryState {
+  status: StackSummaryStatus;
+  summary?: StackDocumentSummary;
+}
+
 export interface StackLetterResult {
   group: StackLetterGroup;
   status: StackLetterStatus;
@@ -137,6 +186,11 @@ export interface StackTelemetry {
   actionableExtracted: number;
   paymentCount: number;
   irrelevantCount: number;
+  /** Documents found (actionable + for your records). */
+  documentCount: number;
+  documentsSummarized: number;
+  /** Documents rated as a likely scam, or carrying hidden AI instructions. */
+  scamCount: number;
   wallTimeMs: number;
   readMs: number;
   classifyMs: number;
@@ -175,6 +229,8 @@ export interface StackProgressSnapshot {
   actionable: StackLetterResult[];
   informational: StackLetterGroup[];
   irrelevant: Array<{ index: number; label: string; why: string }>;
+  /** Document summaries keyed by group id (actionable and informational documents). */
+  summaries: Record<string, StackSummaryState>;
   telemetry: StackTelemetry;
   error: StackError | null;
 }
@@ -236,4 +292,54 @@ export function validateStackClassifyRequest(raw: unknown): StackClassifyRequest
     pages.push({ index: item.index, text: item.text });
   }
   return { ok: true, request: { pages } };
+}
+
+/** Strict validation for POST /api/stack/summarize request payloads. */
+export function validateStackSummarizeRequest(
+  raw: unknown,
+): { ok: true; request: StackSummarizeRequest } | { ok: false; code: string; status: number } {
+  if (!isRecord(raw) || !Array.isArray(raw.pages)) {
+    return { ok: false, code: 'pages_required', status: 400 };
+  }
+  if (raw.pages.length === 0) {
+    return { ok: false, code: 'pages_empty', status: 400 };
+  }
+  if (raw.pages.length > STACK_MAX_PDF_PAGES) {
+    return { ok: false, code: 'too_many_pages', status: 400 };
+  }
+  const seen = new Set<number>();
+  const pages: StackClassifyPageInput[] = [];
+  let total = 0;
+  for (const item of raw.pages) {
+    if (!isRecord(item)) return { ok: false, code: 'invalid_page_entry', status: 400 };
+    if (typeof item.index !== 'number' || !Number.isInteger(item.index) || item.index < 1 || item.index > STACK_MAX_PDF_PAGES) {
+      return { ok: false, code: 'invalid_page_index', status: 400 };
+    }
+    if (seen.has(item.index)) return { ok: false, code: 'duplicate_page_index', status: 400 };
+    seen.add(item.index);
+    if (typeof item.text !== 'string') return { ok: false, code: 'invalid_page_text', status: 400 };
+    if (item.text.length > STACK_MAX_PAGE_CHARS) return { ok: false, code: 'page_text_too_long', status: 413 };
+    total += item.text.length;
+    pages.push({ index: item.index, text: item.text });
+  }
+  // Each page may carry up to its share, but never more than the document budget plus page markers.
+  if (total > STACK_MAX_SUMMARY_DOC_CHARS + pages.length * 16) {
+    return { ok: false, code: 'document_text_too_long', status: 413 };
+  }
+  return { ok: true, request: { pages } };
+}
+
+/**
+ * Share the summary budget across a document's pages: every page gets at
+ * least STACK_MIN_SUMMARY_PAGE_CHARS, and the head and tail of each page are kept.
+ */
+export function budgetPagesForSummary(pages: readonly StackClassifyPageInput[]): StackClassifyPageInput[] {
+  if (pages.length === 0) return [];
+  const share = Math.max(
+    STACK_MIN_SUMMARY_PAGE_CHARS,
+    Math.min(STACK_MAX_PAGE_CHARS, Math.floor(STACK_MAX_SUMMARY_DOC_CHARS / pages.length)),
+  );
+  // With very many pages the floor can exceed the budget; then trim evenly below it.
+  const perPage = share * pages.length > STACK_MAX_SUMMARY_DOC_CHARS ? Math.floor(STACK_MAX_SUMMARY_DOC_CHARS / pages.length) : share;
+  return pages.map((p) => ({ index: p.index, text: truncatePageForClassify(p.text, perPage) }));
 }

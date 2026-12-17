@@ -6,7 +6,15 @@ import { STACK_COPY } from '../lib/stack/copy';
 import { formatPageRange } from '../lib/stack/grouping';
 import { hasBlockingTrap, isHostileExtraction } from '../lib/stack/handoff';
 import { STACK_MAX_ACTIONABLE } from '../lib/stack/types';
-import type { StackLetterResult, StackPageKind, StackProgressSnapshot } from '../lib/stack/types';
+import { STACK_MAX_SUMMARIZED } from '../lib/stack/types';
+import type {
+  StackLetterGroup,
+  StackLetterResult,
+  StackPageKind,
+  StackProgressSnapshot,
+  StackSummaryState,
+} from '../lib/stack/types';
+import type { StackCopy } from '../lib/stack/copy';
 import { LanguageSwitch } from './VerdictParts';
 import {
   AlertOctagonIcon,
@@ -20,6 +28,7 @@ import {
   FileTextIcon,
   ShieldAlertIcon,
 } from './icons';
+import type { ExtractionResult } from '../lib/types';
 
 interface StackViewProps {
   snapshot: StackProgressSnapshot;
@@ -73,10 +82,219 @@ function LiveElapsed({ running, wallTimeMs }: { running: boolean; wallTimeMs: nu
   return <span className="mono">{formatSeconds(running ? liveMs : wallTimeMs)}</span>;
 }
 
+/** The checked card's facts, shown only when grounded and the card is accepted and not blocked. */
+function verifiedCardFacts(extraction: ExtractionResult | undefined, blocked: boolean, language: CardLanguage) {
+  const cardResult = extraction?.kind === 'card' ? extraction : null;
+  const card = cardResult?.card ?? null;
+  const source = cardResult?.source ?? null;
+  const accepted = !cardResult?.report || cardResult.report.accepted;
+  if (blocked || !accepted || !card || !source) return { sender: null, amount: null, deadline: null, accepted };
+  const sender = card.sender.name && findEvidence(source, card.sender.evidence).kind === 'verified' ? card.sender.name : null;
+  const amount =
+    card.amounts.find(
+      (a) => typeof a.value === 'string' && a.value.trim().length > 0 && findEvidence(source, a.evidence).kind === 'verified',
+    )?.value ?? null;
+  const deadline =
+    card.deadline.date && findEvidence(source, card.deadline.evidence).kind === 'verified'
+      ? formatIsoDate(card.deadline.date, language)
+      : null;
+  return { sender, amount, deadline, accepted };
+}
+
+interface DocumentCardProps {
+  group: StackLetterGroup;
+  summary: StackSummaryState | undefined;
+  letter: StackLetterResult | null;
+  copy: StackCopy;
+  language: CardLanguage;
+  pageName: (page: number) => string;
+  rangeName: (pages: readonly number[]) => string;
+  onOpenLetter: (letter: StackLetterResult) => void;
+  onCheckReceipt: (letter: StackLetterResult) => void;
+}
+
 /**
- * Stack Overview: progressive multi-page PDF / multi-photo triage screen in
- * the Daylight Owl aesthetic. Shows live speed telemetry, urgent letters first
- * with grounded facts and receipt hand-off, and collapses irrelevant pages.
+ * One document in the stack: what it is, the facts that matter (each tied to
+ * its page), key points, any scam signals, and a page-by-page breakdown.
+ * Documents that ask something of the reader also carry the checked card.
+ */
+function DocumentCard({ group, summary, letter, copy, language, pageName, rangeName, onOpenLetter, onCheckReceipt }: DocumentCardProps) {
+  const doc = summary?.status === 'ready' ? summary.summary ?? null : null;
+  const risk = doc?.risk.level ?? 'none';
+  const hostile = group.injectionDetected || isHostileExtraction(letter?.extraction) || Boolean(doc?.injection_detected);
+  const scam = hostile || risk === 'scam';
+  const blocked = hostile || hasBlockingTrap(letter?.extraction);
+  const card = letter?.extraction?.kind === 'card' ? letter.extraction.card : null;
+  const cardFacts = verifiedCardFacts(letter?.extraction, blocked || scam, language);
+  const trapsCount = letter?.extraction?.traps?.length ?? 0;
+
+  const title = blocked ? copy.blockedTitle : doc?.title ?? card?.document_type ?? group.why;
+  const body = blocked && !doc?.injection_detected ? copy.blockedBody : doc?.summary ?? card?.summary_plain_language ?? group.why;
+  const tone = scam || blocked ? 'danger' : risk === 'caution' ? 'warning' : kindTone(group.kind);
+
+  // Card facts first (checked against the printed line), then summary facts not already shown.
+  const shown = new Set<string>();
+  const facts: Array<{ label: string; value: string; page?: number }> = [];
+  if (cardFacts.sender) facts.push({ label: copy.fromLabel, value: cardFacts.sender });
+  if (cardFacts.amount) facts.push({ label: copy.amountLabel, value: cardFacts.amount });
+  if (cardFacts.deadline) facts.push({ label: copy.deadlineLabel, value: cardFacts.deadline });
+  facts.forEach((f) => shown.add(f.value.toLowerCase()));
+  if (!scam && !blocked) {
+    for (const f of doc?.facts ?? []) {
+      if (facts.length >= 6) break;
+      if (shown.has(f.value.toLowerCase())) continue;
+      shown.add(f.value.toLowerCase());
+      facts.push({ label: f.label, value: f.value, page: f.page });
+    }
+  }
+
+  const pageLines = doc?.pages ?? group.pages.map((index) => ({ index, summary: '' }));
+  const factsByPage = new Map<number, Array<{ label: string; value: string }>>();
+  if (!scam && !blocked) {
+    for (const f of doc?.facts ?? []) {
+      const list = factsByPage.get(f.page) ?? [];
+      list.push(f);
+      factsByPage.set(f.page, list);
+    }
+  }
+  const multiPage = group.pages.length > 1;
+
+  return (
+    <li id={`doc-${group.id}`} className="stack-letter" data-kind={group.kind} data-status={letter?.status ?? summary?.status} data-tone={tone} data-risk={scam ? 'scam' : risk}>
+      <article className="stack-letter-card">
+        <div className="stack-letter-top">
+          <span className="stack-page-pill mono">{rangeName(group.pages)}</span>
+          <span className="stack-kind-pill" data-tone={kindTone(group.kind)}>
+            <KindIcon kind={group.kind} />
+            <span>{copy.kinds[group.kind]}</span>
+          </span>
+          {scam ? (
+            <span className="stack-kind-pill" data-tone="danger">
+              <ShieldAlertIcon size={14} />
+              <span>{hostile ? copy.hostileWarning : copy.scamLabel}</span>
+            </span>
+          ) : risk === 'caution' ? (
+            <span className="stack-kind-pill" data-tone="warning">
+              <AlertTriangleIcon size={14} />
+              <span>{copy.cautionLabel}</span>
+            </span>
+          ) : trapsCount > 0 ? (
+            <span className="stack-kind-pill" data-tone="warning">
+              <AlertTriangleIcon size={14} />
+              <span>{copy.trapsCount(trapsCount)}</span>
+            </span>
+          ) : null}
+        </div>
+
+        <h3 className="stack-letter-title">{title}</h3>
+        <p className="stack-letter-why">{body}</p>
+
+        {doc && risk !== 'none' && doc.risk.reasons.length > 0 ? (
+          <div className="stack-risk" data-tone={risk === 'scam' ? 'danger' : 'warning'}>
+            <p className="stack-risk-title">{copy.riskReasonsTitle}</p>
+            <ul>
+              {doc.risk.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {letter && !blocked && letter.extraction?.kind === 'card' && !cardFacts.accepted ? (
+          <p className="stack-letter-note">
+            <AlertTriangleIcon size={14} /> {copy.unverifiedNote}
+          </p>
+        ) : null}
+
+        {summary?.status === 'pending' || summary?.status === 'summarizing' ? (
+          <p className="stack-letter-loading">
+            <ClockIcon size={15} /> {copy.summarizing}
+          </p>
+        ) : letter && (letter.status === 'pending' || letter.status === 'extracting') ? (
+          <p className="stack-letter-loading">
+            <ClockIcon size={15} /> {copy.checkingCard}
+          </p>
+        ) : null}
+        {summary?.status === 'failed' ? <p className="stack-letter-note">{copy.summaryFailed}</p> : null}
+        {summary?.status === 'skipped_cap' ? <p className="stack-letter-note">{copy.notSummarizedNote(STACK_MAX_SUMMARIZED)}</p> : null}
+        {letter?.status === 'skipped_cap' ? <p className="stack-letter-note">{copy.skippedCapNote(STACK_MAX_ACTIONABLE)}</p> : null}
+        {letter?.status === 'failed' ? <p className="stack-letter-note">{copy.cardFailed}</p> : null}
+
+        {facts.length > 0 ? (
+          <dl className="stack-facts">
+            {facts.map((f) => (
+              <div key={`${f.label}-${f.value}`}>
+                <dt>
+                  {f.label}
+                  {f.page && multiPage ? <span className="stack-fact-page">{copy.factPage(f.page)}</span> : null}
+                </dt>
+                <dd className="mono">{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+
+        {!blocked && doc && doc.key_points.length > 0 ? (
+          <div className="stack-points">
+            <p className="stack-points-title">{copy.keyPointsTitle}</p>
+            <ul>
+              {doc.key_points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {multiPage && doc && !doc.injection_detected ? (
+          <details className="stack-pages">
+            <summary className="stack-pages-summary">
+              <span>{copy.pagesToggle(group.pages.length)}</span>
+              <ChevronDownIcon size={16} className="stack-ignored-chev" />
+            </summary>
+            <ol className="stack-pages-list">
+              {pageLines.map((p) => (
+                <li key={p.index} className="stack-page-row">
+                  <span className="stack-page-pill mono">{pageName(p.index)}</span>
+                  <div className="stack-page-body">
+                    <p>{p.summary || copy.noPageSummary}</p>
+                    {(factsByPage.get(p.index) ?? []).length > 0 ? (
+                      <p className="stack-page-facts">
+                        {(factsByPage.get(p.index) ?? []).map((f) => (
+                          <span key={`${f.label}-${f.value}`}>
+                            {f.label}: <span className="mono">{f.value}</span>
+                          </span>
+                        ))}
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
+
+        {letter?.status === 'ready' && letter.extraction ? (
+          <div className="stack-letter-actions">
+            <button type="button" className="btn btn--secondary" onClick={() => onOpenLetter(letter)}>
+              {copy.openCard} <ArrowRightIcon size={15} />
+            </button>
+            {letter.canCheckReceipt && !scam ? (
+              <button type="button" className="btn btn--primary" onClick={() => onCheckReceipt(letter)}>
+                <CheckCircleIcon size={15} /> {copy.checkReceipt}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </article>
+    </li>
+  );
+}
+
+/**
+ * Stack overview: every document in a PDF or a pile of photos, summarised
+ * page by page in the Daylight Owl look. Documents that need the reader come
+ * first with their checked card; likely scams are called out at the top;
+ * filler pages collapse.
  */
 export function StackView({
   snapshot,
@@ -87,9 +305,24 @@ export function StackView({
 }: StackViewProps) {
   const [language, setLanguage] = useState<CardLanguage>('en');
   const copy = STACK_COPY[language];
-  const { stage, telemetry, actionable, informational, irrelevant, error } = snapshot;
+  const { stage, telemetry, actionable, informational, irrelevant, summaries, error } = snapshot;
   const errorText = error ? copy.errorText(error) ?? { message: error.message, recovery: error.recovery } : null;
   const isRunning = stage === 'reading' || stage === 'classifying' || stage === 'extracting';
+  const documentCount = actionable.length + informational.length;
+  const photos = snapshot.inputKind === 'images';
+  const pageName = (page: number) => (photos ? copy.photoLabel(page) : copy.pageLabel(String(page), false));
+  const rangeName = (pages: readonly number[]) =>
+    photos && pages.length === 1 ? copy.photoLabel(pages[0]) : copy.pageLabel(formatPageRange(pages), pages.length > 1);
+
+  // Likely scams, for the banner at the top.
+  const scams = [...actionable.map((a) => a.group), ...informational].filter((g) => {
+    const letter = actionable.find((a) => a.group.id === g.id);
+    const doc = summaries[g.id]?.summary;
+    return g.injectionDetected || doc?.risk.level === 'scam' || isHostileExtraction(letter?.extraction);
+  });
+
+  // A scam filed under "for your records" still needs the reader's attention.
+  const needYouCount = new Set([...actionable.map((a) => a.group.id), ...scams.map((g) => g.id)]).size;
 
   const headingText =
     stage === 'reading'
@@ -102,24 +335,20 @@ export function StackView({
             ? copy.cancelledTitle
             : stage === 'error'
               ? copy.errorTitle
-              : copy.doneTitle(actionable.length, telemetry.paymentCount);
+              : copy.doneTitle(documentCount, needYouCount);
 
+  const docWork = Math.min(documentCount, STACK_MAX_SUMMARIZED) + Math.min(actionable.length, STACK_MAX_ACTIONABLE);
+  const docDone =
+    Object.values(summaries).filter((x) => x.status === 'ready' || x.status === 'failed').length +
+    actionable.filter((a) => a.status === 'ready' || a.status === 'failed').length;
   const progressPct =
     telemetry.totalPages > 0
       ? Math.min(
           100,
           Math.round(
-            ((telemetry.pagesRead * 0.4 +
-              telemetry.pagesClassified * 0.4 +
-              (telemetry.actionableFound > 0
-                ? (telemetry.actionableExtracted / Math.min(telemetry.actionableFound, STACK_MAX_ACTIONABLE)) *
-                  telemetry.totalPages *
-                  0.2
-                : stage === 'done'
-                  ? telemetry.totalPages * 0.2
-                  : 0)) /
-              telemetry.totalPages) *
-              100,
+            (telemetry.pagesRead / telemetry.totalPages) * 35 +
+              (telemetry.pagesClassified / telemetry.totalPages) * 35 +
+              (docWork > 0 ? (docDone / docWork) * 30 : stage === 'done' ? 30 : 0),
           ),
         )
       : 0;
@@ -152,12 +381,9 @@ export function StackView({
               {stage === 'done' ? (
                 <>
                   <span className="mono">{telemetry.totalPages}</span>{' '}
-                  {copy.summaryLine(
-                    telemetry.totalPages,
-                    formatSeconds(telemetry.wallTimeMs),
-                    actionable.length,
-                    telemetry.paymentCount,
-                  ).replace(/^\d+\s+/, '')}
+                  {copy
+                    .summaryLine(telemetry.totalPages, formatSeconds(telemetry.wallTimeMs), documentCount, actionable.length, telemetry.paymentCount)
+                    .replace(/^\d+\s+/, '')}
                 </>
               ) : (
                 <>
@@ -211,7 +437,7 @@ export function StackView({
                           ? 'info'
                           : 'ignore'
                     : 'read';
-                  return <li key={p.index} className="stack-dot" data-state={state} title={`Page ${p.index}`} />;
+                  return <li key={p.index} className="stack-dot" data-state={state} title={pageName(p.index)} />;
                 })}
               </ul>
             ) : null}
@@ -242,160 +468,55 @@ export function StackView({
         </section>
       ) : null}
 
+      {!error && scams.length > 0 ? (
+        <section className="stack-alert" aria-labelledby="stack-alert-title" data-testid="stack-scam-banner">
+          <span className="stack-alert-icon" aria-hidden="true">
+            <ShieldAlertIcon size={20} />
+          </span>
+          <div className="stack-alert-body">
+            <h2 id="stack-alert-title" className="stack-alert-title">{copy.scamBannerTitle(scams.length)}</h2>
+            <p>{copy.scamBannerBody}</p>
+            <ul className="stack-alert-list">
+              {scams.map((g) => (
+                <li key={g.id}>
+                  <a href={`#doc-${g.id}`}>
+                    {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
       {!error && actionable.length > 0 ? (
         <section className="sv-section" aria-labelledby="stack-actionable-heading">
           <h2 id="stack-actionable-heading" className="stack-section-title">
             {copy.actionableHeading}
           </h2>
           <ol className="stack-letters">
-            {actionable.map((letter) => {
-              const range = formatPageRange(letter.group.pages);
-              const multi = letter.group.pages.length > 1;
-              const pageBadge = copy.pageLabel(range, multi);
-              const cardResult = letter.extraction?.kind === 'card' ? letter.extraction : null;
-              const card = cardResult?.card ?? null;
-              const source = cardResult?.source ?? null;
-              const accepted = !cardResult?.report || cardResult.report.accepted;
-              const hostile = isHostileExtraction(letter.extraction) || letter.group.injectionDetected;
-              const blocked = hostile || hasBlockingTrap(letter.extraction);
-              const trapsCount = letter.extraction?.traps?.length ?? 0;
-
-              // Only surface facts grounded in source text on accepted, non-blocked cards.
-              const verifiedSender =
-                !blocked && accepted && card && source && card.sender.name &&
-                findEvidence(source, card.sender.evidence).kind === 'verified'
-                  ? card.sender.name
-                  : null;
-              const primaryAmount =
-                !blocked && accepted && card && source
-                  ? card.amounts.find(
-                      (a) =>
-                        typeof a.value === 'string' &&
-                        a.value.trim().length > 0 &&
-                        findEvidence(source, a.evidence).kind === 'verified',
-                    ) ?? null
-                  : null;
-              const verifiedDeadline =
-                !blocked && accepted && card && source && card.deadline.date &&
-                findEvidence(source, card.deadline.evidence).kind === 'verified'
-                  ? formatIsoDate(card.deadline.date, language)
-                  : null;
-              const hasVerifiedFacts = Boolean(verifiedSender || primaryAmount?.value || verifiedDeadline);
-
-              const title = blocked
-                ? copy.blockedTitle
-                : card?.document_type ?? verifiedSender ?? letter.group.why;
-              const bodyCopy = blocked
-                ? copy.blockedBody
-                : card?.summary_plain_language ?? letter.group.why;
-              const tone = blocked ? 'danger' : kindTone(letter.group.kind);
-
-              return (
-                <li
-                  key={letter.group.id}
-                  className="stack-letter"
-                  data-kind={letter.group.kind}
-                  data-status={letter.status}
-                  data-tone={tone}
-                >
-                  <article className="stack-letter-card">
-                    <div className="stack-letter-top">
-                      <span className="stack-page-pill mono">{pageBadge}</span>
-                      <span className="stack-kind-pill" data-tone={tone}>
-                        <KindIcon kind={letter.group.kind} />
-                        <span>{copy.kinds[letter.group.kind]}</span>
-                      </span>
-                      {hostile ? (
-                        <span className="stack-kind-pill" data-tone="danger">
-                          <ShieldAlertIcon size={14} />
-                          <span>{copy.hostileWarning}</span>
-                        </span>
-                      ) : trapsCount > 0 ? (
-                        <span className="stack-kind-pill" data-tone="warning">
-                          <AlertTriangleIcon size={14} />
-                          <span>{copy.trapsCount(trapsCount)}</span>
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <h3 className="stack-letter-title">{title}</h3>
-                    <p className="stack-letter-why">{bodyCopy}</p>
-
-                    {!blocked && cardResult && !accepted ? (
-                      <p className="stack-letter-note">
-                        <AlertTriangleIcon size={14} /> {copy.unverifiedNote}
-                      </p>
-                    ) : null}
-
-                    {letter.status === 'pending' || letter.status === 'extracting' ? (
-                      <p className="stack-letter-loading" role="status">
-                        <ClockIcon size={15} /> {copy.checkingCard}
-                      </p>
-                    ) : null}
-
-                    {letter.status === 'skipped_cap' ? (
-                      <p className="stack-letter-note">{copy.skippedCapNote(STACK_MAX_ACTIONABLE)}</p>
-                    ) : null}
-
-                    {letter.status === 'failed' ? (
-                      <p className="stack-letter-note">{copy.cardFailed}</p>
-                    ) : null}
-
-                    {hasVerifiedFacts ? (
-                      <dl className="stack-facts">
-                        {verifiedSender ? (
-                          <div>
-                            <dt>{copy.fromLabel}</dt>
-                            <dd>{verifiedSender}</dd>
-                          </div>
-                        ) : null}
-                        {primaryAmount?.value ? (
-                          <div>
-                            <dt>{copy.amountLabel}</dt>
-                            <dd className="mono">{primaryAmount.value}</dd>
-                          </div>
-                        ) : null}
-                        {verifiedDeadline ? (
-                          <div>
-                            <dt>{copy.deadlineLabel}</dt>
-                            <dd className="mono">{verifiedDeadline}</dd>
-                          </div>
-                        ) : null}
-                      </dl>
-                    ) : null}
-
-                    {letter.status === 'ready' && letter.extraction ? (
-                      <div className="stack-letter-actions">
-                        <button
-                          type="button"
-                          className="btn btn--secondary"
-                          onClick={() => onOpenLetter(letter)}
-                        >
-                          {copy.openCard} <ArrowRightIcon size={15} />
-                        </button>
-                        {letter.canCheckReceipt ? (
-                          <button
-                            type="button"
-                            className="btn btn--primary"
-                            onClick={() => onCheckReceipt(letter)}
-                          >
-                            <CheckCircleIcon size={15} /> {copy.checkReceipt}
-                          </button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </article>
-                </li>
-              );
-            })}
+            {actionable.map((letter) => (
+              <DocumentCard
+                key={letter.group.id}
+                group={letter.group}
+                summary={summaries[letter.group.id]}
+                letter={letter}
+                copy={copy}
+                language={language}
+                pageName={pageName}
+                rangeName={rangeName}
+                onOpenLetter={onOpenLetter}
+                onCheckReceipt={onCheckReceipt}
+              />
+            ))}
           </ol>
         </section>
       ) : null}
 
-      {!error && stage === 'done' && actionable.length === 0 ? (
+      {!error && stage === 'done' && actionable.length === 0 && scams.length === 0 ? (
         <section className="stack-empty" role="status">
           <CheckCircleIcon size={20} />
-          <p>{copy.noUrgentBody}</p>
+          <p>{documentCount > 0 ? copy.noUrgentBody : copy.noDocumentsBody}</p>
         </section>
       ) : null}
 
@@ -404,19 +525,22 @@ export function StackView({
           <h2 id="stack-info-heading" className="stack-section-title">
             {copy.informationalHeading}
           </h2>
-          <ul className="stack-info-list">
-            {informational.map((group) => {
-              const range = formatPageRange(group.pages);
-              return (
-                <li key={group.id} className="stack-info-row">
-                  <span className="stack-page-pill mono">
-                    {copy.pageLabel(range, group.pages.length > 1)}
-                  </span>
-                  <span className="stack-info-why">{group.why}</span>
-                </li>
-              );
-            })}
-          </ul>
+          <ol className="stack-letters">
+            {informational.map((group) => (
+              <DocumentCard
+                key={group.id}
+                group={group}
+                summary={summaries[group.id]}
+                letter={null}
+                copy={copy}
+                language={language}
+                pageName={pageName}
+                rangeName={rangeName}
+                onOpenLetter={onOpenLetter}
+                onCheckReceipt={onCheckReceipt}
+              />
+            ))}
+          </ol>
         </section>
       ) : null}
 
@@ -429,9 +553,7 @@ export function StackView({
           <ul className="stack-ignored-list">
             {irrelevant.map((item) => (
               <li key={item.index} className="stack-ignored-row">
-                <span className="mono stack-ignored-page">
-                  {snapshot.inputKind === 'pdf' ? copy.pageLabel(String(item.index), false) : item.label}
-                </span>
+                <span className="mono stack-ignored-page">{photos ? item.label : pageName(item.index)}</span>
                 <span className="stack-ignored-why">{item.why}</span>
               </li>
             ))}

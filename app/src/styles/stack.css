@@ -205,6 +205,8 @@
   gap: var(--s-4);
 }
 
+.stack-letter { scroll-margin-top: 6rem; }
+
 .stack-letter-card {
   display: flex;
   flex-direction: column;
@@ -333,6 +335,139 @@
   padding-top: var(--s-1);
 }
 
+/* Risk reasons (scam or check carefully) inside a document */
+.stack-risk {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-soft);
+}
+.stack-risk[data-tone='danger'] {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.stack-risk-title,
+.stack-points-title {
+  margin: 0 0 var(--s-1);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-3);
+}
+.stack-risk[data-tone='danger'] .stack-risk-title { color: var(--danger); }
+.stack-risk[data-tone='warning'] .stack-risk-title { color: var(--warning); }
+.stack-risk ul,
+.stack-points ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.stack-fact-page {
+  margin-left: 0.4rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-3);
+}
+
+/* Page by page, inside a document */
+.stack-pages {
+  border-top: 1px solid var(--border);
+  padding-top: var(--s-2);
+}
+.stack-pages-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-1) 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.stack-pages-summary::-webkit-details-marker { display: none; }
+.stack-pages-summary:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: var(--radius-sm, 0.375rem);
+}
+.stack-pages[open] .stack-ignored-chev { transform: rotate(180deg); }
+.stack-pages-list {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.stack-page-row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.stack-page-row .stack-page-pill { justify-self: start; }
+.stack-page-body p {
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.stack-page-body .stack-page-facts {
+  margin-top: 0.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem var(--s-3);
+  font-size: var(--text-sm);
+  color: var(--text-3);
+}
+.stack-page-facts .mono { color: var(--text); }
+
+/* Scam banner at the top of the overview */
+.stack-alert {
+  display: flex;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+}
+.stack-alert-icon { flex: none; color: var(--danger); padding-top: 0.15rem; }
+.stack-alert-body { min-width: 0; }
+.stack-alert-title {
+  margin: 0;
+  font-size: var(--text-lg, 1.125rem);
+  font-weight: 600;
+  color: var(--danger);
+}
+.stack-alert-body > p {
+  margin: var(--s-1) 0 0;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--text);
+}
+.stack-alert-list {
+  margin: var(--s-2) 0 0;
+  padding-left: 1.1rem;
+  font-size: var(--text-base);
+}
+.stack-alert-list a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--danger-border);
+  text-underline-offset: 3px;
+}
+.stack-alert-list a:hover { text-decoration-color: var(--danger); }
+
 /* Empty no-action state */
 .stack-empty {
   display: flex;
@@ -460,6 +595,8 @@
 }
 
 @media (max-width: 40rem) {
+  .stack-page-row { grid-template-columns: 1fr; gap: var(--s-1); }
+  .stack-alert { padding: var(--s-4); }
   .stack-letter-card {
     padding: var(--s-4);
   }

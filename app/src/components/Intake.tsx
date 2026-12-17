@@ -5,6 +5,7 @@ import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
 import type { PhotoFileProblem } from '../lib/photo';
+import { loadSampleStack } from '../lib/stack/sample';
 import { STACK_COPY } from '../lib/stack/copy';
 import { STACK_MAX_IMAGES } from '../lib/stack/types';
 import type { StackInput } from '../lib/stack/types';
@@ -61,19 +62,16 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
   const photoMode = !!onPhoto;
   const stackCopy = STACK_COPY.en;
 
-  // Demo stack: a fictional 30-page bank statement + terms booklet with one
-  // payment notice on page 17, read exactly like a dropped PDF.
+  // Demo bundle: 24 pages of fictional household paperwork, read exactly like a dropped PDF.
   async function trySampleStack() {
     if (!onStack) return;
     try {
-      const res = await fetch('/samples/stack-30-pages.pdf');
-      if (!res.ok) throw new Error(String(res.status));
-      const blob = await res.blob();
-      onStack({ kind: 'pdf', file: new File([blob], 'bank-statement-and-terms-30-pages.pdf', { type: 'application/pdf' }) });
+      onStack(await loadSampleStack());
     } catch {
-      setFileMessage('The sample stack could not be loaded. Drop your own PDF or photos instead.');
+      setFileMessage('The sample bundle could not be loaded. Drop your own PDF or photos instead.');
     }
   }
+  const stackSample = Boolean(onStack && photoMode && live?.available);
 
   useEffect(() => {
     let alive = true;
@@ -220,13 +218,13 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
 
   const composer = (
     <form className="composer" onSubmit={submit} aria-label="Paste a letter">
-      <label htmlFor="letter-text" className="composer-label">The notice or letter</label>
+      <label htmlFor="letter-text" className="composer-label">The letter or document</label>
       <textarea
         id="letter-text"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Paste the full text of the notice or letter…"
+        placeholder="Paste the full text of the letter or document…"
         aria-describedby="live-line"
       />
       <div className="composer-actions">
@@ -263,9 +261,13 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
     >
       <section className="intake-hero" aria-labelledby="intake-title">
         <h1 id="intake-title" className="intake-title" data-view-heading tabIndex={-1}>
-          {photoMode ? <>Photograph or drop <span className="hl">the notice</span></> : <>Drop or paste <span className="hl">the notice</span></>}
+          {photoMode ? <>Hand Owly <span className="hl">the paperwork</span></> : <>Drop or paste <span className="hl">the document</span></>}
         </h1>
-        <p className="intake-lead">See what it says, what to do and by when, then check your receipts against it. Every fact is marked on the page.</p>
+        <p className="intake-lead">
+          {photoMode
+            ? 'A letter, a long PDF or a pile of photos. Owly summarises every document page by page, flags scams and traps, and checks your receipts against anything that asks you to pay.'
+            : 'See what it says, what to do and by when, and check your receipts against anything that asks you to pay. Every fact is marked on the page.'}
+        </p>
 
         {photoMode && photoFile && photoPreviewUrl ? (
           <section className="confirm" aria-labelledby="photo-confirm-title">
@@ -321,19 +323,19 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
 
         <p className="live-line" id="live-line" data-live={live?.available ? 'on' : 'off'} hidden={!!photoFile}>
           <span className="live-dot" aria-hidden="true" />
-          {live?.available ? 'Live reading on: text goes to Fireworks AI. Use fictional letters only.' : 'Live reading off. Sample letters still work.'}
+          {live?.available ? 'Live reading on: text goes to Fireworks AI. Use fictional documents only.' : 'Live reading off. Sample letters still work.'}
         </p>
       </section>
 
       <nav className="drawer-links" aria-label="Other ways to start">
-        <button type="button" className="drawer-link drawer-link--primary" onClick={() => onFixture(NOTICE_FIXTURE_ID)}>
-          Try the €1,240 final notice <ArrowRightIcon size={14} />
-        </button>
-        {onStack && photoMode && live?.available ? (
-          <button type="button" className="drawer-link" onClick={() => void trySampleStack()}>
-            Try a 30-page stack <ArrowRightIcon size={14} />
+        {stackSample ? (
+          <button type="button" className="drawer-link drawer-link--primary" onClick={() => void trySampleStack()}>
+            Try a 24-page bundle <ArrowRightIcon size={14} />
           </button>
         ) : null}
+        <button type="button" className={stackSample ? 'drawer-link' : 'drawer-link drawer-link--primary'} onClick={() => onFixture(NOTICE_FIXTURE_ID)}>
+          Try the €1,240 final notice <ArrowRightIcon size={14} />
+        </button>
         <button type="button" className="drawer-link" aria-expanded={drawer === 'samples'} aria-controls="drawer-samples" onClick={() => toggle('samples')}>
           Try a sample letter <ChevronDownIcon size={14} />
         </button>

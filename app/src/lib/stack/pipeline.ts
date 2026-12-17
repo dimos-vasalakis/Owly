@@ -26,6 +26,10 @@ import {
   STACK_MAX_IMAGES,
   STACK_MAX_PDF_BYTES,
   STACK_MAX_PDF_PAGES,
+  STACK_MAX_SUMMARIZED,
+  STACK_RISK_LEVELS,
+  STACK_SUMMARIZE_ENDPOINT,
+  budgetPagesForSummary,
   truncatePageForClassify,
 } from './types.ts';
 import type {
@@ -39,10 +43,12 @@ import type {
   StackProgressSnapshot,
   StackReadPage,
   StackStage,
+  StackSummarizeResponse,
+  StackSummaryState,
   StackTelemetry,
 } from './types.ts';
 import { groupClassifiedPages } from './grouping.ts';
-import { canOfferReceiptCheck } from './handoff.ts';
+import { canOfferReceiptCheck, isHostileExtraction } from './handoff.ts';
 import { StackCapError, readImagesInBrowser, readPdfInBrowser } from './pdf-reader.ts';
 import type { BrowserStackReadOptions } from './pdf-reader.ts';
 
@@ -72,6 +78,16 @@ export type ExtractLetterFn = (
   signal?: AbortSignal,
 ) => Promise<{ ok: true; result: ExtractionResult } | { ok: false; code: 'rate_limited' | 'live_disabled' | 'failed' | 'cancelled' }>;
 
+export type SummarizeDocumentFn = (
+  pages: readonly StackClassifyPageInput[],
+  signal?: AbortSignal,
+) => Promise<{ ok: true; response: StackSummarizeResponse } | { ok: false; code: 'rate_limited' | 'live_disabled' | 'failed' | 'cancelled' }>;
+
+/** The pages of a grouped document, cut back out of its joined text. */
+export function groupPages(group: StackLetterGroup): StackClassifyPageInput[] {
+  return group.pageSpans.map((span) => ({ index: span.page, text: group.text.slice(span.start, span.end) }));
+}
+
 export interface StackPipelineOptions {
   signal?: AbortSignal;
   /** OCR worker concurrency (clamped 1..3, default 2). */
@@ -87,6 +103,7 @@ export interface StackPipelineOptions {
   readImages?: (files: readonly File[], opts: BrowserStackReadOptions) => Promise<StackReadPage[]>;
   classifyBatch?: ClassifyBatchFn;
   extractLetter?: ExtractLetterFn;
+  summarizeDocument?: SummarizeDocumentFn;
   now?: () => number;
 }
 
@@ -217,6 +234,52 @@ export function createFetchExtractLetter(fetchImpl: typeof fetch = fetch): Extra
   };
 }
 
+/** Shape check on what the server sent back, so a malformed reply fails one document instead of the stack. */
+function isSummarizeResponse(body: unknown): body is StackSummarizeResponse {
+  if (!body || typeof body !== 'object') return false;
+  const { summary: sum, meta } = body as Partial<StackSummarizeResponse>;
+  return Boolean(
+    sum &&
+      typeof sum.title === 'string' &&
+      typeof sum.summary === 'string' &&
+      Array.isArray(sum.pages) &&
+      Array.isArray(sum.facts) &&
+      Array.isArray(sum.key_points) &&
+      sum.risk &&
+      (STACK_RISK_LEVELS as readonly string[]).includes(sum.risk.level) &&
+      Array.isArray(sum.risk.reasons) &&
+      typeof sum.injection_detected === 'boolean' &&
+      meta &&
+      typeof meta === 'object',
+  );
+}
+
+export function createFetchSummarizeDocument(fetchImpl: typeof fetch = fetch): SummarizeDocumentFn {
+  return async (pages, signal) => {
+    let res: Response;
+    try {
+      res = await fetchImpl(STACK_SUMMARIZE_ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ pages: budgetPagesForSummary(pages) }),
+        signal,
+      });
+    } catch (error) {
+      if (isAbortError(error, signal)) return { ok: false, code: 'cancelled' };
+      return { ok: false, code: 'failed' };
+    }
+    if (res.status === 429) return { ok: false, code: 'rate_limited' };
+    if (res.status === 503) return { ok: false, code: 'live_disabled' };
+    if (!res.ok) return { ok: false, code: 'failed' };
+    try {
+      const body = (await res.json()) as StackSummarizeResponse;
+      return isSummarizeResponse(body) ? { ok: true, response: body } : { ok: false, code: 'failed' };
+    } catch {
+      return { ok: false, code: 'failed' };
+    }
+  };
+}
+
 /**
  * A photo the user chose on purpose but OCR found (almost) no text on. It must
  * not be filed under "pages you can ignore": it may be a letter we failed to read.
@@ -261,6 +324,7 @@ export async function runStackPipeline(
   const fetchImpl = options.fetchImpl ?? fetch;
   const classifyBatch = options.classifyBatch ?? createFetchClassifyBatch(fetchImpl);
   const extractLetter = options.extractLetter ?? createFetchExtractLetter(fetchImpl);
+  const summarizeDocument = options.summarizeDocument ?? createFetchSummarizeDocument(fetchImpl);
   const readPdf = options.readPdf ?? readPdfInBrowser;
   const readImages = options.readImages ?? readImagesInBrowser;
 
@@ -277,6 +341,7 @@ export async function runStackPipeline(
   let actionable: StackLetterResult[] = [];
   let informational: StackLetterGroup[] = [];
   let irrelevant: Array<{ index: number; label: string; why: string }> = [];
+  const summaries: Record<string, StackSummaryState> = {};
   let fatalError: StackError | null = null;
   let classifyCalls = 0;
   let readMs = 0;
@@ -291,6 +356,15 @@ export async function runStackPipeline(
     const textPages = pages.filter((p) => p.source === 'pdf-text').length;
     const ocrPages = pages.filter((p) => p.source !== 'pdf-text').length;
     const paymentCount = actionable.filter((a) => a.group.kind === 'payment_demand').length;
+    const documents = [...actionable.map((a) => a.group), ...informational];
+    const scamCount = documents.filter((g) => {
+      const letter = actionable.find((a) => a.group.id === g.id);
+      return (
+        g.injectionDetected ||
+        summaries[g.id]?.summary?.risk.level === 'scam' ||
+        (letter?.extraction ? isHostileExtraction(letter.extraction) : false)
+      );
+    }).length;
     return {
       totalPages: totalPages || pages.length,
       pagesRead: pages.length,
@@ -302,6 +376,9 @@ export async function runStackPipeline(
       actionableExtracted: actionable.filter((a) => a.status === 'ready').length,
       paymentCount,
       irrelevantCount: irrelevant.length,
+      documentCount: documents.length,
+      documentsSummarized: Object.values(summaries).filter((x) => x.status === 'ready').length,
+      scamCount,
       wallTimeMs: Math.max(0, Math.round(now() - startedAt)),
       readMs,
       classifyMs,
@@ -321,6 +398,7 @@ export async function runStackPipeline(
     actionable: actionable.map((a) => ({ ...a })),
     informational: [...informational],
     irrelevant: [...irrelevant],
+    summaries: Object.fromEntries(Object.entries(summaries).map(([k, v]) => [k, { ...v }])),
     telemetry: buildTelemetry(),
     error: fatalError,
   });
@@ -612,37 +690,68 @@ export async function runStackPipeline(
       canCheckReceipt: false,
     }));
 
-    const toExtract = actionable
-      .map((item, idx) => ({ item, idx }))
-      .filter(({ item }) => item.status === 'pending');
+    // Every document gets a summary; documents that ask something of the reader
+    // also get the full checked card. Jobs run in document order, most urgent first.
+    const documents = [...grouped.actionable, ...grouped.informational];
+    documents.forEach((group, i) => {
+      summaries[group.id] = { status: i < STACK_MAX_SUMMARIZED ? 'pending' : 'skipped_cap' };
+    });
+    const isScam = (id: string) => summaries[id]?.summary?.risk.level === 'scam';
 
-    if (toExtract.length > 0) {
+    type Job = { kind: 'summary'; group: StackLetterGroup } | { kind: 'extract'; group: StackLetterGroup; idx: number };
+    const jobs: Job[] = [];
+    documents.forEach((group, i) => {
+      if (i < STACK_MAX_SUMMARIZED) jobs.push({ kind: 'summary', group });
+      const idx = actionable.findIndex((a) => a.group.id === group.id);
+      if (idx >= 0 && actionable[idx].status === 'pending') jobs.push({ kind: 'extract', group, idx });
+    });
+
+    if (jobs.length > 0) {
       stage = 'extracting';
       emit();
       const extractStart = now();
 
-      await runBounded(toExtract, modelConcurrency, controller.signal, async ({ item, idx }) => {
+      await runBounded(jobs, modelConcurrency, controller.signal, async (job) => {
         if (controller.signal.aborted) return;
+
+        if (job.kind === 'summary') {
+          summaries[job.group.id] = { status: 'summarizing' };
+          emit();
+          const res = await summarizeDocument(groupPages(job.group), controller.signal);
+          if (controller.signal.aborted) return;
+          if (!res.ok) {
+            if (res.code === 'cancelled') return;
+            // Summaries are extra: a rate limit or a failed call costs this one
+            // document its summary, never the pages already read and checked.
+            summaries[job.group.id] = { status: 'failed' };
+          } else {
+            const { summary, meta } = res.response;
+            if (meta.routed_model) modelSet.add(meta.routed_model);
+            recordCost(meta.cost_usd);
+            summaries[job.group.id] = { status: 'ready', summary };
+            // A document rated as a scam never offers a receipt check.
+            if (summary.risk.level === 'scam') {
+              const idx = actionable.findIndex((a) => a.group.id === job.group.id);
+              if (idx >= 0) actionable[idx] = { ...actionable[idx], canCheckReceipt: false };
+            }
+          }
+          extractMs = Math.max(0, Math.round(now() - extractStart));
+          emit();
+          return;
+        }
+
+        const { idx, group } = job;
         actionable[idx] = { ...actionable[idx], status: 'extracting' };
         emit();
 
-        const res = await extractLetter(item.group, controller.signal);
+        const res = await extractLetter(group, controller.signal);
         if (controller.signal.aborted) return;
 
         if (!res.ok) {
-          if (res.code === 'rate_limited') {
-            failFatal(makeRateLimitedStackError());
-            return;
-          }
-          if (res.code === 'live_disabled') {
-            failFatal(makeLiveDisabledStackError());
-            return;
-          }
+          if (res.code === 'rate_limited') return failFatal(makeRateLimitedStackError());
+          if (res.code === 'live_disabled') return failFatal(makeLiveDisabledStackError());
           if (res.code === 'cancelled') return;
-          actionable[idx] = {
-            ...actionable[idx],
-            status: 'failed',
-          };
+          actionable[idx] = { ...actionable[idx], status: 'failed' };
           extractMs = Math.max(0, Math.round(now() - extractStart));
           emit();
           return;
@@ -662,7 +771,7 @@ export async function runStackPipeline(
           ...actionable[idx],
           status: 'ready',
           extraction,
-          canCheckReceipt: canOfferReceiptCheck(item.group.kind, extraction, item.group.injectionDetected),
+          canCheckReceipt: !isScam(group.id) && canOfferReceiptCheck(group.kind, extraction, group.injectionDetected),
         };
         extractMs = Math.max(0, Math.round(now() - extractStart));
         emit();

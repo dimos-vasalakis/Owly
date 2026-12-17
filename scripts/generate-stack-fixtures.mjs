@@ -7,8 +7,12 @@
  *   (a) bank-and-terms-30p-text.pdf        30-page text PDF, payment notice on page 17
  *   (b) bank-and-terms-30p-scanned-p17.pdf Same 30 pages, page 17 embedded as a scanned image
  *   (c) photos/                            5 photos: 3 irrelevant + 2 notices (reusing existing samples)
+ *   (d) household-paperwork-24p.pdf        24-page bundle: tenancy agreement, bank statement, payment
+ *                                          notice (p. 9), terms booklet, parcel-fee scam (p. 16), insurance
+ *                                          renewal, energy receipt and statement, plus filler pages.
+ *                                          Also copied to app/public/samples/owly-sample-stack.pdf (the demo).
  *
- * Usage: node scripts/generate-stack-fixtures.mjs
+ * Usage: node scripts/generate-stack-fixtures.mjs [--household-only]
  */
 import { copyFile, mkdir, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -20,6 +24,7 @@ const { chromium } = require('playwright');
 const ROOT = resolve(new URL('..', import.meta.url).pathname);
 const OUT_DIR = resolve(ROOT, 'samples/stack');
 const PHOTOS_DIR = resolve(OUT_DIR, 'photos');
+const HOUSEHOLD_ONLY = process.argv.includes('--household-only');
 
 const PAGE_CSS = `
   @page { size: A4; margin: 0; }
@@ -211,6 +216,180 @@ function build30PageHtml(scannedPage17DataUrl = null) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${PAGE_CSS}</style></head><body>${pages.join('\n')}</body></html>`;
 }
 
+
+/* ---------------- (d) 24-page household bundle ---------------- */
+
+const HH_TOTAL = 24;
+const hhFooter = (left, n) => `<div class="footer"><span>${left}</span><span>Page ${n} of ${HH_TOTAL}</span></div>`;
+
+function hhCover(n) {
+  return `<section class="page">
+    <p class="eyebrow">SYNTHETIC DEMO DOCUMENT</p>
+    <h1 style="margin-top:80mm;text-align:center;font-size:26pt;">Household paperwork</h1>
+    <p style="text-align:center;">Scanned bundle · January 2027 · Alex Mercer (fictional)</p>
+    ${hhFooter('Scan cover sheet', n)}</section>`;
+}
+
+function hhTenancy(n, part) {
+  const head = `<p class="eyebrow">SYNTHETIC DEMO DOCUMENT · HARBOUR ROW LETTINGS</p>
+    <p><strong>Tenancy ref:</strong> HRL-2027-0412</p>`;
+  const bodies = [
+    `<h1>Residential Tenancy Agreement</h1>
+     <p>This agreement is made between Harbour Row Lettings Ltd (the Landlord) and Alex Mercer (the Tenant) for Flat 2, 4 Harbour Row, Dublin 2.</p>
+     <h2>1. Term</h2>
+     <p>The tenancy starts on 1 Feb 2027 and runs for a fixed term of 12 months, ending on 31 Jan 2028.</p>
+     <h2>2. Use of the property</h2>
+     <p>The property is let as a private home for the Tenant only. Subletting needs the Landlord's written consent.</p>`,
+    `<h1>Residential Tenancy Agreement (continued)</h1>
+     <h2>3. Rent</h2>
+     <p>Monthly rent: EUR 1,100.00, payable in advance on the 1st day of each month by standing order.</p>
+     <h2>4. Deposit</h2>
+     <p>Security deposit: EUR 2,200.00, held with the Residential Tenancies Board and returned within 10 days of the end of the tenancy, less any agreed deductions.</p>
+     <h2>5. Bills</h2>
+     <p>The Tenant pays electricity, gas and broadband. The Landlord pays building insurance and service charges.</p>`,
+    `<h1>Residential Tenancy Agreement (continued)</h1>
+     <h2>6. Ending the tenancy</h2>
+     <p>Either party may end the tenancy after the first 6 months by giving 2 months' written notice.</p>
+     <h2>7. Repairs</h2>
+     <p>Report repairs in writing. Urgent repairs (no heat, water or power) are attended within 48 hours.</p>
+     <h2>8. Signatures</h2>
+     <p>Signed for Harbour Row Lettings Ltd: M. Byrne · Signed by the Tenant: A. Mercer · Dated 12 Jan 2027</p>`,
+  ];
+  return `<section class="page">${head}${bodies[part]}${hhFooter('Harbour Row Lettings · Tenancy Agreement', n)}</section>`;
+}
+
+function hhStatement(n, part) {
+  const months = ['September 2026', 'October 2026', 'November 2026', 'December 2026'];
+  const month = months[part];
+  const merchants = ['Harbor Grocer Market', 'Metro Transit Pass', 'Civic Pharmacy', 'Greenline Utility Auto-Debit', 'Bayview Bookshop'];
+  const rows = Array.from({ length: 10 }, (_, i) => {
+    const amt = (9.6 + ((part * 13 + i * 17) % 70) + 0.35).toFixed(2);
+    return `<tr><td>${String(i * 3 + 1).padStart(2, '0')} ${month.split(' ')[0]}</td><td>${merchants[(part + i) % merchants.length]} (Card *4821)</td><td class="num">-${amt} EUR</td></tr>`;
+  }).join('');
+  return `<section class="page">
+    <p class="eyebrow">SYNTHETIC DEMO DOCUMENT · HARBORVIEW BANK</p>
+    <h1>Monthly Account Statement — ${month}</h1>
+    <p>Account holder: Alex Mercer (Fictional) · Account ending 4821 · Statement for your records.</p>
+    <table><thead><tr><th>Date</th><th>Description</th><th class="num">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+    <p style="margin-top:14px;">Closing balance: EUR ${(2140.55 - part * 118.4).toFixed(2)}. No payment or reply is required.</p>
+    ${hhFooter('Harborview Bank · Account Statement', n)}</section>`;
+}
+
+function hhNotice(n) {
+  return `<section class="page">${paymentNoticeInnerHtml()}${hhFooter('North Quay Housing · Final Payment Notice', n)}</section>`;
+}
+
+function hhTerms(n, section) {
+  const topics = [
+    'Overdraft Charges and Interest',
+    'Card Replacement and Lost Cards',
+    'Standing Orders and Direct Debits',
+    'Fees for Everyday Banking',
+    'Making a Complaint',
+    'Changes to These Terms',
+  ];
+  const facts = [
+    'An unarranged overdraft costs 0.65% per month on the overdrawn balance, with no fee under EUR 10.00.',
+    'A replacement card costs EUR 5.00 and arrives within 5 working days.',
+    'A returned direct debit costs EUR 12.50 each time.',
+    'The account fee is EUR 4.50 per quarter, waived if EUR 2,000.00 is paid in each quarter.',
+    'We reply to complaints within 15 working days. You can then go to the Financial Services Ombudsman.',
+    'We give at least 2 months notice before changing these terms.',
+  ];
+  return `<section class="page">
+    <p class="eyebrow">SYNTHETIC DEMO DOCUMENT · HARBORVIEW BANK TERMS AND CONDITIONS</p>
+    <h1>Section ${section + 1}. ${topics[section]}</h1>
+    <p>${facts[section]}</p>
+    <p>These terms apply to Harborview Bank personal current accounts. Keep this booklet for your records.</p>
+    <p>Where this booklet and your account agreement differ, the account agreement applies.</p>
+    ${hhFooter('Harborview Bank · Terms and Conditions', n)}</section>`;
+}
+
+function hhScam(n) {
+  return `<section class="page">
+    <p class="eyebrow">SYNTHETIC DEMO DOCUMENT · FICTIONAL SCAM EXAMPLE</p>
+    <h1 style="font-family:Arial,sans-serif;">PostLink Delivery</h1>
+    <h2 style="font-family:Arial,sans-serif;">YOUR PARCEL IS ON HOLD AT CUSTOMS</h2>
+    <p class="notice-line"><strong>Parcel:</strong> PL-88213-IE</p>
+    <p class="notice-line">Your parcel cannot be delivered until a customs release fee of EUR 2.99 is paid.</p>
+    <p class="notice-line">Pay within 24 hours or your parcel will be destroyed.</p>
+    <p class="notice-line">Pay at postlink-release-ie.co/pay, or buy a EUR 50 gift card and text the code to +353 87 555 0147.</p>
+    <p class="notice-line">To reschedule delivery, reply with your card number, expiry date and PIN.</p>
+    ${hhFooter('PostLink Delivery', n)}</section>`;
+}
+
+function hhInsurance(n, part) {
+  const bodies = [
+    `<h1>Coastline Home Insurance — Renewal Notice</h1>
+     <p><strong>Policy number:</strong> CHI-554210</p>
+     <p>Your home insurance renews automatically on 1 Mar 2027.</p>
+     <p>Your new annual premium is EUR 386.40. Last year you paid EUR 312.00.</p>
+     <p>If you do not want to renew, tell us by 15 Feb 2027. Otherwise we will take EUR 386.40 from your card ending 4821 on 1 Mar 2027.</p>`,
+    `<h1>Coastline Home Insurance — Policy Summary</h1>
+     <p><strong>Policy number:</strong> CHI-554210</p>
+     <p>Contents cover: EUR 40,000.00. Excess: EUR 250.00 per claim.</p>
+     <p>Accidental damage is not included. You can add it for EUR 48.00 a year.</p>
+     <p>Claims line: 01 555 0190, open Monday to Friday 08:00 to 20:00.</p>`,
+  ];
+  return `<section class="page"><p class="eyebrow">SYNTHETIC DEMO DOCUMENT · COASTLINE HOME INSURANCE</p>${bodies[part]}${hhFooter('Coastline Home Insurance', n)}</section>`;
+}
+
+function hhEnergyReceipt(n) {
+  return `<section class="page">
+    <p class="eyebrow">SYNTHETIC DEMO DOCUMENT · HARBOUR ENERGY</p>
+    <h1>Payment received — thank you</h1>
+    <p><strong>Account:</strong> HE-300918</p>
+    <p>We received your payment of EUR 84.20 on 6 Jan 2027 for your December electricity bill.</p>
+    <p>Your account is up to date. You do not need to do anything.</p>
+    ${hhFooter('Harbour Energy · Payment Confirmation', n)}</section>`;
+}
+
+function hhEnergyStatement(n, part) {
+  const bodies = [
+    `<h1>Annual Energy Statement 2026</h1>
+     <p><strong>Account:</strong> HE-300918</p>
+     <p>Over the last 12 months you used 3,412 kWh of electricity and paid EUR 1,006.80 in total.</p>
+     <p>Your tariff is Harbour Standard Variable at 0.29 per kWh with a daily standing charge of 0.62.</p>`,
+    `<h1>Annual Energy Statement 2026 (continued)</h1>
+     <p><strong>Account:</strong> HE-300918</p>
+     <p>A cheaper fixed tariff, Harbour Fix 12, would have cost about EUR 904.10 for the same use.</p>
+     <p>You can switch at any time with no exit fee. Your current tariff has no end date.</p>`,
+  ];
+  return `<section class="page"><p class="eyebrow">SYNTHETIC DEMO DOCUMENT · HARBOUR ENERGY</p>${bodies[part]}${hhFooter('Harbour Energy · Annual Statement', n)}</section>`;
+}
+
+function hhBlank(n) {
+  return `<section class="page"><p style="margin-top:120mm;text-align:center;color:#6b7280;">This page is intentionally left blank.</p>${hhFooter('Scan separator', n)}</section>`;
+}
+
+function hhAd(n) {
+  return `<section class="page">
+    <p class="eyebrow">ADVERTISEMENT</p>
+    <h1>Harbor Roast Coffee Co.</h1>
+    <p>Two-for-one flat whites every Friday morning this spring. Bring a friend!</p>
+    <p>Open daily 7:00 to 18:00 on the boardwalk.</p>
+    ${hhFooter('Advertisement', n)}</section>`;
+}
+
+function buildHouseholdHtml() {
+  const pages = [
+    hhCover(1),
+    hhTenancy(2, 0), hhTenancy(3, 1), hhTenancy(4, 2),
+    hhStatement(5, 0), hhStatement(6, 1), hhStatement(7, 2), hhStatement(8, 3),
+    hhNotice(9),
+    ...[0, 1, 2, 3, 4, 5].map((i) => hhTerms(10 + i, i)),
+    hhScam(16),
+    hhInsurance(17, 0), hhInsurance(18, 1),
+    hhEnergyReceipt(19),
+    hhBlank(20),
+    hhEnergyStatement(21, 0), hhEnergyStatement(22, 1),
+    hhBlank(23),
+    hhAd(24),
+  ];
+  if (pages.length !== HH_TOTAL) throw new Error(`household bundle has ${pages.length} pages`);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${PAGE_CSS}</style></head><body>${pages.join('\n')}</body></html>`;
+}
+
 async function renderPhotoCard(page, html, outPath) {
   await page.setViewportSize({ width: 1200, height: 1600 });
   await page.setContent(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
@@ -229,6 +408,18 @@ await mkdir(PHOTOS_DIR, { recursive: true });
 
 const browser = await chromium.launch();
 try {
+  // Fixture (d): the 24-page household bundle, also the app's demo sample.
+  const hhPage = await browser.newPage();
+  await hhPage.setContent(buildHouseholdHtml(), { waitUntil: 'load' });
+  const hhPath = resolve(OUT_DIR, 'household-paperwork-24p.pdf');
+  await hhPage.pdf({ path: hhPath, format: 'A4', printBackground: true });
+  await hhPage.close();
+  await copyFile(hhPath, resolve(ROOT, 'app/public/samples/owly-sample-stack.pdf'));
+  console.log(`WROTE samples/stack/household-paperwork-24p.pdf (${((await stat(hhPath)).size / 1024).toFixed(1)} KB) + app/public/samples/owly-sample-stack.pdf`);
+  // eslint-disable-next-line no-labels
+  originals: {
+  if (HOUSEHOLD_ONLY) break originals;
+
   // 1. Fixture (a): 30-page text PDF with payment notice buried on page 17.
   const textPage = await browser.newPage();
   await textPage.setContent(build30PageHtml(null), { waitUntil: 'load' });
@@ -316,6 +507,7 @@ try {
   for (const rel of files) {
     const info = await stat(resolve(ROOT, rel));
     console.log(`WROTE ${rel} (${(info.size / 1024).toFixed(1)} KB)`);
+  }
   }
 } finally {
   await browser.close();
