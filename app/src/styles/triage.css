@@ -169,6 +169,32 @@
 .rc-drop-title { font-weight: 600; color: var(--text); }
 .rc-drop-hint { font-size: var(--text-sm); color: var(--text-3); }
 
+/* The offline sample button: four receipts ready to load, not an upload box. */
+.rc-drop--sample { border-style: solid; border-color: var(--border-strong); background: var(--surface); }
+.rc-drop--sample:hover { border-color: var(--brand); background: var(--surface); }
+.rc-sample-stack { display: flex; margin-bottom: 0.5rem; }
+.rc-sample-stack span {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.25rem;
+  margin-left: -0.5rem;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--border-strong), 0 6px 12px -8px rgba(13, 22, 38, 0.45);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-2);
+  transition: transform 160ms ease;
+}
+.rc-sample-stack span:first-child { margin-left: 0; transform: rotate(-6deg); }
+.rc-sample-stack span:nth-child(2) { transform: rotate(-2deg); }
+.rc-sample-stack span:nth-child(3) { transform: rotate(2deg); }
+.rc-sample-stack span:nth-child(4) { transform: rotate(6deg); }
+.rc-drop--sample:hover .rc-sample-stack span { transform: translateY(-2px) rotate(0deg); }
+@media (prefers-reduced-motion: reduce) { .rc-sample-stack span { transition: none; } }
+
 /* ---------- Ledger: what actually ran ---------- */
 
 .ledger {
