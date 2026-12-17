@@ -1,9 +1,9 @@
 {
   "meta": {
-    "generatedAt": "2026-12-15T17:40:18.816Z",
-    "commit": "cbc12d5",
-    "branch": "ui/redesign-polish",
-    "baseUrl": "http://localhost:5199",
+    "generatedAt": "2026-12-17T13:24:24.082Z",
+    "commit": "3d51a68",
+    "branch": "design/ink-lock",
+    "baseUrl": "http://127.0.0.1:5198",
     "axeVersion": "4.14.1",
     "playwrightVersion": "1.66.0",
     "axeTags": [
@@ -27,7 +27,7 @@
         "tag": "body",
         "role": null,
         "type": null,
-        "name": "Skip to main contentPlainPaperOfficial letters, made clearDemo · synthetic letters only DisplayUnderstand an official letter, and know exactly what to do next.Paste a letter from an insurer, tax offic",
+        "name": "Skip to main contentPlainPaperReady1Vet the noticeNotice2Check receiptsReceipts3Review the replyReplyNew check DisplayDrop or paste the noticeSee what it says, what to do and by when, then check your ",
         "className": "",
         "disabled": false,
         "pressed": null,
@@ -57,7 +57,7 @@
         "tag": "a",
         "role": null,
         "type": null,
-        "name": "PlainPaperOfficial letters, made clear",
+        "name": "PlainPaper",
         "className": "brand",
         "disabled": false,
         "pressed": null,
@@ -71,8 +71,23 @@
         "tag": "button",
         "role": null,
         "type": "button",
-        "name": "Display",
-        "className": "btn btn--ghost",
+        "name": "1Vet the noticeNotice",
+        "className": "step-btn",
+        "disabled": false,
+        "pressed": null,
+        "expanded": null,
+        "heading": false
+      }
+    },
+    {
+      "step": "sample-drawer-reached",
+      "steps": 6,
+      "focus": {
+        "tag": "button",
+        "role": null,
+        "type": "button",
+        "name": "Try a sample letter",
+        "className": "drawer-link",
         "disabled": false,
         "pressed": null,
         "expanded": "false",
@@ -81,12 +96,12 @@
     },
     {
       "step": "sample-reached",
-      "steps": 3,
+      "steps": 2,
       "focus": {
         "tag": "button",
         "role": null,
         "type": "button",
-        "name": "Insurance denial, clean scanEnglish insurance letter refusing a claim, with an appeal deadline. Shows a complete action card.English",
+        "name": "Insurance denial, clean scanFull cardEN",
         "className": "sample-card",
         "disabled": false,
         "pressed": null,
@@ -107,7 +122,7 @@
         "expanded": null,
         "heading": true
       },
-      "live": "Reading the document"
+      "live": "Reading the notice"
     },
     {
       "step": "result-heading-focused",
@@ -116,7 +131,7 @@
         "role": null,
         "type": null,
         "name": "Insurance claim decision (denial) from Meridian Benefit Insurance Co.",
-        "className": "card-title",
+        "className": "verdict-title",
         "disabled": false,
         "pressed": null,
         "expanded": null,
@@ -127,13 +142,13 @@
     },
     {
       "step": "evidence-control-reached",
-      "steps": 2,
+      "steps": 1,
       "focus": {
         "tag": "button",
         "role": null,
         "type": "button",
-        "name": "Show in letter — the line that supports the deadline",
-        "className": "source-btn",
+        "name": "Deadline14 January 2027In 28 days — Found in letter: the line that supports the deadline",
+        "className": "fact-row fact-btn",
         "disabled": false,
         "pressed": "false",
         "expanded": null,
@@ -143,15 +158,15 @@
     {
       "step": "evidence-activated",
       "pressed": "true",
-      "name": "Showing in letter — the line that supports the deadline",
-      "live": "Highlighted in the original letter: “Any appeal must be received in writing by January 14, 2027.” — the line that supports the deadline.",
+      "name": "Deadline14 January 2027In 28 days — Showing in letter: the line that supports the deadline",
+      "live": "Notice checked | Found in letter: “Any appeal must be received in writing by January 14, 2027.” — excerpt for the deadline.",
       "activeMarks": 1,
       "activeMarkText": "Any appeal must be received in writing by January 14, 2027.",
       "pass": true
     },
     {
       "step": "approval-reached",
-      "steps": 7,
+      "steps": 5,
       "focus": {
         "tag": "input",
         "role": null,
@@ -192,13 +207,13 @@
     },
     {
       "step": "restart-reached",
-      "steps": 10,
+      "steps": 8,
       "focus": {
         "tag": "button",
         "role": null,
         "type": "button",
         "name": "New letter",
-        "className": "btn btn--ghost btn--sm",
+        "className": "back-link",
         "disabled": false,
         "pressed": null,
         "expanded": null,
@@ -211,8 +226,8 @@
         "tag": "h1",
         "role": null,
         "type": null,
-        "name": "Understand an official letter, and know exactly what to do next.",
-        "className": "hero-title",
+        "name": "Drop or paste the notice",
+        "className": "intake-title",
         "disabled": false,
         "pressed": null,
         "expanded": null,
@@ -221,38 +236,5 @@
       "pass": true
     }
   ],
-  "consoleErrors": [
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    },
-    {
-      "url": "http://localhost:5199/",
-      "text": "Failed to load resource: the server responded with a status of 404 (File not found)"
-    }
-  ]
+  "consoleErrors": []
 }

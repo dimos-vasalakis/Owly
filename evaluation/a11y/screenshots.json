@@ -1,9 +1,9 @@
 {
   "meta": {
-    "generatedAt": "2026-12-15T17:40:18.816Z",
-    "commit": "cbc12d5",
-    "branch": "ui/redesign-polish",
-    "baseUrl": "http://localhost:5199",
+    "generatedAt": "2026-12-17T13:24:24.082Z",
+    "commit": "3d51a68",
+    "branch": "design/ink-lock",
+    "baseUrl": "http://127.0.0.1:5198",
     "axeVersion": "4.14.1",
     "playwrightVersion": "1.66.0",
     "axeTags": [
@@ -24,50 +24,50 @@
     {
       "name": "intake",
       "file": "evaluation/screenshots/a11y/intake.png",
-      "commit": "cbc12d5",
-      "sha256": "2eb01aab9cdf4d9cfda912be0a4ee06c95464230283606bfdf1ccc8db0177abb"
+      "commit": "3d51a68",
+      "sha256": "1158cd44508dd6360920a31aeb3790c2cdf2cb43a6bf11a6b19b192abefe9b73"
     },
     {
       "name": "focus-evidence",
       "file": "evaluation/screenshots/a11y/focus-evidence.png",
-      "commit": "cbc12d5",
-      "sha256": "6e7cb7593b2ae4d0c53cc2fc08e93ec1f7625bfdaed9970b4bd3086873a2529e"
+      "commit": "3d51a68",
+      "sha256": "77d728cb63cf82b9092b87eb11eaa8c38917a34d07f2b828a4f9f5ca0aeb6af9"
     },
     {
       "name": "focus-evidence-viewport",
       "file": "evaluation/screenshots/a11y/focus-evidence-viewport.png",
-      "commit": "cbc12d5",
-      "sha256": "5ecd2a54e92684a3cad16c2721b3c94145e095d20d05b64613e9519d074cfbc9"
+      "commit": "3d51a68",
+      "sha256": "59a7488c477a04f88c861c07aec998ee804b50c1accfb08ac1e0916d1120b013"
     },
     {
       "name": "refusal",
       "file": "evaluation/screenshots/a11y/refusal.png",
-      "commit": "cbc12d5",
-      "sha256": "e5cc7d97f59c83a8e3aa6a8a0ae38f537f6b21af842c16fa857e52008c3810e0"
+      "commit": "3d51a68",
+      "sha256": "69880a05cd7dc20035357f603286bb8ccaea4d09b2eac2872661946cb342af24"
     },
     {
       "name": "high-contrast",
       "file": "evaluation/screenshots/a11y/high-contrast.png",
-      "commit": "cbc12d5",
-      "sha256": "f3cf83f9916d78836a1a7bf0402944381e2fcc59861be4c1e5dbaef8e480f4d7"
+      "commit": "3d51a68",
+      "sha256": "25381f7ced2e7675274001fc244d9aae079a08672fcbd1bbf5ddbc13057b2885"
     },
     {
       "name": "large-text",
       "file": "evaluation/screenshots/a11y/large-text.png",
-      "commit": "cbc12d5",
-      "sha256": "c6794bd6549699e08ab66419b095e2e1ed77c48569f7f0521635bdcd09451b68"
+      "commit": "3d51a68",
+      "sha256": "f11a14f7fd49034560ae2c5fd8f04c39b85a26b910cda6c576e18a718c5134e5"
     },
     {
       "name": "narrow-width",
       "file": "evaluation/screenshots/a11y/narrow-width.png",
-      "commit": "cbc12d5",
-      "sha256": "9cc06f61a9021ca69f25821cf493b63b106aa630769f9248fda6478ed5992c6f"
+      "commit": "3d51a68",
+      "sha256": "20ccfda07e3063611d848bc8536c1a83f6c5d28cc7330884782f5d1cd7b12574"
     },
     {
       "name": "narrow-width-intake",
       "file": "evaluation/screenshots/a11y/narrow-width-intake.png",
-      "commit": "cbc12d5",
-      "sha256": "9ed9e26bf6547501ef647ded8fc65747fbfd2645b69d1def5e233a1152fd6acc"
+      "commit": "3d51a68",
+      "sha256": "452dc543c25ffd08a693f3fa9f23497d8bbcdf87f9e9b8d5cb30fa82967a5485"
     }
   ]
 }
