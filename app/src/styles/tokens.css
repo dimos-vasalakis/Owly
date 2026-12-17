@@ -1,4 +1,7 @@
-/* PlainPaper design tokens — "Paper & Ink".
+/* PlainPaper design tokens — "Ink Lock" (2026-12-17).
+   The app sits on a desk at night (ink tokens below, used by workspace.css and
+   landing.css); the letter stays white paper with these light tokens.
+   Earlier direction, kept for the paper itself: "Paper & Ink".
    Identity: a sheet of paper and a highlighter. Warm paper ground, white
    surfaces, ink-black actions and text, and ONE accent: highlighter yellow,
    spent only on evidence (the proof that a fact came from the letter).
@@ -14,7 +17,15 @@
   /* Type: interface sans + letter serif (system serif, no download). */
   --font-sans: 'Geist Variable', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-serif: 'Iowan Old Style', 'New York', ui-serif, Charter, 'Bitstream Charter', Georgia, 'Times New Roman', serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  /* Display: view headlines and the landing page. */
+  --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
+
+  /* Ink: the desk the paper lies on. */
+  --ink-0: #05060a; /* page */
+  --ink-1: #0a0c12; /* bars and strips */
+  --ink-2: #10131b; /* raised surfaces inside the panel */
+  --paper-text: #f3f1ea; /* warm white text on ink */
 
   --root-size: 16px;
   --text-xs: 0.75rem;    /* 12 — tags only */

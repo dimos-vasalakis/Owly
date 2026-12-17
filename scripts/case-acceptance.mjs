@@ -430,9 +430,9 @@ try {
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // 1. Entry from V2 Intake → Case Workspace
-    await page.goto(`${BASE_URL}app`, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /Compare a bill & receipt/i }).click();
+    // 1. The single-pair Case Workspace stays reachable by its deep link.
+    //    (The intake entry now opens multi-receipt triage: scripts/triage-acceptance.mjs.)
+    await page.goto(`${BASE_URL}app?mode=case`, { waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Does this receipt belong to this bill?' }).waitFor();
     assert.ok(page.url().includes('?mode=case'), 'Expected ?mode=case in URL');
     assert.equal(await page.getByText(/OCR runs locally on this Mac/i).isVisible(), true);

@@ -26,6 +26,7 @@ import {
   AlertOctagonIcon,
   AlertTriangleIcon,
   ArchiveIcon,
+  ArrowRightIcon,
   ChevronDownIcon,
   ClockIcon,
   EyeIcon,
@@ -45,9 +46,27 @@ interface ResultProps {
   photoStartedAt?: number;
   onRestart: () => void;
   onSample: () => void;
+  /** Offered only when this notice can hand off to receipt triage. */
+  onAlreadyPaid?: () => void;
 }
 
-export function ResultView({ result, photo, photoStartedAt, onRestart, onSample }: ResultProps) {
+/** "I already paid": the bridge from a vetted notice to receipt triage. */
+function AlreadyPaid({ copy, onAlreadyPaid }: { copy: UiCopy; onAlreadyPaid?: () => void }) {
+  if (!onAlreadyPaid) return null;
+  return (
+    <section className="paid-bridge" aria-labelledby="paid-bridge-title">
+      <div className="paid-bridge-text">
+        <h2 id="paid-bridge-title" className="paid-bridge-title">{copy.alreadyPaid.title}</h2>
+        <p className="paid-bridge-body">{copy.alreadyPaid.body}</p>
+      </div>
+      <button type="button" className="btn btn--primary btn--lg" onClick={onAlreadyPaid}>
+        {copy.alreadyPaid.cta} <ArrowRightIcon size={16} />
+      </button>
+    </section>
+  );
+}
+
+export function ResultView({ result, photo, photoStartedAt, onRestart, onSample, onAlreadyPaid }: ResultProps) {
   const photoPath = photoStartedAt !== undefined;
   if (result.kind === 'failure') {
     const offer = result.readingFailed || (result.origin?.mode !== 'fixture' &&
@@ -57,7 +76,7 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, onSample 
         onRestart={onRestart} onSample={offer ? onSample : undefined} />
     );
   }
-  if (!photoPath) return <TextResult result={result} onRestart={onRestart} />;
+  if (!photoPath) return <TextResult result={result} onRestart={onRestart} onAlreadyPaid={onAlreadyPaid} />;
 
   const gate = photoGate(result);
   if (!gate.show) {
@@ -75,7 +94,7 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, onSample 
     };
     return <FailureView failure={refusal} photoPath photo={photo} traps={checkedTraps(result.source, result.traps)} onRestart={onRestart} />;
   }
-  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} deadlineKind={gate.deadlineKind} startedAt={photoStartedAt} onRestart={onRestart} />;
+  return <PhotoResult result={result} photo={photo} deadline={gate.deadline} deadlineKind={gate.deadlineKind} startedAt={photoStartedAt} onRestart={onRestart} onAlreadyPaid={onAlreadyPaid} />;
 }
 
 /** Photo cards never render model prose, so none of it is sent for translation. */
@@ -136,9 +155,9 @@ function blockedHead(v: ReturnType<typeof trapVerdict>, copy: UiCopy) {
 
 /* Photo path: checked fields and fixed copy only ---------------------------- */
 
-function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onRestart }: {
+function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onRestart, onAlreadyPaid }: {
   result: CardResult; photo?: PhotoEvidence; deadline: VerifiedSpan | null; deadlineKind: 'appeal' | 'pay' | null;
-  startedAt: number; onRestart: () => void;
+  startedAt: number; onRestart: () => void; onAlreadyPaid?: () => void;
 }) {
   const { card, source } = result;
   const traps = useMemo(() => checkedTraps(source, result.traps), [source, result.traps]);
@@ -230,6 +249,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
           <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle}
             steps={warned ? copy.blockedSteps : deadlinePassed ? copy.photoSteps.passed : deadline ? (deadlineKind === 'pay' ? copy.photoSteps.payOpen : copy.photoSteps.open) : copy.photoSteps.none} />
+          {warned ? null : <AlreadyPaid copy={copy} onAlreadyPaid={onAlreadyPaid} />}
         </article>
       }
       right={<SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset} />}
@@ -282,7 +302,7 @@ function BlockedResult({ result, photo, onRestart }: { result: CardResult; photo
 
 /* Text path: the full verified card ---------------------------------------- */
 
-function TextResult({ result, onRestart }: { result: CardResult; onRestart: () => void }) {
+function TextResult({ result, onRestart, onAlreadyPaid }: { result: CardResult; onRestart: () => void; onAlreadyPaid?: () => void }) {
   const { card, report, source } = result;
   const traps = useMemo(() => checkedTraps(source,
     // Samples carry no server scan; run the same deterministic trap code locally.
@@ -354,6 +374,7 @@ function TextResult({ result, onRestart }: { result: CardResult; onRestart: () =
           </ul>
           {head ? null : trapList}
           <NextSteps title={copy.nextTitle} steps={head ? head.steps : shown.required_actions.map((a) => a.text)} />
+          {head || !accepted ? null : <AlreadyPaid copy={copy} onAlreadyPaid={onAlreadyPaid} />}
           {more > 0 ? (
             <details className="more">
               <summary>{copy.more} <ChevronDownIcon size={14} className="more-chev" /></summary>

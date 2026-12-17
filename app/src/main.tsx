@@ -10,6 +10,7 @@ import './styles/base.css';
 import './styles/app.css';
 import './styles/v2.css';
 import './styles/case.css';
+import './styles/triage.css';
 import './workspace.css';
 import './landing.css';
 
