@@ -145,15 +145,15 @@ one answer and is not stored; logs hold metadata and a hash only. See
 
 ## Team reading order
 
-1. [Idea catalog and decision matrix](docs/IDEAS.md)
+1. [Start here: final sprint handoff](docs/FINAL-SPRINT.md) · [Claim a task in #15](https://github.com/dimos-vasalakis/PlainPaper-hackathon/issues/15)
 2. [Team onboarding](docs/TEAM-ONBOARDING.md)
 3. [Product spec](docs/PRODUCT-SPEC.md)
 4. [Data safety](docs/DATA-SAFETY.md)
 5. [Accessibility commitments](docs/ACCESSIBILITY.md)
 6. [Nexus evidence requirements](docs/NEXUS-EVIDENCE.md)
 7. [Nexus implementation plan](docs/NEXUS-IMPLEMENTATION.md)
-8. [Demo plan](docs/DEMO-PLAN.md)
-9. [One-take demo script](docs/DEMO-SCRIPT.md)
+8. [Bill and receipt demo script](docs/PITCH.md)
+9. [Submission checklist](docs/SUBMISSION-DRAFT.md)
 10. [Research synthesis](docs/research/INTEL-2026-12-15.md)
 11. [Arcy adaptation analysis](docs/research/ARCY-ADAPTATION-ANALYSIS.md)
 12. [Hostile-document defenses](docs/SECURITY-HOSTILE-DOCUMENTS.md)

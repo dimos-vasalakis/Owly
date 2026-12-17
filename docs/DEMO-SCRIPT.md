@@ -1,16 +1,6 @@
-# One-take demo script (issue #8) — card-only cut
+# Historical card-only cut — use [the current pitch](PITCH.md) instead
 
-**Provisional.** The event requirements below were checked against the official
-sources on 2026-12-15. Length, presenter rules, languages, captions, and whether
-synthetic documents count as “real input” are still pending. Ask the organizers
-and recheck the [requirements note](research/VIDEO-REQUIREMENTS-2026-12-15.md)
-before recording.
-
-**Team choices, not event rules:** human-recorded with no AI-generated
-narration or video; one take by a non-technical narrator; synthetic documents
-on screen; card-only fallback cut. We found no official rule that requires or
-bans the human-recorded choice. See the [sourced review on PR #43](https://github.com/nikolas-sapa/plainpaper/pull/43#pullrequestreview-6355198837)
-and [follow-up docs PR #45](https://github.com/nikolas-sapa/plainpaper/pull/45).
+This archived script and its issue numbers predate the comparison demo. Human narration is required. See [current requirements](FINAL-SPRINT.md#eligibility-is-a-separate-gate).
 
 The cut is **card-only**. Add the practice appeal only after Dimos shows two
 consecutive clean browser runs and Nikolas posts an explicit **KEEP** on #28.

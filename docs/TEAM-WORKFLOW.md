@@ -6,16 +6,7 @@ This file is the working agreement. If it conflicts with a habit, follow this fi
 
 ## 1. Current priorities
 
-Priority order until submission:
-
-1. live Nexus runtime proof;
-2. honest demo path;
-3. accessibility verification;
-4. reproducibility/docs;
-5. workflow stretch only if stable;
-6. visual polish last.
-
-Do not polish while critical proof is broken.
+Follow the [final sprint](FINAL-SPRINT.md). Run photo validation and UX simplification in parallel. Safety and judge access block release; no stretch features.
 
 ## 2. Issue rules
 

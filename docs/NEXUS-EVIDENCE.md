@@ -5,7 +5,7 @@ The event requires meaningful Nexus usage from every builder. Signup alone is in
 ## Evidence each builder must produce
 
 - Redacted Nexus Analytics dashboard screenshot showing real usage in the build window.
-- Redacted Nexus Savings dashboard screenshot if available.
+- Include dashboard estimated savings. If missing, ask organizers how to supply proof.
 - Short note connecting usage to project work.
 - Models or routing metadata where visible.
 - No API keys, full account identifiers, or sensitive billing details in public artifacts.
@@ -21,7 +21,7 @@ The event requires meaningful Nexus usage from every builder. Signup alone is in
 
 Public-safe artifacts go in `evaluation/nexus/`.
 
-Private unredacted screenshots stay outside git in the owner-controlled evidence folder.
+All account screenshots, including redacted ones, stay outside git. Submit redacted proof through the designated private channel only.
 
 ## Suggested project note format
 
@@ -33,19 +33,16 @@ Coding agent/tool:
 Project tasks performed through Nexus:
 Representative commits/PRs:
 Runtime Fireworks usage:
-Screenshots attached privately:
-Public redacted artifact:
+Redacted screenshots and savings attached privately:
 ```
 
 ## Do not fabricate
 
 Fabricated usage or results are disqualifying. If a dashboard does not show expected usage, investigate and document the gap honestly.
 
-## Per-builder evidence note template (issue #7)
+## Per-builder evidence note template (issue #8)
 
-Copy this into `evaluation/nexus/notes/<builder-slug>.md` and fill it in. Keep
-the public note free of private data; attach unredacted screenshots outside
-git.
+Fill this in outside the repository. Share it only through the designated private process.
 
 ```md
 # Nexus usage note — BUILDER NAME
@@ -59,8 +56,8 @@ git.
 - Representative commits/PRs:
   - #
 - Build-time usage evidence:
-  - Public redacted artifact: evaluation/nexus/<file>
-  - Private unredacted screenshot: held by builder, not in git
+  - Private redacted dashboard screenshot, models and usage/spend where visible:
+  - Dashboard estimated savings:
 - Runtime product inference (if this builder ran it):
   - Model / routed model:
   - Latency and usage receipt: evaluation/nexus/<file>
@@ -73,7 +70,7 @@ git.
 
 ## What must be redacted
 
-Before a screenshot or receipt enters git, remove or cover:
+Before private submission of a screenshot or public release of a runtime receipt, remove or cover:
 
 - API keys, tokens, cookies, and full request headers;
 - account IDs, organization IDs, billing details, and payment methods;
@@ -100,9 +97,8 @@ inference, or the reverse.
 ## Checklist for each builder
 
 - [ ] I generated real Nexus usage from my own registered account.
-- [ ] My note lives under `evaluation/nexus/notes/` and follows the template.
-- [ ] Every screenshot in git is cropped or redacted and re-read after
-      redaction.
+- [ ] My note and account screenshots are private and outside git.
+- [ ] I rechecked redactions and included estimated savings before private delivery.
 - [ ] No credentials, account identifiers, billing data, or emails are
       committed.
 - [ ] Build-time and runtime usage are described separately.
