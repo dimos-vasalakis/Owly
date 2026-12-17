@@ -84,6 +84,16 @@ function scaled(source: HTMLCanvasElement, factor: number): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * Tesseract reads table and box borders as '|' (or similar bars) at the edges
+ * of a line: "| Amount requested: EUR 1,240.00". The printed line has no such
+ * character, and Owly only trusts facts that are whole printed lines, so
+ * border bars at either end are dropped. Bars inside a line are kept.
+ */
+export function cleanOcrLine(text: string): string {
+  return text.replace(/\s+/gu, ' ').trim().replace(/^(?:[|¦‖│]\s*)+/u, '').replace(/(?:\s*[|¦‖│])+$/u, '').trim();
+}
+
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 function rotated(source: HTMLCanvasElement, quarterTurns: 1 | 2 | 3): HTMLCanvasElement {
@@ -141,7 +151,7 @@ export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Prom
   for (const block of data.blocks ?? []) {
     for (const paragraph of block.paragraphs) {
       for (const line of paragraph.lines) {
-        const text = line.text.replace(/\s+$/u, '').replace(/\s+/gu, ' ');
+        const text = cleanOcrLine(line.text);
         if (!text.trim()) continue;
         if (parts.length > 0) cursor += 1; // the '\n' between lines
         const { x0, y0, x1, y1 } = line.bbox;
