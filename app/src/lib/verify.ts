@@ -253,43 +253,53 @@ function verifyStatedDeadline(
   return findRelativeDeadlines(source.text).some((date) => date.iso !== claimed) ? null : span;
 }
 
-/** A printed money value: `$` or euro, grouped thousands, optional two decimals. */
-const MONEY = /^(?:([$€]) *)?(\d{1,3}(?:([.,])\d{3})+|\d+)(?:([.,])(\d{2}))?(?: *(€|eur|euros?|ευρω))?$/iu;
+/** A printed money value: `$`, `€`, `£`, or ISO prefix/suffix (`EUR`, `USD`, `GBP`), grouped thousands, optional two decimals. */
+const MONEY = /^(?:([$€£]|usd|eur|gbp) *)?(\d{1,3}(?:([.,])\d{3})+|\d+)(?:([.,])(\d{2}))?(?: *(€|£|eur|euros?|ευρω|usd|gbp))?$/iu;
 const PAYABLE_LABEL = new RegExp(
-  '^(?:(?:(?:total )?(?:amount|balance|payment) due|total due|due|amount owed|amount to pay)' +
-    '|(?:importe|monto|cantidad|saldo|total) (?:a pagar|adeudad[oa]|pendiente|total)|total adeudado' +
-    '|ποσο (?:πληρωμης|προς πληρωμη|οφειλης)|πληρωτεο ποσο|οφειλομενο ποσο|συνολικ(?:ο|η) (?:ποσο|οφειλη|πληρωτεο(?: ποσο)?))$',
+  '^(?:(?:(?:total )?(?:amount|balance|payment) (?:due|requested|payable|owed|billed|to pay)|total (?:due|payable|billed|owed)|due|amount owed|amount to pay)' +
+    '|(?:importe|monto|cantidad|saldo|total) (?:a pagar|solicitad[oa]|adeudad[oa]|pendiente|facturad[oa]|total)|total adeudado' +
+    '|ποσο (?:πληρωμης|προς πληρωμη|οφειλης|χρεωσης)|πληρωτεο ποσο|οφειλομενο ποσο|συνολικ(?:ο|η) (?:ποσο|οφειλη|πληρωτεο(?: ποσο)?))$',
   'iu',
 );
 
+function normalizeCurrencyCode(token: string | undefined): 'USD' | 'EUR' | 'GBP' | null {
+  if (!token) return null;
+  const t = token.toLowerCase();
+  if (t === '$' || t === 'usd') return 'USD';
+  if (t === '£' || t === 'gbp') return 'GBP';
+  return 'EUR';
+}
+
 /** Cents and currency of a money display; null when it is not a clean amount. */
-function moneyCents(display: string): { cents: string; currency: 'USD' | 'EUR' | null } | null {
+function moneyCents(display: string): { cents: string; currency: 'USD' | 'EUR' | 'GBP' | null } | null {
   const m = foldAccents(display.trim()).match(MONEY);
   if (!m) return null;
   const [, prefix, int, group, decimal, frac, suffix] = m;
   if (group && decimal && group === decimal) return null;
   if (prefix && suffix) return null;
   if (int.includes('.') && int.includes(',')) return null;
-  const currency = prefix === '$' ? 'USD' : prefix || suffix ? 'EUR' : null;
-  // Dollars keep the strict US format: "," groups, "." decimals.
-  if (currency === 'USD' && ((group && group !== ',') || (decimal && decimal !== '.'))) return null;
-  // Outside the US format a single separator before three digits ("1.500", "1,500")
+  const currency = normalizeCurrencyCode(prefix) ?? normalizeCurrencyCode(suffix);
+  // Dollars and pounds keep the strict "," groups, "." decimals format.
+  if ((currency === 'USD' || currency === 'GBP') && ((group && group !== ',') || (decimal && decimal !== '.'))) return null;
+  // Outside USD/GBP, a single separator before three digits ("1.500", "1,500")
   // could be thousands or a typo for decimals: refuse rather than guess.
-  if (currency !== 'USD' && group && !decimal && int.split(group).length === 2) return null;
+  if (currency !== 'USD' && currency !== 'GBP' && group && !decimal && int.split(group).length === 2) return null;
   const cents = (int.replace(/[.,]/g, '') + (frac ?? '00')).replace(/^0+(?=\d)/, '');
   return { cents, currency };
 }
 
 /**
  * Photo path: a complete payable line with one explicit, unsigned amount in
- * dollars or euros ("Amount due: $1,240.00", "Importe a pagar: 1.240,00 €",
- * "Ποσό πληρωμής: 148,60 €").
+ * dollars, euros, or pounds ("Amount due: $1,240.00", "Amount requested: EUR 1,240.00",
+ * "Importe a pagar: 1.240,00 €", "Ποσό πληρωμής: 148,60 €").
  */
 export function verifyDemoAmount(amount: ActionCard['amounts'][number], source: SourceDocument): VerifiedSpan | null {
   const span = resolveUniqueSpan(source, amount.evidence);
   const claimed = amount.value === null ? null : moneyCents(amount.value);
   if (!span || claimed === null || !PAYABLE_LABEL.test(foldAccents(amount.label.trim())) || !hasWholeLine(span, source)) return null;
-  const m = foldAccents(normalizeWithMap(span.excerpt).norm).match(/^(.+?)(?:: *| is | es | ειναι )([$€]? *\d[\d.,]*?(?: *(?:€|eur|euros?|ευρω))?)\.?$/iu);
+  const m = foldAccents(normalizeWithMap(span.excerpt).norm).match(
+    /^(.+?)(?:: *| is | es | ειναι )((?:[$€£]|usd|eur|gbp)? *\d[\d.,]*?(?: *(?:€|£|eur|euros?|ευρω|usd|gbp))?)\.?$/iu,
+  );
   if (!m || !PAYABLE_LABEL.test(m[1])) return null;
   const printed = moneyCents(m[2]);
   // The printed line must name its currency; the card may not change it.
