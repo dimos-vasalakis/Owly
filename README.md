@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/public/plainpaper-icon.svg" alt="PlainPaper owl logo" height="96">
+  <img src="docs/img/owl.svg" alt="PlainPaper's pixel-art owl: white with lavender shading, amber eyes and ear tufts" height="128">
 </p>
 
 <h1 align="center">PlainPaper Access</h1>
@@ -9,7 +9,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/buildathon-Fireworks%20Ultra--fast-ff7a2f" alt="Fireworks Ultra-fast Buildathon">
   <img src="https://img.shields.io/badge/track-Indie-2f6bff" alt="Indie track">
-  <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20ES%20%C2%B7%20%CE%95%CE%9B-555" alt="EN, ES, EL">
   <img src="https://img.shields.io/badge/license-MIT-222" alt="MIT license">
 </p>
 
@@ -17,7 +16,7 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with glass owls between the words and fine print highlighted, above a product window showing the sample notice"></td>
+    <td width="50%"><img src="docs/img/landing.png" alt="PlainPaper landing page on a pale morning sky: the headline The owl reads the fine print before you pay, with the pixel owl beside the words and fine print highlighted, above a product window showing the sample notice"></td>
     <td width="50%"><img src="docs/img/app.png" alt="PlainPaper receipts screen: four receipts checked against the notice, one match, one with the right digits in the wrong field, one from another month, one cropped"></td>
   </tr>
   <tr>
@@ -301,9 +300,9 @@ tests/            node:test suites for the engine, validators and case flow
 
 Two routes. `/` is the landing page and `/app` is the product. Deep links such as `?sample=`, `?mode=triage` and `?mode=case` always open the app. The direction is called **Daylight Owl**; [PRODUCT.md](PRODUCT.md) records it.
 
-- **Materials:** an Aegean morning sky behind white paper and white app windows, Aegean-ink text, highlighter yellow for evidence only, crimson for traps and conflicts only, silver for the owl coin and the plain-model baseline.
+- **Materials:** an Aegean morning sky behind white paper and white app windows, Aegean-ink text, highlighter yellow for evidence only, crimson for traps and conflicts only, silver for the plain-model baseline.
 - **Ground:** `DaylightSky` is a WebGL shader: pale blue sky, slow white cloud banks with peach undersides low down, a warm sun and a faint paper grain. One still frame under reduced motion; a flat fallback without WebGL.
-- **Mascot:** one white owl in SVG (`app/src/components/design/OwlMascot.tsx`, geometry in `owl-art.ts`): ear tufts, facial disc, round amber eyes. It blinks and follows the pointer. In the app's top bar it shows the run: reading while working, head tilted when the result needs your eyes, frowning on a refusal.
+- **Mascot:** a pixel-art white owl on a 21 x 22 grid (`app/src/components/design/owl-art.ts`, drawn by `OwlMascot.tsx`): stepped ear tufts, a facial disc, amber eyes, flat bands of white-to-lavender shading. Everything moves in whole pixels: it blinks, its pupils step toward the pointer, and in the app's top bar it shows the run: reading while working, a one-pixel bob while it waits for you, narrowed eyes on a refusal, a happy squint and hop when done. The nav icon (`OwlMark`), the favicon and `docs/img/owl.svg` use the same grid.
 - **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
 - **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
 - **Landing:** the editorial headline with the owl beside the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, three stages with real app crops, the benchmark with mechanical odometers and bars, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
