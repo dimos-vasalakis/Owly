@@ -86,6 +86,9 @@ const UI = {
     parallel: 'in parallel',
     models: 'Models',
     cost: 'Reported cost',
+    lastBatch: (n: number) => `Times and cost cover the last read: ${n} receipt${n === 1 ? '' : 's'}.`,
+    tooMany: (taken: number, dropped: number) => `Reading ${taken}. ${dropped} more did not fit: a check holds 5 receipts.`,
+    full: 'This check already holds 5 receipts. Remove one first.',
     notReported: 'not reported',
     why: 'Why',
     refLabel: 'Payment reference',
@@ -125,6 +128,9 @@ const UI = {
     parallel: 'en paralelo',
     models: 'Modelos',
     cost: 'Coste informado',
+    lastBatch: (n: number) => `Tiempos y coste de la última lectura: ${n} recibo${n === 1 ? '' : 's'}.`,
+    tooMany: (taken: number, dropped: number) => `Leyendo ${taken}. ${dropped} más no cabían: una comprobación admite 5 recibos.`,
+    full: 'Esta comprobación ya tiene 5 recibos. Quita uno primero.',
     notReported: 'no informado',
     why: 'Por qué',
     refLabel: 'Referencia de pago',
@@ -164,6 +170,9 @@ const UI = {
     parallel: 'παράλληλα',
     models: 'Μοντέλα',
     cost: 'Δηλωμένο κόστος',
+    lastBatch: (n: number) => `Χρόνοι και κόστος αφορούν την τελευταία ανάγνωση: ${n} ${n === 1 ? 'απόδειξη' : 'αποδείξεις'}.`,
+    tooMany: (taken: number, dropped: number) => `Διαβάζονται ${taken}. ${dropped} ακόμη δεν χωρούσαν: ο έλεγχος δέχεται 5 αποδείξεις.`,
+    full: 'Ο έλεγχος έχει ήδη 5 αποδείξεις. Αφαιρέστε μία πρώτα.',
     notReported: 'δεν δηλώθηκε',
     why: 'Γιατί',
     refLabel: 'Κωδικός πληρωμής',
@@ -182,7 +191,7 @@ const UI = {
     sampleAdd: 'Προσθήκη των τεσσάρων δειγμάτων',
     sampleHint: 'Δείγμα εκτός σύνδεσης: χωρίς OCR και ΤΝ',
   },
-} as const satisfies Record<CaseCopyLanguage, Record<string, string>>;
+} as const satisfies Record<CaseCopyLanguage, Record<string, string | ((...args: number[]) => string)>>;
 
 function factOf(doc: CaseDocument | null, field: CaseFactField): CaseFact | null {
   return doc?.facts.find((f) => f.field === field) ?? null;
@@ -394,6 +403,7 @@ function Ledger({
   return (
     <section className="ledger" aria-label={ui.ledger} data-mode="live">
       <span className="ledger-title">{ui.ledger}</span>
+      {telemetry ? <span className="ledger-note">{ui.lastBatch(telemetry.totalCandidates)}</span> : null}
       <dl className="ledger-grid">
         {telemetry?.wallTimeMs != null ? (
           <div>
@@ -481,6 +491,9 @@ export function TriageWorkspace({
   const billAbort = useRef<AbortController | null>(null);
   const addRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(1);
+  const batchSeq = useRef(0);
+  const stackTitleRef = useRef<HTMLHeadingElement>(null);
+  const [stackNote, setStackNote] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const compareRef = useRef<HTMLDivElement>(null);
   const ui = UI[language];
@@ -557,6 +570,7 @@ export function TriageWorkspace({
         aborts.current.set(item.candidateId, controller);
         return { ...item, intake: 'photo' as const, signal: controller.signal };
       });
+      const seq = ++batchSeq.current;
       void readReceiptsInParallel(batch, {
         concurrency,
         onCandidateResult: (candidateId, generation, result) => {
@@ -575,7 +589,8 @@ export function TriageWorkspace({
           }
         },
       }).then(({ telemetry }) => {
-        if (telemetry.completed + telemetry.failed > 0) dispatch({ type: 'RECORD_BATCH_TELEMETRY', telemetry });
+        // A later batch, or a cleared stack, owns the ledger now.
+        if (seq === batchSeq.current && telemetry.completed + telemetry.failed > 0) dispatch({ type: 'RECORD_BATCH_TELEMETRY', telemetry });
       });
     },
     [concurrency, dispatch],
@@ -586,9 +601,12 @@ export function TriageWorkspace({
       const room = CASE_MAX_RECEIPT_CANDIDATES - stateRef.current.candidates.length;
       const take = files.slice(0, Math.max(0, room));
       if (take.length === 0) {
-        setAnnouncement(`A check can hold at most ${CASE_MAX_RECEIPT_CANDIDATES} receipts. Remove one first.`);
+        setStackNote(ui.full);
+        setAnnouncement(ui.full);
         return;
       }
+      const dropped = files.length - take.length;
+      setStackNote(dropped > 0 ? ui.tooMany(take.length, dropped) : null);
       const startedAt = new Date().toISOString();
       const inputs = take.map((file) => ({
         candidateId: `r${nextId.current++}`,
@@ -608,9 +626,11 @@ export function TriageWorkspace({
           file: take[i],
         })),
       );
-      setAnnouncement(`Reading ${take.length} receipt${take.length === 1 ? '' : 's'} in parallel.`);
+      setAnnouncement(
+        dropped > 0 ? ui.tooMany(take.length, dropped) : `Reading ${take.length} receipt${take.length === 1 ? '' : 's'} in parallel.`,
+      );
     },
-    [dispatch, readFiles],
+    [dispatch, readFiles, ui],
   );
 
   const replaceWithFile = useCallback(
@@ -627,6 +647,8 @@ export function TriageWorkspace({
       });
       const generation = next.candidates.find((c) => c.candidateId === candidateId)?.slot.generation;
       if (generation !== undefined) readFiles([{ candidateId, generation, file }]);
+      // The card remounts with its new read; keep keyboard users in the list.
+      stackTitleRef.current?.focus();
     },
     [dispatch, readFiles],
   );
@@ -638,13 +660,21 @@ export function TriageWorkspace({
       const prev = stateRef.current.candidates.find((c) => c.candidateId === candidateId);
       dispatch({ type: 'REMOVE_CANDIDATE', candidateId });
       if (prev?.slot.document?.origin.mode === 'live') releaseCaseDocumentMedia(prev.slot.document);
+      setStackNote(null);
+      stackTitleRef.current?.focus();
     },
     [dispatch],
   );
 
   const loadSampleStack = useCallback(() => {
+    billAbort.current?.abort();
     for (const c of aborts.current.values()) c.abort();
     aborts.current.clear();
+    batchSeq.current++;
+    const prev = stateRef.current;
+    if (prev.bill.document?.origin.mode === 'live') releaseCaseDocumentMedia(prev.bill.document);
+    for (const c of prev.candidates) if (c.slot.document?.origin.mode === 'live') releaseCaseDocumentMedia(c.slot.document);
+    setStackNote(null);
     dispatch({ type: 'CLEAR_TRIAGE' });
     dispatch({
       type: 'SET_BILL_FROM_VETTED',
@@ -786,9 +816,10 @@ export function TriageWorkspace({
 
         <section id="triage-receipts" className="stack-section" aria-labelledby="stack-title">
           <div className="stack-head">
-            <h2 id="stack-title" className="stack-title">
+            <h2 id="stack-title" className="stack-title" ref={stackTitleRef} tabIndex={-1}>
               {ui.receipts} <span className="stack-count mono">{state.candidates.length}/{CASE_MAX_RECEIPT_CANDIDATES}</span>
             </h2>
+            {stackNote ? <p className="stack-note">{stackNote}</p> : null}
           </div>
           <ul className="rc-stack" aria-labelledby="stack-title">
             {state.candidates.map((c) => (
@@ -901,6 +932,7 @@ export function TriageWorkspace({
               <div className="case-paper-lab-body">
                 <PaperLab
                   livePhotoEnabled={livePhotoEnabled}
+                  receiptOnly
                   onSubmitPhoto={(role, file) => {
                     if (role === 'receipt') addFiles([file instanceof File ? file : new File([file], 'Paper Lab receipt.png', { type: 'image/png' })]);
                   }}

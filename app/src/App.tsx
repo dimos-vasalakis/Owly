@@ -18,6 +18,8 @@ import { Landing } from './components/landing/Landing';
 
 type ResultViewState = { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number };
 
+type TriageSession = { key: number; notice: NoticeSource | null; fromRunId: number | null };
+
 type View =
   | { name: 'intake' }
   | { name: 'processing' }
@@ -114,6 +116,13 @@ export function App() {
 
 function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPrefs>; onLanding: () => void }) {
   const [view, setView] = useState<View>(initialViewFromLocation);
+  // One receipt check per vetted notice. It stays mounted (hidden) while the
+  // notice is on screen, so stepping back and forward keeps the receipts,
+  // the selection and any approval, and never re-reads a photo.
+  const triageKey = useRef(0);
+  const [session, setSession] = useState<TriageSession | null>(() =>
+    view.name === 'triage' ? { key: 0, notice: view.notice, fromRunId: view.from?.runId ?? null } : null,
+  );
   const [step, setStep] = useState<ExtractStep['id']>('reading');
   const [phase, setPhase] = useState<TriagePhase>({ replyReady: false, approved: false });
   const previousView = useRef<View['name'] | null>(null);
@@ -146,7 +155,9 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     }
     previousView.current = view.name;
     const id = requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-view-heading]')?.focus({ preventScroll: true });
+      // A kept receipt check may sit hidden in the page; focus the visible view's heading.
+      const headings = document.querySelectorAll<HTMLElement>('[data-view-heading]');
+      [...headings].find((h) => !h.closest('[hidden]'))?.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
     });
     return () => cancelAnimationFrame(id);
@@ -155,6 +166,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   function beginRun() {
     const runId = ++runIdRef.current;
     clearPhoto();
+    setSession(null);
     setView({ name: 'processing' });
     setStep('reading');
     return { runId, onStep: (next: ExtractStep['id']) => {
@@ -208,13 +220,21 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     runIdRef.current++;
     clearPhoto();
     lastInput.current = null;
+    setSession(null);
     if (window.location.pathname !== '/app' || window.location.search) window.history.replaceState(null, '', '/app');
     setView({ name: 'intake' });
     setStep('reading');
   };
 
   const openTriage = (notice: NoticeSource | null, from: ResultViewState | null) => {
+    const fromRunId = from?.runId ?? null;
+    if (session && from && session.fromRunId === fromRunId) {
+      // Back to the same notice's receipts: keep everything as it was.
+      setView({ name: 'triage', notice: session.notice, from });
+      return;
+    }
     setPhase({ replyReady: false, approved: false });
+    setSession({ key: ++triageKey.current, notice, fromRunId });
     setView({ name: 'triage', notice, from });
   };
 
@@ -310,13 +330,16 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
               />
             ) : null}
 
-            {view.name === 'triage' ? (
-              <TriageWorkspace
-                notice={view.notice}
-                livePhotoEnabled={__JUDGE_PHOTO_ENABLED__}
-                onBackToNotice={view.from ? () => setView(view.from!) : undefined}
-                onPhaseChange={onPhaseChange}
-              />
+            {session ? (
+              <div className="triage-host" hidden={view.name !== 'triage'}>
+                <TriageWorkspace
+                  key={session.key}
+                  notice={session.notice}
+                  livePhotoEnabled={__JUDGE_PHOTO_ENABLED__}
+                  onBackToNotice={view.name === 'triage' && view.from ? () => setView(view.from!) : undefined}
+                  onPhaseChange={onPhaseChange}
+                />
+              </div>
             ) : null}
 
             {view.name === 'case' ? (

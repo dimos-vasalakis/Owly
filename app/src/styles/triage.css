@@ -266,3 +266,12 @@
 @media print {
   .triage-screen-only { display: none !important; }
 }
+
+/* A visible note when files do not fit or the stack is full. */
+.stack-note {
+  margin: var(--s-2) 0 0;
+  color: var(--warning, #ffd27a);
+  font-size: var(--text-base);
+}
+.stack-title:focus { outline: none; }
+.stack-title:focus-visible { outline: 2px solid var(--highlight); outline-offset: 4px; border-radius: 4px; }

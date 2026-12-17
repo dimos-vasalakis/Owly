@@ -463,7 +463,7 @@
   cursor: pointer;
   transition: background-color 160ms ease, color 160ms ease;
 }
-.lp-seg button[aria-checked='true'] { background: var(--lp-paper); color: var(--lp-on-paper); }
+.lp-seg button[aria-pressed='true'] { background: var(--lp-paper); color: var(--lp-on-paper); }
 .lp-dialog-paper {
   display: grid;
   gap: var(--s-1);

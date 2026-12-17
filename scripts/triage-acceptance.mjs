@@ -140,9 +140,13 @@ try {
     // 6. Back to the vetted notice through the stepper.
     await page.locator('.stepper').getByRole('button', { name: /Vet the notice|Notice/ }).click();
     await page.getByRole('heading', { level: 1, name: /Final payment notice from North Quay Housing/ }).waitFor();
+    // ...and forward again: the same check, still holding all four receipts.
+    await page.locator('.stepper').getByRole('button', { name: /Check receipts|Receipts/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'The details match. Was it credited?' }).waitFor();
+    assert.equal(await page.locator('.rc[data-status]').count(), 4, 'receipts kept across stepper moves');
 
     assert.deepEqual(errors, [], `${vp.name} page errors`);
-    console.log(`PASS ${vp.name} (${vp.width}x${vp.height}): vet notice → I already paid → 4-receipt triage → approve → swap C withdraws → restore B needs review → ΕΛ verdict, English draft → axe 0 → back to notice`);
+    console.log(`PASS ${vp.name} (${vp.width}x${vp.height}): vet notice → I already paid → 4-receipt triage → approve → swap C withdraws → restore B needs review → ΕΛ verdict, English draft → axe 0 → back to notice and forward, receipts kept`);
     await page.close();
   }
   console.log(`PASS unified journey acceptance. Screenshots: ${outDir}`);

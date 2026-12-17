@@ -396,11 +396,11 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
         </div>
         <div className="lp-dialog" data-ui data-rise role="group" aria-labelledby="lp-dialog-title">
           <p id="lp-dialog-title" className="lp-dialog-title">What do you have?</p>
-          <div className="lp-seg" role="radiogroup" aria-label="Start with">
-            <button type="button" role="radio" aria-checked={start === 'notice'} onClick={() => setStart('notice')}>
+          <div className="lp-seg" role="group" aria-label="Start with">
+            <button type="button" aria-pressed={start === 'notice'} onClick={() => setStart('notice')}>
               A notice
             </button>
-            <button type="button" role="radio" aria-checked={start === 'receipts'} onClick={() => setStart('receipts')}>
+            <button type="button" aria-pressed={start === 'receipts'} onClick={() => setStart('receipts')}>
               Notice and receipts
             </button>
           </div>
