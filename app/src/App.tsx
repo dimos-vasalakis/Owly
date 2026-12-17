@@ -7,7 +7,7 @@ import { AppHeader } from './components/AppHeader';
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
 import { ResultView } from './components/ResultView';
-import { CaseWorkspace } from './components/case/CaseWorkspace';
+import { CaseWorkspace, type CaseBillBridge } from './components/case/CaseWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
 import { NocturneGradient } from './components/design/NocturneGradient';
@@ -17,8 +17,23 @@ import { WorkspaceSidebar, type OwlStatus } from './components/WorkspaceNavigati
 type View =
   | { name: 'intake' }
   | { name: 'processing' }
-  | { name: 'result'; runId: number; result: ExtractionResult; photo?: PhotoEvidence; photoStartedAt?: number }
-  | { name: 'case' };
+  | {
+      name: 'result';
+      runId: number;
+      result: ExtractionResult;
+      photo?: PhotoEvidence;
+      photoStartedAt?: number;
+      /** Set when this notice can be carried into the receipt check without re-upload. */
+      bridge?: CaseBillBridge;
+    }
+  | { name: 'case'; bridge?: CaseBillBridge; key: number };
+
+/** The sample notice that is the same fictional letter as case Sheet A. */
+const BRIDGE_SAMPLE_ID = 'en-final-notice-paid';
+
+function bridgeForInput(input: IntakeInput): CaseBillBridge | undefined {
+  return input.kind === 'fixture' && input.fixtureId === BRIDGE_SAMPLE_ID ? { kind: 'fixture' } : undefined;
+}
 
 type Route = 'landing' | 'app';
 
@@ -53,7 +68,7 @@ function initialViewFromLocation(): View {
     return { name: 'intake' };
   }
   if (params.get('mode') === 'case') {
-    return { name: 'case' };
+    return { name: 'case', key: 0 };
   }
   return { name: 'intake' };
 }
@@ -148,7 +163,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   async function run(input: IntakeInput) {
     const { runId, onStep } = beginRun();
     const result = await extract(input, { onStep });
-    if (runIdRef.current === runId) setView({ name: 'result', runId, result });
+    if (runIdRef.current === runId) setView({ name: 'result', runId, result, bridge: bridgeForInput(input) });
   }
 
   async function runPhoto(file: File) {
@@ -163,7 +178,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     }
     photoRequest.current = null;
     currentPhotoRef.current = photo ?? null;
-    setView({ name: 'result', runId, result, photo, photoStartedAt });
+    setView({ name: 'result', runId, result, photo, photoStartedAt, bridge: { kind: 'photo', file } });
   }
 
   // Deep links are text sample playback, never photo reads.
@@ -174,7 +189,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     // &fast=1 skips the simulated latency; same validator path as the UI.
     const input = { kind: 'fixture', fixtureId: id } as const;
     if (params.get('fast') === '1') {
-      setView({ name: 'result', runId: 0, result: resolveExtraction(input) });
+      setView({ name: 'result', runId: 0, result: resolveExtraction(input), bridge: bridgeForInput(input) });
       return;
     }
     // StrictMode tears down the first effect before the queued read begins.
@@ -192,14 +207,14 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     setStep('reading');
   };
 
-  const openCase = () => {
+  const openCase = (bridge?: CaseBillBridge) => {
     runIdRef.current++;
     clearPhoto();
     const targetUrl = '/app?mode=case';
     if (window.location.pathname + window.location.search !== targetUrl) {
       window.history.replaceState(null, '', targetUrl);
     }
-    setView({ name: 'case' });
+    setView({ name: 'case', bridge, key: runIdRef.current });
     setStep('reading');
   };
 
@@ -216,7 +231,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
             owl={owlFor(view)}
             section={view.name === 'case' ? 'case' : 'letter'}
             onNew={home}
-            onCase={openCase}
+            onCase={() => openCase()}
             onLanding={onLanding}
           />
           <div className="ws-main">
@@ -227,7 +242,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
           onText={(text) => void run({ kind: 'text', text })}
           onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
           onPhoto={__JUDGE_PHOTO_ENABLED__ ? (file) => void runPhoto(file) : undefined}
-          onCompareCase={openCase}
+          onCompareCase={() => openCase()}
         /> : null}
 
         {view.name === 'processing' ? <Processing step={step} /> : null}
@@ -240,13 +255,16 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
             photoStartedAt={view.photoStartedAt}
             onRestart={home}
             onSample={() => void run({ kind: 'fixture', fixtureId: 'en-insurance-denial-clean' })}
+            onCheckReceipts={view.bridge ? () => openCase(view.bridge) : undefined}
           />
         ) : null}
 
         {view.name === 'case' ? (
           <CaseWorkspace
+            key={view.key}
             onBackToSingleLetter={home}
             livePhotoEnabled={__JUDGE_PHOTO_ENABLED__}
+            initialBill={view.bridge}
           />
         ) : null}
       </main>

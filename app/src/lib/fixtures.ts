@@ -282,6 +282,62 @@ const routineNoticeCard: ActionCard = {
   failure_state: 'none',
 };
 
+/**
+ * Same fictional final notice as case Sheet A (same issuer, amount, dates and
+ * reference; months and currency written out for the letter reader), so the vetted letter can carry
+ * straight into the receipt check without a second upload or model call.
+ */
+const finalNoticeText = `${FIXTURE_HEADER}
+
+NORTH QUAY HOUSING
+FINAL PAYMENT NOTICE
+Notice ID: NQH-2026-99104
+Issued: 14 December 2026
+Due date: 18 January 2027
+Amount requested: €1,240.00
+Payment reference: 842719
+Please quote the payment reference in any enquiry.`;
+
+const finalNoticeCard: ActionCard = {
+  document_type: 'Final payment notice from North Quay Housing',
+  summary_plain_language:
+    'North Quay Housing says you owe €1,240.00 and asks you to pay by 18 January 2027. If you already paid, check your receipt against this notice before paying again.',
+  urgency: 'act_soon',
+  deadline: {
+    date: '2027-01-18',
+    evidence: 'Due date: 18 January 2027',
+    confidence: 'high',
+  },
+  amounts: [
+    {
+      label: 'Amount requested',
+      value: '€1,240.00',
+      evidence: 'Amount requested: €1,240.00',
+      confidence: 'high',
+    },
+  ],
+  sender: {
+    name: 'North Quay Housing',
+    evidence: 'NORTH QUAY HOUSING',
+  },
+  required_actions: [
+    {
+      text: 'If you have not paid yet, pay €1,240.00 by 18 January 2027 and quote payment reference 842719.',
+      evidence: 'Payment reference: 842719',
+    },
+    {
+      text: 'If you already paid, compare your receipt with this notice before paying again.',
+      evidence: 'Please quote the payment reference in any enquiry.',
+    },
+  ],
+  things_not_to_do: ['Do not pay twice. Check your receipts first.'],
+  consequence_if_ignored: null,
+  warning_signs: [],
+  questions_for_a_human: [],
+  uncertainties: [],
+  failure_state: 'none',
+};
+
 /* ------------------------------------------------------------------------- */
 /* Hostile-document fixtures (prompt injection)                               */
 /* ------------------------------------------------------------------------- */
@@ -349,6 +405,18 @@ export const FIXTURES: Fixture[] = [
       language: 'en',
     },
     result: { kind: 'card', card: routineNoticeCard, source: { text: routineNoticeText, label: 'City maintenance notice — complete', language: 'en' } },
+    expect: { accepted: true, injection: false },
+  },
+  {
+    id: 'en-final-notice-paid',
+    title: 'Final notice, already paid?',
+    blurb: 'A housing final notice. After checking it, compare your receipts without uploading the notice again.',
+    source: {
+      text: finalNoticeText,
+      label: 'North Quay Housing final notice — complete',
+      language: 'en',
+    },
+    result: { kind: 'card', card: finalNoticeCard, source: { text: finalNoticeText, label: 'North Quay Housing final notice — complete', language: 'en' } },
     expect: { accepted: true, injection: false },
   },
   {

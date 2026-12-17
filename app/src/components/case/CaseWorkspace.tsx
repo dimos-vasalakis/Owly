@@ -3,11 +3,18 @@ import { CASE_FIXTURES } from '../../../../tests/case-fixtures.ts';
 import { compareCase } from '../../lib/case/compare.ts';
 import { readCaseDocument, releaseCaseDocumentMedia } from '../../lib/case/read.ts';
 import {
+  createInitialTriageState,
+  createReadQueue,
+  evaluateTriage,
+  transitionTriage,
+} from '../../lib/case/triage.ts';
+import type { CaseTriageAction, CaseTriageState } from '../../lib/case/triage.ts';
+import { CASE_COPY } from '../../lib/case/case-copy.ts';
+import {
   buildCaseDraft,
   renderCaseDraftText,
   verifyExportPermission,
 } from '../../lib/case/response.ts';
-import { createInitialCaseState, transitionCase } from '../../lib/case/state.ts';
 import { CASE_BOTTOM_LINE } from '../../lib/case/types.ts';
 import type {
   CaseAction,
@@ -31,13 +38,18 @@ import {
   ShieldAlertIcon,
 } from '../icons.tsx';
 import { CaseEvidenceCompare } from './CaseEvidenceCompare.tsx';
+import { CaseReceiptStack } from './CaseReceiptStack.tsx';
 import { CaseSlotCard } from './CaseSlotCard.tsx';
 import { PaperLab } from './PaperLab.tsx';
 import { ResponseReview } from './ResponseReview.tsx';
 
+/** A notice already vetted in single-letter mode, carried over without re-upload. */
+export type CaseBillBridge = { kind: 'fixture' } | { kind: 'photo'; file: File };
+
 export interface CaseWorkspaceProps {
   onBackToSingleLetter: () => void;
   livePhotoEnabled?: boolean;
+  initialBill?: CaseBillBridge;
 }
 
 const TRANSITION_OPTIONS: CaseTransitionOptions = {
@@ -115,12 +127,26 @@ function VerdictIcon({ verdict }: { verdict: CaseVerdict }) {
  * Blob URL revocation, explicit live-vs-fixture provenance, and approval-bound
  * export gating.
  */
+function sourceLabelFor(file: Blob | File, role: CaseDocumentRole, intake: CaseLiveIntake): string {
+  if ('name' in file && typeof file.name === 'string' && file.name.trim().length > 0) return file.name;
+  if (intake === 'paper_lab') return role === 'bill' ? 'Generated bill PNG' : 'Generated receipt PNG';
+  return role === 'bill' ? 'Bill photo' : 'Receipt photo';
+}
+
 export function CaseWorkspace({
   onBackToSingleLetter,
   livePhotoEnabled = true,
+  initialBill,
 }: CaseWorkspaceProps) {
-  const [state, setState] = useState<CaseState>(() => createInitialCaseState());
+  const [combined, setCombined] = useState<CaseTriageState>(() => createInitialTriageState());
+  const comboRef = useRef<CaseTriageState>(combined);
+  const state = combined.case;
   const stateRef = useRef<CaseState>(state);
+  const queueRef = useRef(createReadQueue());
+  const candidateAbort = useRef(new Map<string, AbortController>());
+  const candidateFiles = useRef(new Map<string, { file: Blob | File; intake: CaseLiveIntake }>());
+  const candidateSerial = useRef(0);
+  const [bridgeNote, setBridgeNote] = useState<string | null>(null);
   const [selectedField, setSelectedField] = useState<CaseComparisonField>('payment_reference');
   const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string>('');
@@ -144,27 +170,41 @@ export function CaseWorkspace({
   const disclosureId = useId();
   const receiptSummaryId = useId();
 
-  const dispatchSync = useCallback((action: CaseAction): CaseState => {
-    const next = transitionCase(stateRef.current, action, TRANSITION_OPTIONS);
-    stateRef.current = next;
-    setState(next);
-    if (next.lastInvalidation?.announcement) {
-      setAnnouncement(next.lastInvalidation.announcement);
+  const dispatchTriage = useCallback((action: CaseTriageAction): CaseTriageState => {
+    const prev = comboRef.current;
+    const next = transitionTriage(prev, action, TRANSITION_OPTIONS);
+    comboRef.current = next;
+    stateRef.current = next.case;
+    setCombined(next);
+    const note = next.case.lastInvalidation;
+    if (note?.announcement && note !== prev.case.lastInvalidation) {
+      setAnnouncement(note.announcement);
     }
     return next;
+  }, []);
+
+  /** Bill, clause and approval actions. Receipt-slot actions go through the stack. */
+  const dispatchSync = useCallback(
+    (action: CaseAction): CaseState => dispatchTriage({ type: 'CASE', action }).case,
+    [dispatchTriage],
+  );
+
+  const releaseAllCandidates = useCallback(() => {
+    for (const controller of candidateAbort.current.values()) controller.abort();
+    candidateAbort.current.clear();
+    candidateFiles.current.clear();
+    for (const c of comboRef.current.triage.candidates) releaseCaseDocumentMedia(c.document);
   }, []);
 
   // Release any active Blob URLs and abort in-flight fetches on unmount.
   useEffect(() => {
     return () => {
       abortRefs.current.bill?.abort();
-      abortRefs.current.receipt?.abort();
       abortRefs.current.bill = null;
-      abortRefs.current.receipt = null;
       releaseCaseDocumentMedia(stateRef.current.slots.bill.document);
-      releaseCaseDocumentMedia(stateRef.current.slots.receipt.document);
+      releaseAllCandidates();
     };
-  }, []);
+  }, [releaseAllCandidates]);
 
   // Automatically surface the highest-priority compared field whenever findings change.
   useEffect(() => {
@@ -192,18 +232,7 @@ export function CaseWorkspace({
       releaseCaseDocumentMedia(stateRef.current.slots[role].document);
 
       // 4. Synchronously invalidate draft/approval & bump slot generation BEFORE awaiting network.
-      const sourceLabel =
-        file instanceof File && file.name.trim().length > 0
-          ? file.name
-          : 'name' in file && typeof file.name === 'string' && file.name.trim().length > 0
-            ? file.name
-            : intake === 'paper_lab'
-              ? role === 'bill'
-                ? 'Generated bill PNG'
-                : 'Generated receipt PNG'
-              : role === 'bill'
-                ? 'Bill photo'
-                : 'Receipt photo';
+      const sourceLabel = sourceLabelFor(file, role, intake);
       const nextState = dispatchSync({
         type: mode === 'retry' ? 'RETRY_SLOT' : 'START_READ',
         role,
@@ -258,53 +287,226 @@ export function CaseWorkspace({
     [dispatchSync],
   );
 
+  /* ---------------- Candidate receipts (parallel, bounded) ---------------- */
+
+  const readCandidate = useCallback(
+    async (id: string, file: Blob | File, intake: CaseLiveIntake) => {
+      candidateAbort.current.get(id)?.abort();
+      const controller = new AbortController();
+      candidateAbort.current.set(id, controller);
+      candidateFiles.current.set(id, { file, intake });
+      const generation = comboRef.current.triage.candidates.find((c) => c.id === id)?.generation;
+      if (generation === undefined) return;
+
+      const result = await queueRef.current.run(
+        () => readCaseDocument(file, 'receipt', { signal: controller.signal, intake }),
+        controller.signal,
+      );
+
+      const current = comboRef.current.triage.candidates.find((c) => c.id === id);
+      const isStale =
+        result === undefined ||
+        controller.signal.aborted ||
+        candidateAbort.current.get(id) !== controller ||
+        current === undefined ||
+        current.generation !== generation;
+      if (isStale) {
+        if (result) releaseCaseDocumentMedia(result.document);
+        return;
+      }
+      candidateAbort.current.delete(id);
+
+      if (result.ok) {
+        dispatchTriage({ type: 'RESOLVE_CANDIDATE', id, generation, document: result.document });
+      } else if (result.error.code === 'cancelled') {
+        releaseCaseDocumentMedia(result.document);
+      } else {
+        dispatchTriage({
+          type: 'FAIL_CANDIDATE',
+          id,
+          generation,
+          error: result.error,
+          document: result.document ?? null,
+        });
+      }
+    },
+    [dispatchTriage],
+  );
+
+  const handleAddReceipts = useCallback(
+    (files: Array<Blob | File>, intake: CaseLiveIntake = 'photo') => {
+      const entries = files.map((file) => ({
+        id: `receipt-${++candidateSerial.current}`,
+        sourceLabel: sourceLabelFor(file, 'receipt', intake),
+        intake,
+      }));
+      const next = dispatchTriage({ type: 'ADD_CANDIDATES', entries, startedAt: new Date().toISOString() });
+      const accepted = new Set(next.triage.candidates.map((c) => c.id));
+      entries.forEach((entry, i) => {
+        if (accepted.has(entry.id)) void readCandidate(entry.id, files[i], intake);
+      });
+      const added = entries.filter((e) => accepted.has(e.id)).length;
+      setAnnouncement(
+        next.triage.overflow > 0
+          ? CASE_COPY.en.overflow(next.triage.overflow, 5)
+          : `Reading ${added} receipt${added === 1 ? '' : 's'} in parallel.`,
+      );
+    },
+    [dispatchTriage, readCandidate],
+  );
+
+  const handleReplaceCandidate = useCallback(
+    (id: string, file: Blob | File, intake: CaseLiveIntake = 'photo') => {
+      const old = comboRef.current.triage.candidates.find((c) => c.id === id);
+      if (!old) return;
+      candidateAbort.current.get(id)?.abort();
+      releaseCaseDocumentMedia(old.document);
+      dispatchTriage({
+        type: 'REPLACE_CANDIDATE',
+        id,
+        sourceLabel: sourceLabelFor(file, 'receipt', intake),
+        intake,
+        startedAt: new Date().toISOString(),
+      });
+      void readCandidate(id, file, intake);
+    },
+    [dispatchTriage, readCandidate],
+  );
+
+  const handleRetryCandidate = useCallback(
+    (id: string) => {
+      const saved = candidateFiles.current.get(id);
+      const old = comboRef.current.triage.candidates.find((c) => c.id === id);
+      if (!saved || !old) return;
+      releaseCaseDocumentMedia(old.document);
+      dispatchTriage({ type: 'RETRY_CANDIDATE', id, startedAt: new Date().toISOString() });
+      void readCandidate(id, saved.file, saved.intake);
+    },
+    [dispatchTriage, readCandidate],
+  );
+
+  const handleRemoveCandidate = useCallback(
+    (id: string) => {
+      const old = comboRef.current.triage.candidates.find((c) => c.id === id);
+      candidateAbort.current.get(id)?.abort();
+      candidateAbort.current.delete(id);
+      candidateFiles.current.delete(id);
+      releaseCaseDocumentMedia(old?.document);
+      dispatchTriage({ type: 'REMOVE_CANDIDATE', id });
+    },
+    [dispatchTriage],
+  );
+
+  const handleSelectCandidate = useCallback(
+    (id: string | null) => {
+      dispatchTriage({ type: 'SELECT_CANDIDATE', id, startedAt: new Date().toISOString() });
+    },
+    [dispatchTriage],
+  );
+
+  /** Offline fixture as a candidate: replaces the selected receipt, or adds one. */
+  const loadFixtureReceipt = useCallback(
+    (doc: CaseDocument, mode: 'replace-selected' | 'add' = 'replace-selected') => {
+      const selectedId = comboRef.current.triage.selectedId;
+      let id: string;
+      if (mode === 'replace-selected' && selectedId) {
+        id = selectedId;
+        const old = comboRef.current.triage.candidates.find((c) => c.id === id);
+        candidateAbort.current.get(id)?.abort();
+        candidateAbort.current.delete(id);
+        candidateFiles.current.delete(id);
+        releaseCaseDocumentMedia(old?.document);
+        dispatchTriage({
+          type: 'REPLACE_CANDIDATE',
+          id,
+          sourceLabel: doc.sourceLabel,
+          intake: 'fixture',
+          startedAt: new Date().toISOString(),
+        });
+      } else {
+        id = `receipt-${++candidateSerial.current}`;
+        dispatchTriage({
+          type: 'ADD_CANDIDATES',
+          entries: [{ id, sourceLabel: doc.sourceLabel, intake: 'fixture' }],
+          startedAt: new Date().toISOString(),
+        });
+      }
+      const candidate = comboRef.current.triage.candidates.find((c) => c.id === id);
+      if (!candidate) return comboRef.current;
+      return dispatchTriage({ type: 'RESOLVE_CANDIDATE', id, generation: candidate.generation, document: doc });
+    },
+    [dispatchTriage],
+  );
+
   const handleSubmitPhoto = useCallback(
     (role: CaseDocumentRole, file: Blob | File, intake: CaseLiveIntake = 'photo') => {
-      void startLiveRead(role, file, intake, 'start');
+      if (role === 'bill') {
+        void startLiveRead('bill', file, intake, 'start');
+      } else {
+        handleAddReceipts([file], intake);
+      }
     },
-    [startLiveRead],
+    [startLiveRead, handleAddReceipts],
+  );
+
+  /** The single receipt card edits the receipt being compared. */
+  const handleSubmitSlotPhoto = useCallback(
+    (role: CaseDocumentRole, file: File) => {
+      const selectedId = comboRef.current.triage.selectedId;
+      if (role === 'receipt' && selectedId) handleReplaceCandidate(selectedId, file);
+      else handleSubmitPhoto(role, file, 'photo');
+    },
+    [handleReplaceCandidate, handleSubmitPhoto],
   );
 
   const handleRetrySlot = useCallback(
     (role: CaseDocumentRole) => {
-      const saved = lastFileRefs.current[role];
+      if (role === 'receipt') {
+        const selectedId = comboRef.current.triage.selectedId;
+        if (selectedId) handleRetryCandidate(selectedId);
+        return;
+      }
+      const saved = lastFileRefs.current.bill;
       if (!saved) return;
-      void startLiveRead(role, saved.file, saved.intake, 'retry');
+      void startLiveRead('bill', saved.file, saved.intake, 'retry');
     },
-    [startLiveRead],
+    [startLiveRead, handleRetryCandidate],
   );
 
   const handleRemoveSlot = useCallback(
     (role: CaseDocumentRole) => {
-      abortRefs.current[role]?.abort();
-      abortRefs.current[role] = null;
-      lastFileRefs.current[role] = null;
-      releaseCaseDocumentMedia(stateRef.current.slots[role].document);
-      dispatchSync({ type: 'REMOVE_SLOT', role });
+      if (role === 'receipt') {
+        const selectedId = comboRef.current.triage.selectedId;
+        if (selectedId) handleRemoveCandidate(selectedId);
+      } else {
+        abortRefs.current.bill?.abort();
+        abortRefs.current.bill = null;
+        lastFileRefs.current.bill = null;
+        releaseCaseDocumentMedia(stateRef.current.slots.bill.document);
+        dispatchSync({ type: 'REMOVE_SLOT', role: 'bill' });
+      }
       requestAnimationFrame(() => {
         const input = role === 'bill' ? billInputRef.current : receiptInputRef.current;
         input?.focus();
       });
     },
-    [dispatchSync],
+    [dispatchSync, handleRemoveCandidate],
   );
 
   const handleClearCase = useCallback(() => {
     abortRefs.current.bill?.abort();
-    abortRefs.current.receipt?.abort();
     abortRefs.current.bill = null;
-    abortRefs.current.receipt = null;
     lastFileRefs.current.bill = null;
-    lastFileRefs.current.receipt = null;
     releaseCaseDocumentMedia(stateRef.current.slots.bill.document);
-    releaseCaseDocumentMedia(stateRef.current.slots.receipt.document);
+    releaseAllCandidates();
     dispatchSync({ type: 'CLEAR_CASE' });
+    setBridgeNote(null);
     setSelectedField('payment_reference');
     setSelectedFactId(null);
     requestAnimationFrame(() => {
       headingRef.current?.focus({ preventScroll: true });
     });
-  }, [dispatchSync]);
+  }, [dispatchSync, releaseAllCandidates]);
 
   const loadFixtureIntoSlot = useCallback(
     (role: CaseDocumentRole, doc: CaseDocument) => {
@@ -312,24 +514,28 @@ export function CaseWorkspace({
       const hadApproval = prev.approval !== null;
       const hadDraft = prev.draft !== null;
 
-      abortRefs.current[role]?.abort();
-      abortRefs.current[role] = null;
-      lastFileRefs.current[role] = null;
-      releaseCaseDocumentMedia(prev.slots[role].document);
-
-      const started = dispatchSync({
-        type: 'START_READ',
-        role,
-        sourceLabel: doc.sourceLabel,
-        intake: 'fixture',
-        startedAt: new Date().toISOString(),
-      });
-      const resolved = dispatchSync({
-        type: 'RESOLVE_READ',
-        role,
-        generation: started.slots[role].generation,
-        document: doc,
-      });
+      let resolved: CaseState;
+      if (role === 'receipt') {
+        resolved = loadFixtureReceipt(doc).case;
+      } else {
+        abortRefs.current.bill?.abort();
+        abortRefs.current.bill = null;
+        lastFileRefs.current.bill = null;
+        releaseCaseDocumentMedia(prev.slots.bill.document);
+        const started = dispatchSync({
+          type: 'START_READ',
+          role: 'bill',
+          sourceLabel: doc.sourceLabel,
+          intake: 'fixture',
+          startedAt: new Date().toISOString(),
+        });
+        resolved = dispatchSync({
+          type: 'RESOLVE_READ',
+          role: 'bill',
+          generation: started.slots.bill.generation,
+          document: doc,
+        });
+      }
 
       if (hadApproval || hadDraft) {
         const revokedMsg =
@@ -341,7 +547,7 @@ export function CaseWorkspace({
         setAnnouncement(`${revokedMsg} ${resolved.headline}`);
       }
     },
-    [dispatchSync],
+    [dispatchSync, loadFixtureReceipt],
   );
 
   const handleLoadSamplePairAB = useCallback(() => {
@@ -349,6 +555,36 @@ export function CaseWorkspace({
     loadFixtureIntoSlot('receipt', CASE_FIXTURES.sheetB);
     setAnnouncement('Loaded offline sample pair: Bill A and matching Receipt B (no AI call).');
   }, [loadFixtureIntoSlot]);
+
+  const handleLoadSampleStack = useCallback(() => {
+    if (stateRef.current.slots.bill.document?.id !== CASE_FIXTURES.sheetA.id) {
+      loadFixtureIntoSlot('bill', CASE_FIXTURES.sheetA);
+    }
+    for (const c of comboRef.current.triage.candidates) handleRemoveCandidate(c.id);
+    for (const doc of [
+      CASE_FIXTURES.sheetC,
+      CASE_FIXTURES.sheetD,
+      CASE_FIXTURES.refusedHostile,
+      CASE_FIXTURES.sheetB,
+    ]) {
+      loadFixtureReceipt(doc, 'add');
+    }
+    setAnnouncement('Loaded offline sample stack: notice A and four receipts (no AI call). One matches.');
+  }, [loadFixtureIntoSlot, loadFixtureReceipt, handleRemoveCandidate]);
+
+  // A notice vetted in single-letter mode arrives here without a second upload.
+  useEffect(() => {
+    if (!initialBill) return;
+    if (initialBill.kind === 'fixture') {
+      loadFixtureIntoSlot('bill', CASE_FIXTURES.sheetA);
+      setBridgeNote('Notice carried over from the letter check (offline sample, no AI call). Now add your receipts.');
+    } else {
+      void startLiveRead('bill', initialBill.file, 'photo', 'start');
+      setBridgeNote('Notice carried over from the letter check. It is read once more for its payment fields; you do not need to upload it again.');
+    }
+    // Run once per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSelectFact = useCallback((documentId: string, factId: string) => {
     const billDoc = stateRef.current.slots.bill.document;
@@ -425,8 +661,11 @@ export function CaseWorkspace({
 
   const billDoc = state.slots.bill.document;
   const receiptDoc = state.slots.receipt.document;
+  const triageSummary = evaluateTriage(state.slots.bill, combined.triage.candidates);
   const hasAnySlotContent =
-    state.slots.bill.status !== 'empty' || state.slots.receipt.status !== 'empty';
+    state.slots.bill.status !== 'empty' ||
+    state.slots.receipt.status !== 'empty' ||
+    combined.triage.candidates.length > 0;
   const showCompare = Boolean(billDoc || receiptDoc);
   const verdictMeta = VERDICT_PILL[state.verdict];
   const loadedDocs: CaseDocument[] = [billDoc, receiptDoc].filter(
@@ -499,6 +738,12 @@ export function CaseWorkspace({
           </div>
         </header>
 
+        {bridgeNote ? (
+          <p className="inline-note case-bridge-note" data-case-bridge="true">
+            {bridgeNote}
+          </p>
+        ) : null}
+
         <div className="sr-only" role="status" aria-live="polite" data-case-live-region="true">
           {announcement}
         </div>
@@ -533,14 +778,29 @@ export function CaseWorkspace({
           />
           <CaseSlotCard
             slot={state.slots.receipt}
-            canRetry={Boolean(lastFileRefs.current.receipt)}
+            canRetry={Boolean(
+              combined.triage.selectedId && candidateFiles.current.has(combined.triage.selectedId),
+            )}
             livePhotoEnabled={livePhotoEnabled}
             fileInputRef={receiptInputRef}
-            onSubmitPhoto={(role, file) => handleSubmitPhoto(role, file, 'photo')}
+            onSubmitPhoto={handleSubmitSlotPhoto}
             onRetrySlot={handleRetrySlot}
             onRemoveSlot={handleRemoveSlot}
           />
         </section>
+
+        <CaseReceiptStack
+          triage={combined.triage}
+          summary={triageSummary}
+          verdict={state.verdict}
+          livePhotoEnabled={livePhotoEnabled}
+          retryable={(id) => candidateFiles.current.has(id)}
+          onAddFiles={(files) => handleAddReceipts(files, 'photo')}
+          onReplace={(id, file) => handleReplaceCandidate(id, file, 'photo')}
+          onRetry={handleRetryCandidate}
+          onRemove={handleRemoveCandidate}
+          onSelect={handleSelectCandidate}
+        />
 
         <details className="case-samples" open={!livePhotoEnabled}>
           <summary>
@@ -559,6 +819,13 @@ export function CaseWorkspace({
                 onClick={handleLoadSamplePairAB}
               >
                 Bill A + Matching Receipt B (842719)
+              </button>
+              <button
+                type="button"
+                className="btn btn--secondary btn--sm"
+                onClick={handleLoadSampleStack}
+              >
+                Notice A + 4 receipts (one matches)
               </button>
               <button
                 type="button"

@@ -331,6 +331,7 @@ export const CASE_FINDING_RULE_IDS = [
   'field.chronology_ok',
   'field.chronology_same_or_later',
   'field.chronology_insufficient',
+  'triage.ambiguous_match',
 ] as const;
 export type CaseFindingRuleId = (typeof CASE_FINDING_RULE_IDS)[number];
 
@@ -492,7 +493,8 @@ export type CaseInvalidationTrigger =
   | 'case_cleared'
   | 'read_failed'
   | 'evidence_changed'
-  | 'clause_selection_changed';
+  | 'clause_selection_changed'
+  | 'candidate_changed';
 
 export interface CaseInvalidationEvent {
   trigger: CaseInvalidationTrigger;
@@ -570,6 +572,15 @@ export type CaseAction =
   | {
       type: 'CLEAR_CASE';
       newCaseId?: string;
+    }
+  | {
+      /**
+       * Re-run comparison and drafting on unchanged slots (e.g. when another
+       * candidate receipt changes whether this pair is the unique match).
+       * Always bumps revision and revokes any approval.
+       */
+      type: 'REEVALUATE';
+      announcement: string;
     };
 
 /* ------------------------------------------------------------------------- */

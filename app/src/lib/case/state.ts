@@ -509,6 +509,34 @@ export const transitionCase: TransitionCaseFn = (
       );
     }
 
+    case 'REEVALUATE': {
+      const nextRevision = state.revision + 1;
+      const next = evaluateAndBuildDraft(
+        {
+          contractVersion: state.contractVersion,
+          caseId: state.caseId,
+          revision: nextRevision,
+          slots: state.slots,
+          selectedOptionalClauseIds: state.selectedOptionalClauseIds,
+          lastInvalidation: {
+            trigger: 'candidate_changed',
+            role: null,
+            previousRevision: state.revision,
+            newRevision: nextRevision,
+            revokedDraft: false,
+            revokedApproval: state.approval !== null,
+            announcement: action.announcement,
+          },
+        },
+        compareFn,
+        buildDraftFn,
+      );
+      if (state.draft !== null && next.draft === null && next.lastInvalidation) {
+        return { ...next, lastInvalidation: { ...next.lastInvalidation, revokedDraft: true } };
+      }
+      return next;
+    }
+
     case 'CLEAR_CASE': {
       const nextRevision = state.revision + 1;
       const nextSlots: CaseState['slots'] = {

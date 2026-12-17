@@ -30,7 +30,7 @@
 
 **Vet the notice. Check the receipt.** PlainPaper vets confusing official notices for traps (verified deadlines, IBAN checksums, sourced phone checks, prompt-injection blocking, and `EN · ES · ΕΛ` ink-locked reading), compares printed bill and receipt details side by side, and helps you ask the issuer whether a payment was credited. Change the evidence and the old reply is withdrawn immediately.
 
-> **Current build vs. final sprint target:** The shipped build below provides both the V2 single-letter trust engine and the V3 two-document bill-and-receipt comparison. [Decision 0005](docs/decisions/0005-v3-parallel-triage-and-unified-flow.md) and [FINAL-SPRINT.md](docs/FINAL-SPRINT.md) track the final sprint unification: V2 notice vetting → "I already paid" → parallel multi-receipt triage (3–5 candidates via Fireworks Ultra-Fast) → deterministic `EN · ES · ΕΛ` comparison verdicts.
+> **Current build:** V2 notice vetting → **I already paid — check my receipts** (no re-upload) → a stack of up to 5 candidate receipts, read 3 at a time and each compared with the notice on its own → fixed `EN · ES · ΕΛ` verdicts and reasons ([Decision 0005](docs/decisions/0005-v3-parallel-triage-and-unified-flow.md)). Live parallel-vs-sequential timing is not measured yet ([FINAL-SPRINT.md](docs/FINAL-SPRINT.md)).
 
 ## Try the two-document check
 
@@ -41,7 +41,9 @@ npm --prefix app ci
 npm --prefix app run dev -- --port 5188 --strictPort
 ```
 
-Open `http://localhost:5188/?mode=case` or choose **Compare a bill & receipt** on the home screen. Open **Load sample pair**, select A + B, inspect the payment reference and approve the reply. Swap to C. The last digit changes from 9 to 8; the draft and approval disappear. Restore B and review again. Samples require no key, OCR or model call.
+Open `http://localhost:5188/app?sample=en-final-notice-paid` (or pick **Final notice, already paid?** on the home screen). Check the notice, then choose **I already paid — check my receipts**. The same notice carries over. Open **Load sample pair** and choose **Notice A + 4 receipts**: one matches, one is a digit off, one has the right digits in the wrong field, one hides instructions. Flip `EN · ES · ΕΛ` on the stack; the printed digits and the English reply do not change.
+
+Or open `http://localhost:5188/?mode=case`, choose A + B, inspect the payment reference and approve the reply. Swap to C. The last digit changes from 9 to 8; the draft and approval disappear. Restore B and review again. Samples require no key, OCR or model call.
 
 **Live photo demo:** macOS with Vision and the Swift toolchain, web dependencies installed, and a local `.env` containing `FIREWORKS_API_KEY`. Stop the sample server first. Live reads send OCR text to Fireworks and may incur charges. Use fictional pages only. In separate terminals:
 
@@ -52,7 +54,7 @@ VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix app run dev -- --port 5188 --strictPo
 
 Open `http://127.0.0.1:5188/?mode=case`. Use Paper Lab to generate images or run `node scripts/print-v3-demo-kit.ts --id-collision` with Playwright Chromium installed. Print the sheets from `/tmp/plainpaper-v3-demo-kit`, photograph them and upload A and B, then replace B with C. On this special C, the bill reference really appears, but as the **bank transaction ID**. The payment reference differs. Try `--ref 007582` to change the test value.
 
-**Limits:** One English bill and one receipt at a time, one page each; use EUR for the demo. Unsupported fields can require a retake. Matching text cannot authenticate a document or prove settlement. You can copy or print a reviewed request; the app never sends it. Already exported copies cannot be withdrawn. Static builds offer sample comparison, not live photo reading.
+**Limits:** One English bill and up to 5 receipts, one page each; use EUR for the demo. Each receipt is compared on its own; receipts are never added together, and two matching receipts block the reply until one is removed. Unsupported fields can require a retake. Matching text cannot authenticate a document or prove settlement. You can copy or print a reviewed request; the app never sends it. Already exported copies cannot be withdrawn. Static builds offer sample comparison, not live photo reading.
 
 **Verify offline:** `npm test`, `npm run build:web`, `node scripts/case-acceptance.mjs` (Chromium; stubbed OCR and model), `node scripts/case-kit-ocr.mjs` (macOS Vision on five rendered sheets with known candidates, no model), `node scripts/case-benchmark.ts --offline --no-write` (24 fixture pairs, **not** a live accuracy measurement). See [evaluation protocol](evaluation/cases/README.md) and [demo pitch](docs/PITCH.md).
 

@@ -671,10 +671,85 @@ export const CASE_FIXTURE_AMBIGUOUS_REF: CaseDocument = buildFixtureDocument({
 /* Convenience bundle for M1–M6 consumers                                    */
 /* ------------------------------------------------------------------------- */
 
+/* ------------------------------------------------------------------------- */
+/* Sheet D: Right digits, wrong field — 842719 printed only as transaction ID */
+/* ------------------------------------------------------------------------- */
+
+export const CASE_FIXTURE_SHEET_D: CaseDocument = buildFixtureDocument({
+  contentDigest: '0a7d2c9e14f6b3850c2e7a91d45f08b36e1c9a72d58f40b19e6c3a2d7f81b04e',
+  role: 'receipt',
+  detectedRole: 'receipt',
+  sourceLabel: 'Sheet D · Harborview Bank receipt, 842719 as transaction ID (fixture)',
+  rawLines: [
+    'HARBORVIEW BANK — TRANSFER RECEIPT',
+    'Status: Completed',
+    'Completed: 9 Dec 2026',
+    'Recipient: North Quay Housing',
+    'Amount: EUR 1,240.00',
+    'Payment reference: HB-7730214',
+    'Bank Transaction ID: 842719',
+    'Keep this receipt for your records.',
+  ],
+  factSpecs: [
+    {
+      field: 'payment_status',
+      rawValue: 'Completed',
+      labelQuote: 'Status: ',
+      contextQuote: 'Status: Completed',
+      typedValue: { kind: 'payment_status', state: 'completed' },
+    },
+    {
+      field: 'completed_date',
+      rawValue: '9 Dec 2026',
+      labelQuote: 'Completed: ',
+      contextQuote: 'Completed: 9 Dec 2026',
+      typedValue: { kind: 'date', iso: '2026-12-09' },
+    },
+    {
+      field: 'recipient',
+      rawValue: 'North Quay Housing',
+      labelQuote: 'Recipient: ',
+      contextQuote: 'Recipient: North Quay Housing',
+      typedValue: {
+        kind: 'party',
+        display: 'North Quay Housing',
+        normalized: 'north quay housing',
+      },
+    },
+    {
+      field: 'amount',
+      rawValue: 'EUR 1,240.00',
+      labelQuote: 'Amount: ',
+      contextQuote: 'Amount: EUR 1,240.00',
+      typedValue: {
+        kind: 'money',
+        minorUnits: 124000,
+        currency: 'EUR',
+        formatted: '€1,240.00',
+      },
+    },
+    {
+      field: 'payment_reference',
+      rawValue: 'HB-7730214',
+      labelQuote: 'Payment reference: ',
+      contextQuote: 'Payment reference: HB-7730214',
+      typedValue: { kind: 'reference', verbatim: 'HB-7730214' },
+    },
+    {
+      field: 'transaction_id',
+      rawValue: '842719',
+      labelQuote: 'Bank Transaction ID: ',
+      contextQuote: 'Bank Transaction ID: 842719',
+      typedValue: { kind: 'reference', verbatim: '842719' },
+    },
+  ],
+});
+
 export const CASE_FIXTURES = {
   sheetA: CASE_FIXTURE_SHEET_A,
   sheetB: CASE_FIXTURE_SHEET_B,
   sheetC: CASE_FIXTURE_SHEET_C,
+  sheetD: CASE_FIXTURE_SHEET_D,
   conflictingIds: CASE_FIXTURE_CONFLICTING_IDS,
   refusedHostile: CASE_FIXTURE_REFUSED_HOSTILE,
   ambiguousRef: CASE_FIXTURE_AMBIGUOUS_REF,

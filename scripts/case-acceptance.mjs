@@ -603,6 +603,56 @@ try {
       'Clear case focuses workspace heading',
     );
 
+    // 9. Unified journey: vet the notice first, then carry it into the receipt check (no re-upload)
+    await page.goto(`${BASE_URL}app?sample=en-final-notice-paid&fast=1`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'I already paid — check my receipts' }).click();
+    await page.getByRole('heading', { name: 'Add a receipt to compare.' }).waitFor({ timeout: 10_000 });
+    assert.equal(await page.locator('[data-case-bridge="true"]').isVisible(), true, 'Bridge note must explain the carry-over');
+
+    // 10. Multi-receipt stack: two receipts dropped at once, read in parallel; C conflicts, B matches
+    await page.getByLabel('Add receipt photos').setInputFiles([docs.c.file, docs.b.file]);
+    await page.getByRole('heading', { name: 'The details match. Was it credited?' }).waitFor({ timeout: 10_000 });
+    await waitFor(
+      async () => (await page.locator('[data-candidate-outcome="conflict"]').count()) === 1,
+      'receipt C triaged as conflict',
+    );
+    assert.equal(await page.locator('[data-candidate-outcome="match"][data-selected="true"]').count(), 1);
+    const stack = page.locator('.case-stack');
+    // This Sheet C prints 842719 as its bank transaction ID, so the reason is the field, not the digits.
+    assert.equal(await stack.getByText('Right digits, wrong field').first().isVisible(), true);
+
+    // 11. EN · ES · ΕΛ changes wording only; printed digits and the English reply stay put
+    await stack.getByRole('radio', { name: 'Español' }).click();
+    await stack.getByText('Dígitos correctos, campo equivocado').first().waitFor({ timeout: 2_000 });
+    await stack.getByRole('radio', { name: 'Ελληνικά' }).click();
+    await stack.getByText('Σωστά ψηφία, λάθος πεδίο').first().waitFor({ timeout: 2_000 });
+    assert.match(await stack.locator('[data-candidate-outcome="conflict"] .case-stack-reason').innerText(), /Το 842719 /);
+    assert.match(await page.locator('.case-draft-prose').innerText(), /under reference 842719\./);
+    await stack.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: resolve(outDir, `${vp.name}-stack-el.png`), fullPage: false });
+    await stack.getByRole('radio', { name: 'English' }).click();
+
+    await page.addScriptTag({ path: axePath });
+    const stackAxe = await page.evaluate(async () => {
+      const result = await window.axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa'] });
+      return result.violations.map((v) => ({ id: v.id, nodes: v.nodes.length }));
+    });
+    assert.deepEqual(stackAxe, [], `${vp.name} stack axe violations: ${JSON.stringify(stackAxe)}`);
+
+    // 12. Approve, then remove the active match by keyboard: draft and approval withdrawn at once
+    await page.getByRole('checkbox', { name: /I have reviewed this draft against both documents/ }).check();
+    assert.equal(await page.locator('.case-print-sheet').count(), 1);
+    const removeMatch = page.getByRole('button', { name: 'Remove receipt 2' });
+    await removeMatch.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.case-print-sheet').count(), 0, 'Removing the match must drop the print sheet');
+    assert.equal(await page.getByRole('button', { name: 'Copy reply' }).count(), 0, 'Export controls must vanish');
+    assert.equal(await page.locator('[data-candidate-outcome]').count(), 1);
+    assert.match(
+      (await page.locator('[data-case-live-region="true"]').textContent()) ?? '',
+      /approval and draft were withdrawn/i,
+    );
+
     // 8. V2 deep link preservation
     await page.goto(`${BASE_URL}?sample=en-insurance-denial-clean&fast=1`, { waitUntil: 'networkidle' });
     await page.locator('#card-title').waitFor({ timeout: 5_000 });
@@ -620,8 +670,12 @@ try {
       axeWcag21aa: 'pass',
       clearCaseFocus: 'pass',
       v2DeepLink: 'pass',
+      unifiedBridge: 'pass',
+      multiReceiptStack: 'pass',
+      languageToggle: 'pass',
+      activeMatchRemoval: 'pass',
     });
-    console.log(`PASS ${vp.name} (${vp.width}x${vp.height}) — A+B match, race invalidation -> C (9 vs 8), restore B fresh approval, axe 0 violations, Clear case, V2 deep link`);
+    console.log(`PASS ${vp.name} (${vp.width}x${vp.height}) — A+B match, race invalidation -> C (9 vs 8), restore B fresh approval, axe 0 violations, Clear case, vet → receipts bridge, 2-receipt stack, EN·ES·ΕΛ, match removal, V2 deep link`);
   }
 
   const reportPath = resolve(outDir, 'case-acceptance-report.json');
