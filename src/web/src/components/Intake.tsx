@@ -12,6 +12,8 @@ interface IntakeProps {
   onFixture: (fixtureId: string) => void;
   /** Present only in the loopback judge build. */
   onPhoto?: (file: File) => void;
+  /** Isolated V3 bill-and-receipt comparison workspace entry. */
+  onCompareCase?: () => void;
 }
 
 type Fixture = (typeof FIXTURES)[number];
@@ -31,7 +33,7 @@ const LANG_SHORT = { en: 'EN', es: 'ES', el: 'ΕΛ', other: '··' } as const;
  * drop zone; otherwise the text box. Samples and pasting sit in a quiet
  * drawer underneath.
  */
-export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
+export function Intake({ onText, onFixture, onPhoto, onCompareCase }: IntakeProps) {
   const [text, setText] = useState('');
   const [drag, setDrag] = useState(false);
   const [fileMessage, setFileMessage] = useState<string | null>(null);
@@ -270,6 +272,24 @@ export function Intake({ onText, onFixture, onPhoto }: IntakeProps) {
         <div id="drawer-paste" className="drawer" hidden={drawer !== 'paste'}>
           {composer}
         </div>
+      ) : null}
+
+      {onCompareCase ? (
+        <section className="case-entry-card" aria-labelledby="case-entry-heading">
+          <div className="case-entry-copy">
+            <span className="case-entry-eyebrow">Two-document check</span>
+            <h2 id="case-entry-heading" className="case-entry-title">
+              Does a payment receipt match this bill?
+            </h2>
+            <p className="case-entry-desc">
+              Put a bill and a receipt side by side, highlight the exact differing digit, and review a cautious reply.
+            </p>
+          </div>
+          <button type="button" className="btn btn--secondary" onClick={onCompareCase}>
+            Compare a bill &amp; receipt
+            <ArrowRightIcon size={16} />
+          </button>
+        </section>
       ) : null}
     </div>
   );

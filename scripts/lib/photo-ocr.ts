@@ -327,6 +327,9 @@ function finalizePhotoOcr(result: PhotoOcrResult): PhotoOcrResult {
     lines: sanitizePhotoLines(result.text, result.lines),
     imageBase64: result.imageBase64,
     mimeType: 'image/png',
+    ...(typeof result.averageConfidence === 'number' && Number.isFinite(result.averageConfidence)
+      ? { averageConfidence: result.averageConfidence }
+      : {}),
   };
 }
 

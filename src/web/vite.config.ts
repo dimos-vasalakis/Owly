@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig(({ command, isPreview }) => {
   const judgePhoto = command === 'serve' && !isPreview && process.env.VITE_PLAINPAPER_JUDGE_PHOTO === '1';
-  const localProxy = { target: 'http://127.0.0.1:8787', changeOrigin: false };
+  const proxyPort = Number(process.env.PLAINPAPER_PROXY_PORT ?? 8787);
+  const localProxy = { target: `http://127.0.0.1:${proxyPort}`, changeOrigin: false };
   return {
     plugins: [react(), {
       name: 'plainpaper-judge-loopback',
@@ -23,7 +24,7 @@ export default defineConfig(({ command, isPreview }) => {
         '/api/health': localProxy,
         '/api/extract': localProxy,
         '/api/translate-card': localProxy,
-        ...(judgePhoto ? { '/api/photo': localProxy } : {}),
+        ...(judgePhoto ? { '/api/photo': localProxy, '/api/case/read': localProxy } : {}),
       },
     },
   };

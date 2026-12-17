@@ -1,8 +1,34 @@
 # PlainPaper Access
 
-Public build repository for the **Fireworks Ultra-fast Buildathon**, Indie track, open-weight-only category.
+Public build repository for the **Fireworks Ultra-fast Buildathon**, Indie track, Open + Closed.
 
-**One line:** print mail and bureaucratic documents become a verified action card for people who cannot afford to misread them.
+**Does this receipt belong to this bill?** PlainPaper compares the printed details, shows where they differ and helps you ask the issuer whether a payment was credited. Change the evidence and the old reply is withdrawn.
+
+## Try the two-document check
+
+From the repository root with Node 22.18+ and npm:
+
+```sh
+npm --prefix src/web ci
+npm --prefix src/web run dev -- --port 5188 --strictPort
+```
+
+Open `http://localhost:5188/?mode=case` or choose **Compare a bill & receipt** on the home screen. Open **Load sample pair**, select A + B, inspect the payment reference and approve the reply. Swap to C. The last digit changes from 9 to 8; the draft and approval disappear. Restore B and review again. Samples require no key, OCR or model call.
+
+**Live photo demo:** macOS with Vision and the Swift toolchain, web dependencies installed, and a local `.env` containing `FIREWORKS_API_KEY`. Stop the sample server first. Live reads send OCR text to Fireworks and may incur charges. Use fictional pages only. In separate terminals:
+
+```sh
+VITE_PLAINPAPER_JUDGE_PHOTO=1 node --env-file=.env scripts/live-server.ts
+VITE_PLAINPAPER_JUDGE_PHOTO=1 npm --prefix src/web run dev -- --port 5188 --strictPort
+```
+
+Open `http://127.0.0.1:5188/?mode=case`. Use Paper Lab to generate images or run `node scripts/print-v3-demo-kit.ts --id-collision` with Playwright Chromium installed. Print the sheets from `/tmp/plainpaper-v3-demo-kit`, photograph them and upload A and B, then replace B with C. On this special C, the bill reference really appears, but as the **bank transaction ID**. The payment reference differs. Try `--ref 007582` to change the test value.
+
+**Limits:** One English bill and one receipt at a time, one page each; use EUR for the demo. Unsupported fields can require a retake. Matching text cannot authenticate a document or prove settlement. You can copy or print a reviewed request; the app never sends it. Already exported copies cannot be withdrawn. Static builds offer sample comparison, not live photo reading.
+
+**Verify offline:** `npm test`, `npm run build:web`, `node scripts/case-acceptance.mjs` (Chromium; stubbed OCR and model), `node scripts/case-kit-ocr.mjs` (macOS Vision on five rendered sheets with known candidates, no model), `node scripts/case-benchmark.ts --offline --no-write` (24 fixture pairs, **not** a live accuracy measurement). See [evaluation protocol](evaluation/cases/README.md) and [demo pitch](docs/PITCH.md).
+
+## Single-letter mode
 
 Users: seniors, immigrants, low-literacy readers, blind and low-vision users, people with cognitive disabilities, and ordinary people facing official documents written in defensive jargon.
 
@@ -16,7 +42,7 @@ This is not another generic document summarizer. The product must show:
 
 ## Benchmark: naive LLM vs PlainPaper V2
 
-38 synthetic letters (English, Spanish, Greek) run live on 2026-12-16, with the **same Fireworks model** on both sides. The naive LLM gets the same text PlainPaper read and one structured prompt. Full table and every letter: [`evaluation/benchmark/latest.md`](evaluation/benchmark/latest.md).
+38 synthetic letters (English, Spanish, Greek) run live on 2026-12-16 using Fireworks Auto on both sides. Routed models differed. The baseline gets the same text PlainPaper read and one structured prompt. This benchmark does not measure V3 receipt comparison. Full table and every letter: [`evaluation/benchmark/latest.md`](evaluation/benchmark/latest.md).
 
 | | Naive LLM | PlainPaper V2 |
 |---|---|---|
@@ -51,11 +77,11 @@ Under the hood the document is treated as untrusted input: text inside the lette
 
 Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH.md).
 
-## Current phase
+## Earlier single-letter milestones
 
 **Direction locked:** PlainPaper core plus one scoped action workflow ([decision 0002](docs/decisions/0002-plainpaper-plus-action.md)). `docs/IDEAS.md` remains the comparison record; build issues are active.
 
-## Current status
+### V2 status
 
 - Phase 1 research: complete.
 - Concept direction: decided in [decision 0002](docs/decisions/0002-plainpaper-plus-action.md).
@@ -73,10 +99,7 @@ Plain-language pitch for judges and demo narration: [`docs/PITCH.md`](docs/PITCH
   keeps the key server-side. Every result is labeled **Live AI reading** or
   **Sample playback · no AI call**.
 - Submission deadline: **Dec 21, 2026 07:59 UTC / 09:59 Athens**.
-- Demo: we choose human-recorded; the event does not require it. See
-  [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md). Final length/presenter/caption
-  rules are still pending official confirmation
-  ([research note](docs/research/VIDEO-REQUIREMENTS-2026-12-15.md)).
+- Demo: use human narration and the [V3 demo sequence](docs/PITCH.md).
 
 ## Run locally
 
@@ -147,7 +170,7 @@ one answer and is not stored; logs hold metadata and a hash only. See
 - Every material claim in the final submission needs a receipt: command output, screenshot, test result, benchmark artifact, or source document reference.
 - Keep the repository public and reproducible. Documentation is a scored criterion.
 
-## Product shape
+## Historical V1 product shape
 
 ```text
 document/photo/PDF/text

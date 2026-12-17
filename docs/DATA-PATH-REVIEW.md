@@ -89,3 +89,59 @@ system clipboard.
   extraction path only (issue #1).
 - A production build would need explicit retention policy, user deletion, and
   provider data-processing terms review.
+
+---
+
+## V3 Case Investigation data path (reviewed 2026-12-17)
+
+Scope: the local macOS V3 **Compare a bill & receipt** path (`POST /api/case/read`)
+built on top of the existing loopback proxy (`scripts/live-server.ts`) and local
+Vision OCR helper (`scripts/lib/photo-ocr.ts`).
+
+### Data flow
+
+```text
+Browser memory (React CaseState + Blob URLs; no localStorage/IndexedDB/cookies)
+  │  POST /api/case/read  (raw JPEG/PNG bytes + x-plainpaper-case-role header)
+  ▼
+Vite dev proxy  explicit route /api/case/read → 127.0.0.1:8787
+  (gated on VITE_PLAINPAPER_JUDGE_PHOTO=1 + host 127.0.0.1 in src/web/vite.config.ts;
+   API key never reaches the browser)
+  ▼
+Local loopback proxy (scripts/live-server.ts, bound to 127.0.0.1 only)
+  ├─ 1. Byte/header limits + SHA-256 digest in memory (rejections never call Fireworks)
+  ├─ 2. Local macOS Vision OCR (scripts/lib/photo-ocr.ts):
+  │      writes photo to a private mkdtemp directory on local disk, runs Swift Vision
+  │      helper with a bounded timeout, and deletes the temp directory in `finally`
+  │      (including on timeout or failure). Raw image bytes never leave localhost.
+  ├─ 3. Fireworks AI HTTPS API (https://api.fireworks.ai/inference/v1):
+  │      receives OCR text + V3 extractor/skeptic system prompts only (authenticated
+  │      server-side via FIREWORKS_API_KEY). Never receives raw image bytes.
+  └─ 4. Local deterministic anchoring & schema/hostile checks:
+         maps quoted evidence to UTF-16 spans and OCR PhotoLine boxes locally; returns
+         CaseDocumentWire + sanitized CaseExtractionReceipt to the browser.
+```
+
+### Verified storage, logging, and retention posture
+
+| Location | What lives there | Retention & cleanup |
+| --- | --- | --- |
+| Browser memory | Active `CaseState`, orientation-corrected still Blob URLs, derived findings/draft | Until slot replacement, **Clear case**, or page reload; Blob URLs revoked via `URL.revokeObjectURL` on replace/clear |
+| Browser storage APIs | Nothing (`localStorage`, `sessionStorage`, IndexedDB, cookies unused) | — |
+| Local proxy memory (`scripts/live-server.ts`) | Raw upload buffer and OCR text for one in-flight request | Garbage-collected after response |
+| Local temp disk (`scripts/lib/photo-ocr.ts`) | One image file inside `mkdtemp` for macOS Vision OCR | Removed unconditionally in `finally` (tested for normal completion and timeouts) |
+| Server stdout logs (`scripts/live-server.ts`) | Sanitized JSON only: `at`, `event`, `ok`, `accepted`/`outcome`, `mode`, `routed_model`, `latency_ms`, `cost_usd`, `retries` | Operator terminal only; **no** image bytes, OCR text, filenames, prompts, secrets, or trace IDs |
+| Fireworks AI (external third party) | OCR text and extraction/skeptic prompts sent over HTTPS | Governed by Fireworks AI provider terms; **not independently audited or zero-retention verified here** |
+| CLI evaluation receipts (`evaluation/`) | Sanitized per-case metadata, hashes, and synthetic fixture IDs | Git (synthetic/fictional cases only — never run CLI receipt capture on real personal paperwork) |
+
+### Privacy disclosure and honest limits
+
+- Before upload, the V3 UI must disclose that OCR runs locally on this Mac while extracted OCR text is sent to Fireworks AI for structured reading, and warn users to use fictional or permission-cleared documents only.
+- Already copied clipboard text or printed/saved PDFs cannot be recalled by PlainPaper after export.
+- Do not claim zero third-party data retention or production privacy compliance on the basis of this local review.
+
+### Live-call budget and benchmark operator (M0 governance)
+
+- **Default rule:** zero paid live Fireworks API calls without explicit owner clearance. All M0/M2/M3/M4 unit and contract tests run strictly offline against `tests/case-fixtures.ts` and stubbed upstreams.
+- **Live-call budget:** **$2.00 USD hard cap** across M1 live photo validation and the M6 24-pair benchmark + ablations (tracked via provider-reported `cost_usd` in sanitized receipts; stop and ask owner if cap is approached or if `cost_usd` is unreported).
+- **Benchmark operator:** Project owner / designated local operator runs M6 live suites on macOS after held-out expectations are frozen.
