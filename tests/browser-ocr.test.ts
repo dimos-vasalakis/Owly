@@ -224,3 +224,12 @@ test('hosted rate limit (429 JSON): both photo flows say to wait, not "network" 
   assert.equal(caseRead.ok, false);
   assert.equal(!caseRead.ok && caseRead.error.code, 'rate_limited');
 });
+
+test('cleanOcrLine: table border bars at the line edges are dropped, inner bars kept', async () => {
+  const { cleanOcrLine } = await import('../app/src/lib/browser-ocr.ts');
+  assert.equal(cleanOcrLine('| Amount requested: EUR 1,240.00'), 'Amount requested: EUR 1,240.00');
+  assert.equal(cleanOcrLine('|| Due date: 18 Jan 2027 |'), 'Due date: 18 Jan 2027');
+  assert.equal(cleanOcrLine('│ Ref:  842719 ¦'), 'Ref: 842719');
+  assert.equal(cleanOcrLine('Plan A | Plan B'), 'Plan A | Plan B');
+  assert.equal(cleanOcrLine('  |  '), '');
+});
