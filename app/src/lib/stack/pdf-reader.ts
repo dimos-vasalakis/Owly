@@ -280,7 +280,12 @@ export async function readImagesInBrowser(
   if (files.length === 0) return [];
 
   const concurrency = Math.max(1, Math.min(3, opts.ocrConcurrency ?? 2));
-  const pool = new OcrWorkerPool(Math.min(concurrency, files.length));
+  // One photo leaves cores idle: let its sideways reads run side by side,
+  // but only where there are cores (and memory) to spare.
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 2;
+  const memoryGb = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined;
+  const roomy = cores >= 6 && (memoryGb === undefined || memoryGb >= 4);
+  const pool = new OcrWorkerPool(files.length === 1 ? (roomy ? 3 : 1) : Math.min(concurrency, files.length));
   const pages: StackReadPage[] = new Array(files.length);
   let nextIdx = 0;
 
@@ -293,7 +298,7 @@ export async function readImagesInBrowser(
       const t0 = performance.now();
       const canvas = await blobToCanvas(file, OCR_MAX_SIDE);
       abortIf(opts.signal);
-      const ocr = await pool.recognizeCanvas(canvas, opts.signal, { tryRotations: true });
+      const ocr = await pool.recognizeCanvas(canvas, opts.signal, { tryRotations: true, landscapeHint: true });
       abortIf(opts.signal);
       const sized = await canvasToSizedJpeg(ocr.canvas);
       const result: StackReadPage = {

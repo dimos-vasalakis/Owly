@@ -197,9 +197,73 @@ const abortIf = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 };
 
+type OcrReading = Awaited<ReturnType<TesseractWorker['recognize']>>['data'];
+type CanvasReader = (canvas: HTMLCanvasElement) => Promise<OcrReading>;
+
+/**
+ * Read a canvas the right way up. Phone photos without a rotation tag can
+ * arrive sideways or upside down; when the first reading is weak, the other
+ * turns are read and the reading with the most real text wins.
+ *
+ * With `parallel`, turns are read at the same time (one worker each). With
+ * `landscapeHint` and at least three workers, a landscape photo (usually a
+ * page lying on its side) is read as taken and turned both ways at once.
+ * A turn whose read fails is read once more on a worker that already
+ * works, so one failed worker does not fail the photo.
+ */
+async function readUpright(
+  read: CanvasReader,
+  initial: HTMLCanvasElement,
+  signal: AbortSignal | undefined,
+  opts: { tryRotations?: boolean; parallel?: number; landscapeHint?: boolean },
+): Promise<{ data: OcrReading; canvas: HTMLCanvasElement }> {
+  const tryRotations = opts.tryRotations !== false;
+  const tried: Array<{ data: OcrReading; canvas: HTMLCanvasElement }> = [];
+  const best = () => tried[pickOrientation(tried.map((t) => t.data))];
+  const settled = () => {
+    const b = best();
+    return b.data.confidence >= 80 && ocrReadingScore(b.data) >= CLEARLY_READABLE;
+  };
+  const readTurn = async (turns: 0 | 1 | 2 | 3) => {
+    const canvas = turns === 0 ? initial : rotated(initial, turns);
+    const data = await read(canvas);
+    abortIf(signal);
+    return { data, canvas };
+  };
+  const wave = async (turns: ReadonlyArray<0 | 1 | 2 | 3>) => {
+    if ((opts.parallel ?? 1) > 1) {
+      const settledReads = await Promise.allSettled(turns.map(readTurn));
+      abortIf(signal);
+      for (const [i, r] of settledReads.entries()) {
+        // Retry in order so the reading as taken (turn 0) stays first.
+        tried.push(r.status === 'fulfilled' ? r.value : await readTurn(turns[i]));
+      }
+      return;
+    }
+    for (const t of turns) {
+      tried.push(await readTurn(t));
+      if (tried.length > 1 && settled()) return;
+    }
+  };
+
+  abortIf(signal);
+  const sidewaysLikely = Boolean(
+    tryRotations && (opts.parallel ?? 1) >= 3 && opts.landscapeHint && initial.width > initial.height * 1.15,
+  );
+  await wave(sidewaysLikely ? [0, 1, 3] : [0]);
+  const first = tried[0].data;
+  // Blank or non-text photos have nothing to turn upright: don't re-read them.
+  if (tryRotations && first.confidence < 75 && (first.blocks?.length ?? 0) > 0) {
+    if (!sidewaysLikely && !settled()) await wave([1, 3]);
+    // Upside down is rare: only when no turn has read the page clearly yet.
+    if (ocrReadingScore(best().data) < CLEARLY_READABLE) await wave([2]);
+  }
+  return best();
+}
+
 /**
  * Recognize text and normalized line boxes from a canvas using a Tesseract worker.
- * Optionally retries sideways/upside-down orientations when confidence is weak.
+ * Optionally retries sideways/upside-down orientations when the reading is weak.
  */
 export async function recognizeCanvasWithWorker(
   worker: TesseractWorker,
@@ -207,32 +271,12 @@ export async function recognizeCanvasWithWorker(
   signal?: AbortSignal,
   opts: { tryRotations?: boolean } = {},
 ): Promise<CanvasOcrResult> {
-  const tryRotations = opts.tryRotations !== false;
-  let canvas = initialCanvas;
-  abortIf(signal);
-  const read = async (c: HTMLCanvasElement) => (await worker.recognize(c, {}, { blocks: true, text: false })).data;
-  let data = await read(canvas);
-  abortIf(signal);
-  // Blank or non-text photos have nothing to turn upright: don't re-read them.
-  if (tryRotations && data.confidence < 75 && (data.blocks?.length ?? 0) > 0) {
-    const upright = canvas;
-    let bestScore = ocrReadingScore(data);
-    for (const turns of [1, 3, 2] as const) {
-      // Upside down is rare: only when no turn has read the page clearly yet.
-      if (turns === 2 && bestScore >= CLEARLY_READABLE) break;
-      const candidate = rotated(upright, turns);
-      const attempt = await read(candidate);
-      abortIf(signal);
-      const score = ocrReadingScore(attempt);
-      if (clearlyBetter(score, bestScore)) {
-        data = attempt;
-        canvas = candidate;
-        bestScore = score;
-      }
-      if (data.confidence >= 80 && bestScore >= CLEARLY_READABLE) break;
-    }
-  }
+  const read: CanvasReader = async (c) => (await worker.recognize(c, {}, { blocks: true, text: false })).data;
+  const { data, canvas } = await readUpright(read, initialCanvas, signal, opts);
+  return toCanvasOcrResult(data, canvas);
+}
 
+function toCanvasOcrResult(data: OcrReading, canvas: HTMLCanvasElement): CanvasOcrResult {
   const lines: PhotoLine[] = [];
   const parts: string[] = [];
   let cursor = 0;
@@ -342,17 +386,22 @@ export class OcrWorkerPool {
     }
   }
 
+  /** Read a canvas upright; turns that need reading run in parallel across the pool's workers. */
   async recognizeCanvas(
     canvas: HTMLCanvasElement,
     signal?: AbortSignal,
-    opts?: { tryRotations?: boolean },
+    opts: { tryRotations?: boolean; landscapeHint?: boolean } = {},
   ): Promise<CanvasOcrResult> {
-    const worker = await this.acquire(signal);
-    try {
-      return await recognizeCanvasWithWorker(worker, canvas, signal, opts);
-    } finally {
-      this.release(worker);
-    }
+    const read: CanvasReader = async (c) => {
+      const worker = await this.acquire(signal);
+      try {
+        return (await worker.recognize(c, {}, { blocks: true, text: false })).data;
+      } finally {
+        this.release(worker);
+      }
+    };
+    const { data, canvas: upright } = await readUpright(read, canvas, signal, { ...opts, parallel: this.maxWorkers });
+    return toCanvasOcrResult(data, upright);
   }
 
   async dispose(): Promise<void> {
