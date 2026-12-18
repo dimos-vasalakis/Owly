@@ -205,6 +205,9 @@ export function App() {
 
 function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPrefs>; onLanding: () => void }) {
   const [view, setView] = useState<View>(initialViewFromLocation);
+  // The document open on its own page inside the stack overview; kept while a
+  // checked card or receipt check is open, so Back lands on that document.
+  const [stackDocId, setStackDocId] = useState<string | null>(null);
   // One receipt check per vetted notice. It stays mounted (hidden) while the
   // notice is on screen, so stepping back and forward keeps the receipts,
   // the selection and any approval, and never re-reads a photo.
@@ -236,6 +239,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     stackRequest.current?.abort();
     stackRequest.current = null;
     latestStackRef.current = null;
+    setStackDocId(null);
   }
 
   useEffect(() => () => {
@@ -365,6 +369,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     // One document: open it straight onto its own checked page.
     const lone = documentToOpen(finalSnapshot);
     if (lone) {
+      setStackDocId(lone.group.id);
       openStackLetter(doneState, lone, { lone: true });
       return;
     }
@@ -626,6 +631,8 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                 onCancel={cancelStack}
                 onOpenLetter={(letter) => openStackLetter(view, letter)}
                 onCheckReceipt={(letter) => void openStackReceiptCheck(view, letter, view)}
+                openDocId={stackDocId}
+                onOpenDoc={setStackDocId}
               />
             ) : null}
 

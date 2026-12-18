@@ -26,8 +26,10 @@ and one path:
   go through the stack reader. Pasted text is cut into page-sized parts, up to
   60.
 - If the input holds one document, Owly opens it straight onto its own checked
-  page, with every fact marked where it is printed. Several documents get an
-  overview with a summary per document and a line per page.
+  page, with every fact marked where it is printed. Several documents get a
+  compact overview, one row per document; Open shows that document on its own
+  page with its full summary, key points and a line per page. Scam warnings and
+  the receipt check stay on the overview rows.
 - A single document opens directly only after its summary has finished and is
   not rated a scam, and when its card is ready and not hostile. Otherwise it
   stays on the overview with the warning. Viewing a record does not authorize
