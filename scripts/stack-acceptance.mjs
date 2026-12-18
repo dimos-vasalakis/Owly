@@ -100,6 +100,19 @@ function startStubFireworksServer() {
       let content = '{}';
       if (sys.includes('RED-TEAM SKEPTIC')) {
         content = JSON.stringify({ findings: [] });
+      } else if (sys.includes('single photographed bill/payment notice')) {
+        const fields = new Map([
+          ['status', 'payment_status'], ['completed', 'completed_date'], ['recipient', 'recipient'],
+          ['amount', 'amount'], ['payment reference', 'payment_reference'], ['bank transaction id', 'transaction_id'],
+        ]);
+        const facts = [];
+        for (const line of usr.split('\n')) {
+          const match = line.trim().match(/^([^:]+):\s*(.+)$/);
+          if (!match) continue;
+          const field = fields.get(match[1].toLowerCase());
+          if (field) facts.push({ field, label_quote: `${match[1]}:`, raw_value: match[2], context_quote: match[0] });
+        }
+        content = JSON.stringify({ detected_role: 'receipt', facts });
       } else if (sys.includes('triage pages')) {
         // Deterministic triage from the real extracted/OCR text. A page continues the
         // previous one when both carry the same document family line (the eyebrow).
@@ -135,7 +148,7 @@ function startStubFireworksServer() {
         content = JSON.stringify({
           title: notice ? 'Final payment notice from North Quay Housing' : heading(blocks[0]?.body ?? '').slice(0, 80),
           summary: notice
-            ? 'North Quay Housing asks for EUR 1,240.00 in unpaid rent by 18 January 2027, quoting reference 842719.'
+            ? 'North Quay Housing asks for EUR 1,240.00 in housing charges by 18 January 2027, quoting reference 842719.'
             : scam
             ? 'A message about a parcel held at customs that asks for a small release fee and your card details.'
             : `${heading(blocks[0]?.body ?? '')}: ${blocks.length} ${blocks.length === 1 ? 'page' : 'pages'} for your records.`,
@@ -436,9 +449,13 @@ try {
     assert.match(await scamDoc.innerText(), /Looks like a scam/i);
     assert.match(await scamDoc.innerText(), /gift card/);
     assert.equal(await scamDoc.getByRole('button', { name: /Check your receipt/ }).count(), 0, 'no receipt check on a scam');
+    assert.equal(await scamDoc.getByRole('button', { name: /Open checked card/ }).count(), 0);
     // The real payment notice still offers it.
     const notice = page.locator('.stack-letter[data-kind="payment_demand"]:not([data-risk="scam"])');
     assert.match(await notice.innerText(), /Page 9/);
+    const headline = await notice.locator('.stack-facts').innerText();
+    assert.match(headline, /Amount requested\s+EUR 1,240\.00/i);
+    assert.doesNotMatch(headline, /45\.00|14 Dec 2026/);
     assert.equal(await notice.getByRole('button', { name: /Check your receipt/ }).count(), 1);
     // Insurance renewal: needs action, flagged to check carefully.
     assert.match(await page.locator('.stack-letter[data-risk="caution"]').innerText(), /Pages 17–18[\s\S]*Check carefully/i);
@@ -456,6 +473,34 @@ try {
     if (vp.name === 'desktop') {
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: join(outDir, 'stack-bundle-desktop-top.png') });
+    }
+    if (!useLive) {
+      await notice.getByRole('button', { name: /Check your receipt/ }).click();
+      // Desktop uploads two photos; mobile uses the built-in sample receipts (B, C, D, E, read live).
+      const viaSamples = vp.name === 'mobile';
+      if (viaSamples) await page.getByRole('button', { name: /Add the four sample receipts/ }).click();
+      else await page.locator('.rc-drop input[multiple]').setInputFiles(['c', 'b'].map((code) => resolve(ROOT, `app/public/samples/receipt-${code}.jpg`)));
+      const expected = viaSamples ? 4 : 2;
+      await page.waitForFunction((n) => document.querySelectorAll('.rc[data-status]:not([data-status="reading"])').length === n, expected, { timeout: 90_000 });
+      const cards = await page.locator('.rc[data-status]').allInnerTexts();
+      const match = page.locator('.rc[data-status="match_ready"]');
+      assert.equal(await match.count(), 1, cards.join('\n'));
+      assert.match(await page.locator('.rc[data-status="conflict"]', { hasText: 'receipt-c.jpg' }).innerText(), /Right digits, wrong field/);
+      if (viaSamples) {
+        assert.equal(await page.getByRole('button', { name: /Add the four sample receipts/ }).count(), 0);
+        console.log(`PASS ${vp.name}: bundle → sample receipts B, C, D, E read live → one match, wrong field rejected`);
+      } else {
+        const review = page.getByRole('checkbox', { name: /I have reviewed this draft/ });
+        assert.equal(await review.count(), 1, await page.locator('#triage-reply').innerText());
+        await review.check();
+        const copy = page.getByRole('button', { name: /Copy reply/ });
+        assert.ok(await copy.isEnabled());
+        await match.getByRole('button', { name: 'Remove' }).click();
+        assert.equal(await review.count(), 0);
+        assert.equal(await copy.count(), 0);
+        assert.ok(await page.locator('.withdrawn').isVisible());
+        console.log(`PASS ${vp.name}: bundle → two OCR receipts → wrong field rejected → match removed → export withdrawn`);
+      }
     }
     assert.deepEqual(errors, [], `fixture (d) ${vp.name} page errors`);
     await page.close();

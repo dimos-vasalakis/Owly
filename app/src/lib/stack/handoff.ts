@@ -10,7 +10,7 @@
 import type { ExtractionResult, SourceDocument } from '../types.ts';
 import { mapSpanToPhotoLines } from '../photo-geometry.ts';
 import type { PhotoLine } from '../photo-geometry.ts';
-import { findEvidence } from '../verify.ts';
+import { findEvidence, verifyDemoAmount } from '../verify.ts';
 import type {
   CaseDocument,
   CaseFact,
@@ -30,10 +30,20 @@ export function isHostileExtraction(result: ExtractionResult | undefined): boole
   return false;
 }
 
-/** True when a card has at least one non-empty extracted amount. */
-export function cardHasAmount(result: ExtractionResult | undefined): boolean {
-  if (!result || result.kind !== 'card') return false;
-  return result.card.amounts.some((a) => typeof a.value === 'string' && a.value.trim().length > 0);
+export function requestedAmount(result: ExtractionResult | undefined) {
+  if (result?.kind !== 'card') return null;
+  // One requested figure, which may be printed more than once (amount due and
+  // total due agreeing); two different figures are ambiguous.
+  const found = new Map<string, (typeof result.card.amounts)[number]>();
+  for (const amount of result.card.amounts) {
+    const line = verifyDemoAmount(amount, result.source);
+    const money = line ? parseMoneyAmount(line.excerpt) : null;
+    if (money) {
+      const key = `${money.currency} ${money.minorUnits}`;
+      if (!found.has(key)) found.set(key, amount);
+    }
+  }
+  return found.size === 1 ? [...found.values()][0] : null;
 }
 
 /** True when an extraction result has a high-severity trap (matches ResultView blocking rules). */
@@ -56,7 +66,7 @@ export function canOfferReceiptCheck(
   if (groupInjectionDetected || isHostileExtraction(result) || hasBlockingTrap(result)) return false;
   if (!result || result.kind !== 'card') return false;
   if (result.report && !result.report.accepted) return false;
-  return cardHasAmount(result);
+  return requestedAmount(result) !== null;
 }
 
 const CURRENCY_SYMBOL_TO_ISO: Record<string, string> = {
@@ -97,7 +107,7 @@ export function parseMoneyAmount(raw: string): { minorUnits: number; currency: s
   const major = Number(digitsInt);
   if (!Number.isFinite(major) || !Number.isFinite(cents)) return null;
   const minorUnits = major * 100 + cents;
-  if (minorUnits <= 0) return null;
+  if (!Number.isSafeInteger(minorUnits) || minorUnits <= 0) return null;
   const formatted = `${currency} ${(minorUnits / 100).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -149,17 +159,13 @@ function anchorQuote(
   const contextSpan = ctxRes.kind === 'verified' ? ctxRes.span : valRes.kind === 'verified' ? valRes.span : null;
   if (!contextSpan) return null;
 
-  let valueSpan = contextSpan;
-  const idx = contextSpan.excerpt.indexOf(valueText);
-  if (idx >= 0) {
-    valueSpan = {
-      excerpt: valueText,
-      start: contextSpan.start + idx,
-      end: contextSpan.start + idx + valueText.length,
-    };
-  } else if (valRes.kind === 'verified') {
-    valueSpan = valRes.span;
-  }
+  const escaped = valueText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = new RegExp(escaped, 'iu').exec(contextSpan.excerpt);
+  const valueSpan = match ? {
+    excerpt: match[0],
+    start: contextSpan.start + match.index,
+    end: contextSpan.start + match.index + match[0].length,
+  } : contextSpan;
 
   const mapped = lines.length > 0 ? mapSpanToPhotoLines(contextSpan, [...lines], source.text) : null;
   return {
@@ -216,7 +222,7 @@ export function buildCaseBillFromStackLetter(
     createObjectURL?: (blob: Blob) => string;
   } = {},
 ): CaseDocument | null {
-  if (!letter.extraction || letter.extraction.kind !== 'card') return null;
+  if (!letter.canCheckReceipt || letter.group.kind !== 'payment_demand' || letter.extraction?.kind !== 'card') return null;
   if (letter.group.injectionDetected || isHostileExtraction(letter.extraction) || hasBlockingTrap(letter.extraction)) return null;
   if (letter.extraction.report && !letter.extraction.report.accepted) return null;
 
@@ -236,6 +242,7 @@ export function buildCaseBillFromStackLetter(
   if (card.sender.name) {
     const anchor = anchorQuote(source, card.sender.name, card.sender.evidence, lines);
     const normalized = card.sender.name.trim().replace(/\s+/g, ' ').toLowerCase();
+    const printed = anchor?.valueSpan.excerpt.trim().replace(/\s+/g, ' ').toLowerCase();
     facts.push(
       makeFact(
         docId,
@@ -243,27 +250,24 @@ export function buildCaseBillFromStackLetter(
         card.sender.name,
         null,
         { kind: 'party', display: card.sender.name.trim(), normalized },
-        anchor,
+        printed === normalized ? anchor : null,
       ),
     );
   }
 
   // 2. Amount
-  const primaryAmount = card.amounts.find((a) => typeof a.value === 'string' && a.value.trim().length > 0);
-  if (primaryAmount && primaryAmount.value) {
-    const money = parseMoneyAmount(primaryAmount.value) ?? (primaryAmount.evidence ? parseMoneyAmount(primaryAmount.evidence) : null);
-    const anchor = anchorQuote(source, primaryAmount.value, primaryAmount.evidence, lines);
-    facts.push(
-      makeFact(
-        docId,
-        'amount',
-        primaryAmount.value,
-        primaryAmount.label || null,
-        money ? { kind: 'money', ...money } : null,
-        anchor,
-      ),
-    );
-  }
+  const primaryAmount = requestedAmount(letter.extraction);
+  if (!primaryAmount?.value || !primaryAmount.evidence) return null;
+  const money = parseMoneyAmount(primaryAmount.evidence);
+  if (!money) return null;
+  facts.push(makeFact(
+    docId,
+    'amount',
+    primaryAmount.value,
+    primaryAmount.label || null,
+    { kind: 'money', ...money },
+    anchorQuote(source, primaryAmount.value, primaryAmount.evidence, lines),
+  ));
 
   // 3. Payment reference (prefer explicit Payment reference before Notice/Invoice ID; never transaction_id)
   const refHit =

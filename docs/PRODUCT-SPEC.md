@@ -54,7 +54,10 @@ On the hosted site, since [Decision 0006](decisions/0006-one-way-in.md):
 - one photo, up to 12 photos, or a PDF of up to 60 pages, read in the
   visitor's browser (pdf.js text layer, Tesseract OCR). Pasted text goes
   through the same reader. One document opens onto its own checked page;
-  several get an overview.
+  several get an overview. Payment handoff requires a completed non-scam
+  assessment and an accepted, unblocked card with a grounded, unambiguous
+  amount. A missing assessment is not clearance. The overview and handoff
+  use the same amount; summary-only figures are not payment instructions.
 
 In local builds without browser OCR, by decision
 [0003](decisions/0003-v1-text-only-browser-intake.md):

@@ -3,7 +3,7 @@
 Status: **draft for owner review. Do not paste into HackerSquad until Nikolas approves.**
 Every claim below links to evidence. Anything not yet evidenced is marked.
 
-> **Demo cut:** [vet the notice, check the receipts, review the reply](PITCH.md). No automatic payment or filing.
+> **Demo cut:** [24 pages, a suspicious fee and two identical amounts](PITCH.md). No automatic payment or filing.
 
 ## Required form fields (from the HackerSquad builder guide)
 
@@ -30,18 +30,20 @@ Owly
 
 ## Tagline (≤ 1 line)
 
-Owly vets official notices for traps, triages candidate receipts in parallel via Fireworks Ultra-Fast, and drafts a reply only while the paper supports it.
+Owly reads the paperwork, flags likely scams and finds the receipt that fits the bill.
 
 ## Description
 
-**Problem.** A final notice arrives in bureaucratic English after a transfer. A family member who reads another language has several bank receipts—two for the exact same amount, and one even has the bill's six digits printed as the bank's transaction ID while the payment reference is one digit off.
+**Problem.** A parent sends you 24 pages of household paperwork. A parcel fee looks suspicious. A housing notice demands €1,240. Two receipts show that exact amount. Does either belong with the notice?
 
-**What we built.** Owly unifies notice vetting and receipt triage in one evidence-gated flow:
+**What we built.** Paste an email, upload photos or drop a PDF. Owly groups the pages, summarises each document and flags likely scams. Extracted fact values are checked against the source; prose and risk ratings are model judgments. When a screened payment notice qualifies, the reader can check receipts without re-uploading it.
 1. **Vet the notice:** verify deadlines and amounts on the printed ink, check IBAN checksums and sourced official phone numbers, block printed prompt injections, and flip the verdict to English, Spanish, or Greek in milliseconds without altering verified facts.
 2. **Triage candidate receipts in parallel:** drop one or multiple candidate receipts without re-uploading the notice. Owly fans out parallel Fireworks extraction and skeptic checks, isolates the matching completed receipt, flags wrong-field/off-by-one references and cropped pages, and unlocks a cautious cited reply asking whether the payment was credited.
 3. **Evidence-governed permission:** removing or replacing the supporting receipt withdraws the draft and approval immediately—before the next model response finishes. Nothing is sent automatically, and only the issuer can confirm the balance.
 
-**How it works.** Local macOS Vision OCR reads photographed pages. Fireworks runs extraction and a second skeptic pass in parallel across candidate documents. Local deterministic rules validate labelled values, IBAN checksums, phone directories, dates, amount/currency, parties, transfer status, and payment references (distinct from bank transaction IDs), then assemble a cited request from allowlisted sentence templates.
+**How it works.** The hosted site reads PDF text and runs OCR in the browser. Fireworks processes extracted text in bounded parallel batches. Receipts get extraction and a second skeptic pass. Deterministic checks compare parties, amount, currency, dates, transfer status and payment reference separately from transaction ID. A supported match unlocks a cited request assembled from sentence templates.
+
+**Live reader evaluation.** Five inputs repeated five times on the deployed site: 25/25 notice detections, no wrong receipt offers in 20 multi-document runs and 5/5 detections of the same parcel scam. Median 24-page read: 9.6 seconds. This measures repeatability on those inputs, not accuracy on unseen documents. Grouping varied. See `evaluation/stack-benchmark.md`.
 
 **Accessibility.** Keyboard-only flow, visible focus, semantic headings,
 live announcements, high-contrast and large-text modes, deterministic `EN · ES · ΕΛ` copy switching, no color-only
@@ -53,11 +55,11 @@ meaning. Designed for accessibility; not yet validated with disabled users.
 
 ## Technologies
 
-TypeScript, React 19, Vite, Node.js (native TS), Fireworks AI / Nexus, macOS Vision, node:test.
+TypeScript, React 19, Vite, Node.js, Fireworks AI / Nexus, PDF.js, Tesseract.js, Playwright, node:test. Optional local macOS Vision path.
 
 ## Links
 
-- Live site (no-key sample demo): https://meetowly.com
+- Hosted reader: https://meetowly.com (fictional inputs only)
 - Repository: https://github.com/dimos-vasalakis/PlainPaper-hackathon
 - Demo video: _pending recording_ (see `docs/PITCH.md`)
 
@@ -85,7 +87,7 @@ Only the comparison rows below test the V3 case flow. Earlier reader and CLI evi
 
 ## Do not claim
 
-- Live photo reading in the static build, browser PDF intake, or live V3 results from a stubbed run.
+- Live inference in a static-only build, or live results from a stubbed run.
 - "Validated by blind users" or any disabled-user testing.
 - Cost or latency numbers beyond the committed receipts.
 - That it works on any document, or gives legal/financial advice.

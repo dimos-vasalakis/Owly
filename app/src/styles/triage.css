@@ -172,6 +172,8 @@
 /* The offline sample button: four receipts ready to load, not an upload box. */
 .rc-drop--sample { border-style: solid; border-color: var(--border-strong); background: var(--surface); }
 .rc-drop--sample:hover { border-color: var(--brand); background: var(--surface); }
+.rc-drop--sample:disabled { cursor: progress; opacity: 0.7; }
+.rc-drop--sample:disabled:hover { border-color: var(--border-strong); }
 .rc-sample-stack { display: flex; margin-bottom: 0.5rem; }
 .rc-sample-stack span {
   display: grid;

@@ -35,6 +35,7 @@ export interface StackCopy {
   trapsCount: (n: number) => string;
   deadlineLabel: string;
   amountLabel: string;
+  requestedLabel: string;
   fromLabel: string;
   actionableHeading: string;
   informationalHeading: string;
@@ -116,6 +117,7 @@ const EN: StackCopy = {
   trapsCount: (n) => `${n} ${n === 1 ? 'warning' : 'warnings'} to check`,
   deadlineLabel: 'Deadline',
   amountLabel: 'Amount',
+  requestedLabel: 'Amount requested',
   fromLabel: 'From',
   actionableHeading: 'Needs you',
   informationalHeading: 'For your records',
@@ -127,7 +129,7 @@ const EN: StackCopy = {
   partLabel: (range, multi) => (multi ? `Parts ${range}` : `Part ${range}`),
   factPage: (page) => `p. ${page}`,
   summarizing: 'Summarising…',
-  summaryFailed: 'Could not summarise this document. Open the original pages.',
+  summaryFailed: 'Summary and scam check unavailable. Review the original pages or try again.',
   notSummarizedNote: (limit) => `Not summarised. Owly summarises the first ${limit} documents.`,
   keyPointsTitle: 'Key points',
   pagesToggle: (n) => `Page by page (${n})`,
@@ -196,6 +198,7 @@ const ES: StackCopy = {
   trapsCount: (n) => `${n} ${n === 1 ? 'aviso' : 'avisos'} por revisar`,
   deadlineLabel: 'Fecha límite',
   amountLabel: 'Importe',
+  requestedLabel: 'Importe solicitado',
   fromLabel: 'De',
   actionableHeading: 'Requiere su atención',
   informationalHeading: 'Para su archivo',
@@ -207,7 +210,7 @@ const ES: StackCopy = {
   partLabel: (range, multi) => (multi ? `Partes ${range}` : `Parte ${range}`),
   factPage: (page) => `pág. ${page}`,
   summarizing: 'Resumiendo…',
-  summaryFailed: 'No se pudo resumir este documento. Abra las páginas originales.',
+  summaryFailed: 'Resumen y detección de estafas no disponibles. Revise las páginas originales o inténtelo de nuevo.',
   notSummarizedNote: (limit) => `Sin resumir. Owly resume los primeros ${limit} documentos.`,
   keyPointsTitle: 'Puntos clave',
   pagesToggle: (n) => `Página por página (${n})`,
@@ -299,6 +302,7 @@ const EL: StackCopy = {
   trapsCount: (n) => `${n} ${n === 1 ? 'προειδοποίηση' : 'προειδοποιήσεις'} προς έλεγχο`,
   deadlineLabel: 'Προθεσμία',
   amountLabel: 'Ποσό',
+  requestedLabel: 'Ζητούμενο ποσό',
   fromLabel: 'Από',
   actionableHeading: 'Χρειάζονται την προσοχή σας',
   informationalHeading: 'Για το αρχείο σας',
@@ -310,7 +314,7 @@ const EL: StackCopy = {
   partLabel: (range, multi) => (multi ? `Μέρη ${range}` : `Μέρος ${range}`),
   factPage: (page) => `σελ. ${page}`,
   summarizing: 'Σύνοψη…',
-  summaryFailed: 'Δεν ήταν δυνατή η σύνοψη του εγγράφου. Ανοίξτε τις πρωτότυπες σελίδες.',
+  summaryFailed: 'Η σύνοψη και ο έλεγχος για απάτη δεν είναι διαθέσιμα. Δείτε τις αρχικές σελίδες ή δοκιμάστε ξανά.',
   notSummarizedNote: (limit) => `Χωρίς σύνοψη. Το Owly συνοψίζει τα πρώτα ${limit} έγγραφα.`,
   keyPointsTitle: 'Βασικά σημεία',
   pagesToggle: (n) => `Σελίδα προς σελίδα (${n})`,

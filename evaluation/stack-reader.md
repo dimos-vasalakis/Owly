@@ -36,13 +36,14 @@ checked card and receipt hand-off.
    under the same concurrency bound. Each returns a title, a summary, key
    points, one line per page, up to 8 facts and a risk rating. A fact is kept
    only if its value is printed in the document, and is moved to the page that
-   prints it. A `caution` or `scam` rating needs a concrete reason or is
-   dropped. Printed instructions to the AI replace the prose with a fixed
+   prints it. Missing risk levels fail validation. A missing explanation does
+   not downgrade a warning. Printed instructions to the AI replace the prose with a fixed
    warning and rate the document a scam.
 5. **Checked cards:** Up to 5 actionable documents also run through the
    existing `/api/extract` 3-pass trust engine.
-6. **Receipt hand-off:** Any `payment_demand` with an extracted amount, no
-   hostile flag and no scam rating unlocks **Check your receipt**, pre-filling
+6. **Receipt hand-off:** A `payment_demand` with an accepted card, one clear
+   requested amount, no hostile or high severity flag and a completed non-scam
+   assessment unlocks **Check your receipt**, pre-filling
    `TriageWorkspace` with the vetted notice. Scams are listed in a banner at the
    top of the results.
 

@@ -112,6 +112,9 @@ const UI = {
     compare: 'Line by line',
     sampleAdd: 'Add the four sample receipts',
     sampleHint: 'Offline sample: no OCR, no AI call',
+    sampleLiveHint: 'Real phone photos, read live',
+    sampleLoading: 'Opening the sample photos…',
+    sampleFailed: 'The sample receipts could not be loaded. Add your own photos instead.',
   },
   es: {
     empty: '¿Qué recibo paga este aviso?',
@@ -158,6 +161,9 @@ const UI = {
     compare: 'Línea por línea',
     sampleAdd: 'Añadir los cuatro recibos de muestra',
     sampleHint: 'Muestra sin conexión: sin OCR ni IA',
+    sampleLiveHint: 'Fotos reales de móvil, leídas en vivo',
+    sampleLoading: 'Abriendo las fotos de muestra…',
+    sampleFailed: 'No se pudieron cargar los recibos de muestra. Añada sus propias fotos.',
   },
   el: {
     empty: 'Ποια απόδειξη εξοφλεί αυτή την ειδοποίηση;',
@@ -204,6 +210,9 @@ const UI = {
     compare: 'Γραμμή προς γραμμή',
     sampleAdd: 'Προσθήκη των τεσσάρων δειγμάτων',
     sampleHint: 'Δείγμα εκτός σύνδεσης: χωρίς OCR και ΤΝ',
+    sampleLiveHint: 'Πραγματικές φωτογραφίες κινητού, ζωντανή ανάγνωση',
+    sampleLoading: 'Άνοιγμα των φωτογραφιών δείγματος…',
+    sampleFailed: 'Δεν ήταν δυνατή η φόρτωση των δειγμάτων. Προσθέστε δικές σας φωτογραφίες.',
   },
 } as const satisfies Record<CaseCopyLanguage, Record<string, string | ((...args: number[]) => string)>>;
 
@@ -668,6 +677,27 @@ export function TriageWorkspace({
     [dispatch, readFiles, ui],
   );
 
+  // The four sample receipt photos (B, C, D, E), read live like any upload.
+  const [samplesLoading, setSamplesLoading] = useState(false);
+  const addSampleReceipts = useCallback(async () => {
+    setSamplesLoading(true);
+    try {
+      const files = await Promise.all(
+        ['b', 'c', 'd', 'e'].map(async (code) => {
+          const res = await fetch(`/samples/receipt-${code}.jpg`);
+          if (!res.ok) throw new Error(`receipt-${code}.jpg: ${res.status}`);
+          return new File([await res.blob()], `receipt-${code}.jpg`, { type: 'image/jpeg' });
+        }),
+      );
+      addFiles(files);
+    } catch {
+      setStackNote(ui.sampleFailed);
+      setAnnouncement(ui.sampleFailed);
+    } finally {
+      setSamplesLoading(false);
+    }
+  }, [addFiles, ui]);
+
   const replaceWithFile = useCallback(
     (candidateId: string, file: File) => {
       aborts.current.get(candidateId)?.abort();
@@ -886,6 +916,25 @@ export function TriageWorkspace({
                   </span>
                   <span className="rc-drop-title">{ui.sampleAdd}</span>
                   <span className="rc-drop-hint">{ui.sampleHint}</span>
+                </button>
+              </li>
+            ) : null}
+            {livePhotoEnabled && state.candidates.length === 0 ? (
+              <li className="rc rc--add">
+                <button
+                  type="button"
+                  className="rc-drop rc-drop--sample"
+                  disabled={samplesLoading || (!billDoc && state.bill.status !== 'reading')}
+                  aria-busy={samplesLoading}
+                  onClick={() => void addSampleReceipts()}
+                >
+                  <span className="rc-sample-stack" aria-hidden="true">
+                    {['B', 'C', 'D', 'E'].map((id) => (
+                      <span key={id}>{id}</span>
+                    ))}
+                  </span>
+                  <span className="rc-drop-title">{ui.sampleAdd}</span>
+                  <span className="rc-drop-hint">{samplesLoading ? ui.sampleLoading : ui.sampleLiveHint}</span>
                 </button>
               </li>
             ) : null}

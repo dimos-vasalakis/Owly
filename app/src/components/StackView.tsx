@@ -4,7 +4,7 @@ import { formatIsoDate } from '../lib/ui-copy';
 import { findEvidence } from '../lib/verify';
 import { STACK_COPY } from '../lib/stack/copy';
 import { formatPageRange } from '../lib/stack/grouping';
-import { hasBlockingTrap, isHostileExtraction } from '../lib/stack/handoff';
+import { hasBlockingTrap, isHostileExtraction, requestedAmount } from '../lib/stack/handoff';
 import { STACK_MAX_ACTIONABLE } from '../lib/stack/types';
 import { STACK_MAX_SUMMARIZED } from '../lib/stack/types';
 import type {
@@ -136,10 +136,12 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
   const shown = new Set<string>();
   const facts: Array<{ label: string; value: string; page?: number }> = [];
   if (cardFacts.sender) facts.push({ label: copy.fromLabel, value: cardFacts.sender });
-  if (cardFacts.amount) facts.push({ label: copy.amountLabel, value: cardFacts.amount });
+  const payment = group.kind === 'payment_demand';
+  const amount = payment ? cardFacts.amount && requestedAmount(letter?.extraction)?.value : cardFacts.amount;
+  if (amount) facts.push({ label: payment ? copy.requestedLabel : copy.amountLabel, value: amount });
   if (cardFacts.deadline) facts.push({ label: copy.deadlineLabel, value: cardFacts.deadline });
   facts.forEach((f) => shown.add(f.value.toLowerCase()));
-  if (!scam && !blocked) {
+  if (!payment && !scam && !blocked) {
     for (const f of doc?.facts ?? []) {
       if (facts.length >= 6) break;
       if (shown.has(f.value.toLowerCase())) continue;
@@ -273,7 +275,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           </details>
         ) : null}
 
-        {letter?.status === 'ready' && letter.extraction ? (
+        {doc && !scam && letter?.status === 'ready' && letter.extraction ? (
           <div className="stack-letter-actions">
             <button type="button" className="btn btn--secondary" onClick={() => onOpenLetter(letter)}>
               {copy.openCard} <ArrowRightIcon size={15} />

@@ -9,6 +9,8 @@
     "evaluate": "node scripts/evaluate.ts",
     "intake": "node scripts/intake.ts",
     "build:web": "npm --prefix app run build",
+    "demo:kit": "node scripts/demo-kit.mjs",
+    "demo:check": "node scripts/build-vercel.mjs && node scripts/stack-acceptance.mjs && node scripts/triage-acceptance.mjs && npm run demo:kit",
     "smoke": "node scripts/smoke-web.mjs",
     "workflow": "node scripts/workflow-run.ts"
   },

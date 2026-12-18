@@ -1,35 +1,52 @@
-# Owly — Vet the notice. Triage the receipts. Same amount, wrong receipt.
+# Owly | Did we already pay this?
 
-**Owly vets confusing official notices for traps, triages candidate bank receipts in parallel against the printed lines, and only lets you export a reply while the paper supports it.**
+**24 pages. Two identical amounts. One payment reference that fits.**
 
-> **Live site (no-key sample demo):** [meetowly.com](https://meetowly.com)
->
-> **Demo cut (Decision 0005):** #17 (parallel triage engine), #10 (unified journey), #9 (20 physical benchmark photos), and #11 (live Fireworks benchmark + alternating parallel timing) are built and measured. Record only beats verified on the frozen UI, and cite exact sample sizes and post-fix provenance from `evaluation/cases/latest.md` (with `blind-run-1.md` preserved).
->
-> **No-key rehearsal path:** open `/app?sample=en-final-notice-north-quay` → **I already paid: check my receipts** → **Add the four sample receipts** → open **Demo kit** → **Swap B for decoy C** → **Restore B**. Every step there is sample playback with no OCR or model call, and the screen says so. `?mode=case` keeps the earlier single-pair flow. Add `?concurrency=1` to a live run to measure the same stack read one at a time.
+## Before recording
 
-## The 30-second pitch
+Run `npm --prefix app ci` and `npm run demo:check` from the repository root with Playwright Chromium available. The check uses local browser OCR, a stubbed upstream and sample playback, not credits. `npm run demo:kit` alone rebuilds `dist/owly-demo/`. Open that folder beside a clean desktop browser at [meetowly.com/app](https://meetowly.com/app). Confirm you are recording the intended build. Hide notifications, bookmarks, tokens and personal data. Use your own voice; show the speaker at the start and close.
 
-Your dad gets a scary final notice in English demanding €1,240. He speaks Greek and swears he already paid it—and in his camera roll are four or five receipts, two of them for exactly €1,240.
+**No printer needed.** Upload `01-household.pdf` and then **both** JPGs inside `02-receipts` via the receipt picker. These are photos of fictional paperwork, processed during the take. Transfer 1 is the decoy; transfer 2 is the match. Identify them by reference, not by screen position. The separate `extras` folder has a cropped receipt, a different month and a standalone email for Q&A. Do not mix the email with the housing receipts.
 
-First, Owly vets the notice on the actual printed ink: verified deadline, bank checksum, phone check, and instant Greek or Spanish reading locked to the English lines. Then you tap **I already paid** and drop his stack of receipts. Using Fireworks Ultra-Fast, Owly checks them in parallel in seconds: it blocks a cropped scan, rejects a wrong billing period, and catches a decoy where the bill's six digits appear—but as the **bank transaction ID**, while the actual **payment reference** is one digit off (`842719` vs. `842718`).
+Optional physical cold open: print just `optional-props.pdf` (three A4 sheets, single-sided, black and white, actual size). Put the notice over the two transfers. Reveal the two €1,240 lines, not the references. These are recreations for the camera, not the original photos. Never print the whole bundle. If filming a new upload, take a fresh, straight-on photo in diffuse light and rehearse with that exact file.
 
-Only the matching completed receipt unlocks a cautious English reply asking whether the payment was credited. Remove or swap that receipt, and the draft and approval disappear immediately. Nothing is ever sent automatically.
+## Human script • target 2:00
 
-## Why an owl (one line for the video)
+Use this as spoken copy, not as a claim about a real family. Keep the real wait visible or label time cuts. The deployed reader incurs model calls; rehearse once before recording. Use only fictional inputs. Check the current submission form for its time limit.
 
-Say it over the landing page's owl coin, at the start of beat 1 or before the Nexus close in beat 5. It takes about eight seconds:
+**0:00–0:12 • Face, then show the two photos side by side.**
 
-> “The owl is Athena's bird. Athens stamped it on its silver coins, and traders across the Mediterranean took those ‘owls’ on sight because the stamp vouched for the metal. Owly reads Greek and reads money, and its owl vouches only for what it can point to on the page.”
+> Imagine your dad sends you twenty-four pages and one question: “Do I have to pay this again?” He has two receipts for exactly twelve hundred and forty euros. Which would you send back?
 
-## The live take
+**0:12–0:30 • Upload the PDF. Keep the progress and actual timing on screen.**
 
-Use the [local setup](../README.md) and `node scripts/print-v3-demo-kit.ts --id-collision`. Photograph the fictional sheets (plus any cropped/decoy sheets for the stack). Keep both labels readable on screen. Rehearse with a new `--ref` value. Don't show secrets or real personal data.
+> This is Owly. I’m uploading fictional household paperwork for a live read. The browser reads the pages. Fireworks helps sort them into documents and identify what needs attention. Owly checks extracted values against the pages before showing them as facts.
 
-1. **The problem (0–12s):** Hold up the final notice and the stack of receipts. “My dad gets a final notice for €1,240 in English. He speaks Greek and has four receipts—two for the exact same amount. Which one belongs in the reply?”
-2. **Vet the notice + `EN · ES · ΕΛ` (12–28s):** Upload the notice. Show the verified facts anchored to the printed ink (and deterministic safety checks). Flip to **ΕΛ** or **ES** in place so dad can read the verdict immediately while tapping a fact still zooms to the English ink.
-3. **Parallel receipt triage via Fireworks Ultra-Fast (28–50s):** Tap **I already paid** (no re-upload) and drop the candidate receipts together. Show the parallel Fireworks Ultra-Fast run triaging the stack (on our 6-pair alternating timing test for bill + receipt at concurrency 2, bounded parallel cut median wall time from **3.08 s** sequential to **1.73 s** parallel, median per-pair delta `-1,385 ms` / ~1.78× faster; **1.66 s median** across 24 pairs at **$0.0021/case**): cropped receipt blocked, decoy C flagged with `842719` vs. `842718` (*“Right digits, wrong field — bank transaction ID, not payment reference”*), and matching receipt B isolated.
-4. **Evidence-gated reply + synchronous revocation (50–78s):** Inspect B's matching lines and open the cited English draft (*“It asks whether the payment was credited — only the issuer can confirm the balance”*). Approve without sending. Now remove/replace B with decoy C in one continuous shot: the draft and approval disappear **immediately**, before any new model response finishes. Restore B and review again; show print preview.
-5. **Proof + Nexus close (78–110s):** Flash the measured #11 live scoreboard (`evaluation/cases/latest.md`, post-fix rerun on 24 held-out pairs including 10 real phone-photo pairs / 20 photos, initial blind run preserved in `blind-run-1.md`): **0/16 false matches**, **7/8 (88%) eligible matches**, **16/16 safe abstentions**, **0 unsupported clauses**, **0/24 errors**, **1.66 s median**, **$0.0021/case** (`deepseek-v4p1-flash-1214-ultrafast`, `glm-5p3`) — vs. Rules-only (**3/16** false matches, fooled by prompt injection) and Single-prompt LLM (**1/8** eligible matches, **6/24** errors, **1** unsupported clause). Show one actual Nexus coding-agent contribution with a sanitized artifact and the registered model option. End with **“My favorite feature about Fireworks Nexus is…”** and an example the speaker can substantiate.
+**0:30–0:48 • Show the scam banner, page 16, then the page 9 notice.**
 
-Use human narration. Label any offline playback. Don't call a fixture run a live accuracy test. Live reading is local on macOS (one-page English bills and receipts, EUR for the demo). Keep **“Only the issuer can confirm your balance.”** visible throughout.
+> Here’s a parcel fee that looks like a scam. Owly tells us why and doesn’t offer a receipt check. But look at page nine: a housing charge, due January eighteenth. Dad thinks he’s paid. Let’s check.
+
+**0:48–1:12 • Choose Check your receipt, select both JPGs in one operation. Zoom in on the printed labels.**
+
+> We don’t need to upload the notice again. The transfers are checked in parallel. Same recipient. Same amount. And both show eight-four-two-seven-one-nine. But here those digits are the bank’s transaction ID. The actual payment reference ends in eight. On this other receipt, it ends in nine. That’s the one we need.
+
+**1:12–1:30 • Inspect the cited reply, review it, then Remove the matching receipt in one continuous shot.**
+
+> Owly asks whether the payment was credited. It can’t prove the balance is settled. I’ve reviewed this reply. Now watch what happens if I remove the evidence. The draft disappears, and so does my approval. Nothing was sent.
+
+**1:30–1:42 • Cut to `proof-reader.png`, then `proof-receipts.png`. These report earlier live runs, not this take.**
+
+> Five inputs, five runs each. We found the notice every time. In a separate post-fix rerun we caught seven of eight matches, with no false matches in sixteen negative cases.
+
+**1:42–end • Show a sanitized, real coding-agent artifact, then the speaker.**
+
+> We used [actual coding agent] with [registered Nexus model option] to [specific task]. My favorite feature about Fireworks Nexus is [feature you used]. For example, [what you did with it and the test that showed the result].
+
+Replace every bracket before recording. For example, if you used Nexus Auto to debug extraction, show the actual failing input, change and passing regression. Runtime calls alone do not demonstrate coding-agent use. End on the example, not a generic thank-you.
+
+## Take checklist
+
+- Rehearse the **whole** path. Live grouping varies. Do not promise eight documents, a fixed time or a specific order. Check the banner, requested amount, reference and date against the PDF. Do not narrate any result the screen does not support.
+- If OCR abstains, show the retake state. If the service fails, use a clearly labelled **previous live recording**. For a separate **offline sample playback** start local Vite without a key, open `/app?sample=en-final-notice-north-quay`, choose **I already paid**, add the four samples, review, then **Demo kit → Swap B for decoy C**. Do not substitute playback for the required real run.
+- For a short cut, drop the proof cards and physical intro first. Keep the input, wrong field, withdrawal and concrete Nexus close. Record at 1080p, zoom on the digits, add accurate captions and check playback on a phone.
+- Before submission: check [official instructions](https://ultra-fast-buildathon.fireworks.ai/what-to-submit), verify public links signed out, disclose AI assistance, collect each builder's private redacted Usage and Savings screenshots and readiness, save a timestamped copy and verify the entry shows submitted.
