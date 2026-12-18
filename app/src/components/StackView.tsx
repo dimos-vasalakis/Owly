@@ -310,9 +310,15 @@ export function StackView({
   const isRunning = stage === 'reading' || stage === 'classifying' || stage === 'extracting';
   const documentCount = actionable.length + informational.length;
   const photos = snapshot.inputKind === 'images';
-  const pageName = (page: number) => (photos ? copy.photoLabel(page) : copy.pageLabel(String(page), false));
+  const pasted = snapshot.inputKind === 'text';
+  const pageName = (page: number) =>
+    photos ? copy.photoLabel(page) : pasted ? copy.partLabel(String(page), false) : copy.pageLabel(String(page), false);
   const rangeName = (pages: readonly number[]) =>
-    photos && pages.length === 1 ? copy.photoLabel(pages[0]) : copy.pageLabel(formatPageRange(pages), pages.length > 1);
+    photos && pages.length === 1
+      ? copy.photoLabel(pages[0])
+      : pasted
+        ? copy.partLabel(formatPageRange(pages), pages.length > 1)
+        : copy.pageLabel(formatPageRange(pages), pages.length > 1);
 
   // Likely scams, for the banner at the top.
   const scams = [...actionable.map((a) => a.group), ...informational].filter((g) => {
@@ -531,7 +537,7 @@ export function StackView({
                 key={group.id}
                 group={group}
                 summary={summaries[group.id]}
-                letter={null}
+                letter={snapshot.records.find((r) => r.group.id === group.id) ?? null}
                 copy={copy}
                 language={language}
                 pageName={pageName}

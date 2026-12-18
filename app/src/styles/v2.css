@@ -352,6 +352,63 @@ body:has(main[data-view='result']) .topbar-inner {
   background: var(--success-soft);
 }
 
+/* One way in: paste text, or drop or add photos and PDFs, in one sheet. */
+.inbox {
+  display: grid;
+  margin-top: var(--s-3);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+  transition: border-color var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+}
+
+.inbox:focus-within {
+  border-color: var(--text);
+}
+
+.inbox:has(textarea:focus-visible) {
+  box-shadow: var(--shadow-paper), var(--focus);
+}
+
+.intake[data-drag='true'] .inbox {
+  border-style: dashed;
+  border-color: var(--text);
+  background: var(--highlight-soft);
+}
+
+.inbox textarea {
+  width: 100%;
+  min-height: 11rem;
+  padding: var(--s-5) var(--s-5) var(--s-3);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-serif);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.inbox textarea:focus-visible {
+  outline: none;
+}
+
+.inbox-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-top: 1px solid var(--border);
+}
+
+.inbox-hint {
+  margin-right: auto;
+  color: var(--text-3);
+  font-size: var(--text-sm);
+}
+
 /* Paste composer (primary when photo reading is off). */
 .composer {
   display: grid;

@@ -8,6 +8,7 @@ import type { StackError, StackPageKind } from './types.ts';
 
 export interface StackCopy {
   backHome: string;
+  backToOverview: string;
   backToStack: (pageRange: string, multi: boolean) => string;
   cancel: string;
   languageLabel: string;
@@ -42,6 +43,7 @@ export interface StackCopy {
   noDocumentsBody: string;
   tryAgain: string;
   photoLabel: (n: number) => string;
+  partLabel: (range: string, multi: boolean) => string;
   factPage: (page: number) => string;
   summarizing: string;
   summaryFailed: string;
@@ -66,6 +68,7 @@ export interface StackCopy {
 
 const EN: StackCopy = {
   backHome: 'New check',
+  backToOverview: 'Summary and pages',
   backToStack: (range, multi) => (multi ? `Back to documents · Pages ${range}` : `Back to documents · Page ${range}`),
   cancel: 'Stop reading',
   languageLabel: 'Overview language',
@@ -121,6 +124,7 @@ const EN: StackCopy = {
   noDocumentsBody: 'Every page was filler: covers, blank pages or ads.',
   tryAgain: 'Start a new check',
   photoLabel: (n) => `Photo ${n}`,
+  partLabel: (range, multi) => (multi ? `Parts ${range}` : `Part ${range}`),
   factPage: (page) => `p. ${page}`,
   summarizing: 'Summarising…',
   summaryFailed: 'Could not summarise this document. Open the original pages.',
@@ -144,6 +148,7 @@ const EN: StackCopy = {
 
 const ES: StackCopy = {
   backHome: 'Nueva revisión',
+  backToOverview: 'Resumen y páginas',
   backToStack: (range, multi) => (multi ? `Volver a los documentos · Págs. ${range}` : `Volver a los documentos · Pág. ${range}`),
   cancel: 'Detener lectura',
   languageLabel: 'Idioma del resumen',
@@ -199,6 +204,7 @@ const ES: StackCopy = {
   noDocumentsBody: 'Todas las páginas eran relleno: portadas, páginas en blanco o publicidad.',
   tryAgain: 'Empezar una nueva revisión',
   photoLabel: (n) => `Foto ${n}`,
+  partLabel: (range, multi) => (multi ? `Partes ${range}` : `Parte ${range}`),
   factPage: (page) => `pág. ${page}`,
   summarizing: 'Resumiendo…',
   summaryFailed: 'No se pudo resumir este documento. Abra las páginas originales.',
@@ -215,12 +221,14 @@ const ES: StackCopy = {
     switch (e.code) {
       case 'too_many_pdf_pages':
         return { message: `Este PDF tiene ${e.actual} páginas. El lector de pilas admite hasta ${e.limit}.`, recovery: [`Divide el PDF en partes de ${e.limit} páginas o menos y vuelve a intentarlo.`] };
+      case 'text_too_long':
+        return { message: `Este texto equivale a unas ${e.actual} páginas. Owly lee hasta ${e.limit} páginas de texto pegado.`, recovery: ['Pega el texto en partes más cortas y vuelve a intentarlo.'] };
       case 'too_many_images':
         return { message: `Elegiste ${e.actual} fotos. El lector de pilas admite hasta ${e.limit} a la vez.`, recovery: [`Elige ${e.limit} fotos o menos y vuelve a intentarlo.`] };
       case 'invalid_file':
         return e.limit
           ? { message: `Este PDF ocupa ${e.actual} MB. El lector de pilas admite PDF de hasta ${e.limit} MB.`, recovery: ['Divide el PDF en partes más pequeñas y vuelve a intentarlo.'] }
-          : { message: 'Owly no pudo usar este archivo. No se ha adivinado nada.', recovery: ['Elige un PDF, o de 2 a 12 fotos JPEG o PNG.'] };
+          : { message: 'Owly no pudo usar este archivo. No se ha adivinado nada.', recovery: ['Elige un PDF, o de 1 a 12 fotos JPEG o PNG.'] };
       case 'rate_limited':
         return { message: 'Owly está leyendo muchas cartas desde esta conexión, así que no se leyó nada. No se ha adivinado nada.', recovery: ['Espera un minuto y vuelve a intentarlo.', 'O usa una de las cartas de ejemplo.'] };
       case 'live_disabled':
@@ -243,6 +251,7 @@ const ES: StackCopy = {
 
 const EL: StackCopy = {
   backHome: 'Νέος έλεγχος',
+  backToOverview: 'Σύνοψη και σελίδες',
   backToStack: (range, multi) => (multi ? `Πίσω στα έγγραφα · Σελ. ${range}` : `Πίσω στα έγγραφα · Σελ. ${range}`),
   cancel: 'Διακοπή ανάγνωσης',
   languageLabel: 'Γλώσσα σύνοψης',
@@ -298,6 +307,7 @@ const EL: StackCopy = {
   noDocumentsBody: 'Όλες οι σελίδες ήταν περιττές: εξώφυλλα, κενές σελίδες ή διαφημίσεις.',
   tryAgain: 'Έναρξη νέου ελέγχου',
   photoLabel: (n) => `Φωτογραφία ${n}`,
+  partLabel: (range, multi) => (multi ? `Μέρη ${range}` : `Μέρος ${range}`),
   factPage: (page) => `σελ. ${page}`,
   summarizing: 'Σύνοψη…',
   summaryFailed: 'Δεν ήταν δυνατή η σύνοψη του εγγράφου. Ανοίξτε τις πρωτότυπες σελίδες.',
@@ -314,12 +324,14 @@ const EL: StackCopy = {
     switch (e.code) {
       case 'too_many_pdf_pages':
         return { message: `Αυτό το PDF έχει ${e.actual} σελίδες. Η ανάγνωση στοίβας δέχεται έως ${e.limit}.`, recovery: [`Χωρίστε το PDF σε τμήματα έως ${e.limit} σελίδων και δοκιμάστε ξανά.`] };
+      case 'text_too_long':
+        return { message: `Το κείμενο αντιστοιχεί σε περίπου ${e.actual} σελίδες. Το Owly διαβάζει έως ${e.limit} σελίδες επικολλημένου κειμένου.`, recovery: ['Επικολλήστε το κείμενο σε μικρότερα τμήματα και δοκιμάστε ξανά.'] };
       case 'too_many_images':
         return { message: `Επιλέξατε ${e.actual} φωτογραφίες. Η ανάγνωση στοίβας δέχεται έως ${e.limit} μαζί.`, recovery: [`Επιλέξτε έως ${e.limit} φωτογραφίες και δοκιμάστε ξανά.`] };
       case 'invalid_file':
         return e.limit
           ? { message: `Αυτό το PDF είναι ${e.actual} MB. Η ανάγνωση στοίβας δέχεται PDF έως ${e.limit} MB.`, recovery: ['Χωρίστε το PDF σε μικρότερα τμήματα και δοκιμάστε ξανά.'] }
-          : { message: 'Το Owly δεν μπόρεσε να χρησιμοποιήσει αυτό το αρχείο. Τίποτα δεν μαντεύτηκε.', recovery: ['Επιλέξτε ένα PDF ή 2 έως 12 φωτογραφίες JPEG ή PNG.'] };
+          : { message: 'Το Owly δεν μπόρεσε να χρησιμοποιήσει αυτό το αρχείο. Τίποτα δεν μαντεύτηκε.', recovery: ['Επιλέξτε ένα PDF ή 1 έως 12 φωτογραφίες JPEG ή PNG.'] };
       case 'rate_limited':
         return { message: 'Το Owly διαβάζει πολλές επιστολές από αυτή τη σύνδεση, οπότε δεν διαβάστηκε τίποτα. Τίποτα δεν μαντεύτηκε.', recovery: ['Περιμένετε ένα λεπτό και δοκιμάστε ξανά.', 'Ή χρησιμοποιήστε μία από τις επιστολές-δείγματα.'] };
       case 'live_disabled':

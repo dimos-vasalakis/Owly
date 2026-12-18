@@ -28,7 +28,8 @@ import { countMeaningfulChars, pdfTextItemsToLines, shouldUsePdfTextLayer } from
 import { formatPageRange, groupClassifiedPages } from '../app/src/lib/stack/grouping.ts';
 import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount } from '../app/src/lib/stack/handoff.ts';
 import { StackCapError } from '../app/src/lib/stack/pdf-reader.ts';
-import { createFetchExtractLetter, createFetchSummarizeDocument, groupPages, runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
+import { createFetchExtractLetter, createFetchSummarizeDocument, documentToOpen, groupPages, runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
+import { splitTextIntoPages } from '../app/src/lib/stack/text-pages.ts';
 import type { SummarizeDocumentFn } from '../app/src/lib/stack/pipeline.ts';
 import { validateStackClassifyModelOutput } from '../scripts/lib/stack-classify.ts';
 import { containsToken, groundFacts, normalizeForMatch, validateStackSummaryOutput } from '../scripts/lib/stack-summarize.ts';
@@ -989,4 +990,154 @@ test('POST /api/stack/summarize on live-server: grounds facts and enforces the b
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
   assert.ok(vercelApiMod.ROUTES.has('/api/stack/summarize'));
+});
+
+/* ------------------------------------------------------------------------- */
+/* 8. One way in: pasted text, a lone document opens directly                */
+/* ------------------------------------------------------------------------- */
+
+test('pasted text: one part when short, page-sized parts at paragraph breaks when long', () => {
+  assert.deepEqual(splitTextIntoPages('   '), []);
+  const short = splitTextIntoPages('Amount Due: $340.00\r\n\r\nPayment Deadline: January 15, 2027');
+  assert.equal(short.length, 1);
+  assert.equal(short[0].label, 'Text');
+  assert.equal(short[0].source, 'text');
+  assert.equal(short[0].text, 'Amount Due: $340.00\n\nPayment Deadline: January 15, 2027');
+
+  const paragraph = (n: number) => `Clause ${n}. ${'The tenant keeps the flat clean. '.repeat(20).trim()}`;
+  const long = Array.from({ length: 12 }, (_, i) => paragraph(i + 1)).join('\n\n');
+  const parts = splitTextIntoPages(long, 1_500);
+  assert.ok(parts.length > 1);
+  assert.deepEqual(parts.map((p) => p.index), parts.map((_, i) => i + 1));
+  assert.equal(parts[1].label, 'Part 2');
+  assert.ok(parts.every((p) => p.text.length <= 1_500), 'no part over the size');
+  assert.ok(parts.every((p) => /^Clause \d+\./.test(p.text)), 'parts start at a paragraph');
+  assert.equal(parts.map((p) => p.text).join('\n\n'), long, 'nothing is lost or reordered');
+
+  const wall = 'x'.repeat(4_000);
+  assert.deepEqual(splitTextIntoPages(wall, 1_500).map((p) => p.text.length), [1_500, 1_500, 1_000]);
+});
+
+const summaryOk: SummarizeDocumentFn = async (pages) => ({
+  ok: true,
+  response: { summary: readyDoc(`Doc ${pages[0].index}`), meta: { routed_model: 'auto-fast', latency_ms: 1, cost_usd: 0 } },
+});
+
+test('one way in: pasted text is read like a page; a lone payment request opens directly with its receipt check', async () => {
+  const classified: number[][] = [];
+  const snap = await runStackPipeline(
+    { kind: 'text', text: noticeFixture.source.text },
+    {
+      classifyBatch: async (batch) => {
+        classified.push(batch.map((p) => p.index));
+        return classifyAll(batch, [1]);
+      },
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+      summarizeDocument: summaryOk,
+    },
+  );
+  assert.equal(snap.stage, 'done');
+  assert.equal(snap.sourceName, 'Pasted text');
+  assert.equal(snap.inputKind, 'text');
+  assert.deepEqual(classified, [[1]]);
+  assert.equal(snap.telemetry.textPages, 1);
+  assert.equal(snap.telemetry.ocrPages, 0);
+  const lone = documentToOpen(snap);
+  assert.ok(lone, 'the only document opens straight away');
+  assert.equal(lone.group.kind, 'payment_demand');
+  assert.equal(lone.canCheckReceipt, true);
+});
+
+test('one way in: a lone record gets its own checked card (never a receipt check); several documents stay on the overview', async () => {
+  const dummyPdf = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'stack.pdf', { type: 'application/pdf' });
+  const informationalOnly = (batch: readonly { index: number }[]) => ({
+    ok: true as const,
+    response: {
+      pages: batch.map((p) => ({ index: p.index, kind: 'informational' as const, language: 'en' as const, why: 'Receipt', continues_previous: false })),
+      meta: { routed_model: 'auto-fast', latency_ms: 1, cost_usd: 0 },
+    },
+  });
+  let extracts = 0;
+  const lone = await runStackPipeline(
+    { kind: 'pdf', file: dummyPdf },
+    {
+      readPdf: pdfReaderFor(fakeReadPages(1, [])),
+      classifyBatch: async (batch) => informationalOnly(batch),
+      extractLetter: async () => {
+        extracts++;
+        return { ok: true, result: noticeFixture.result };
+      },
+      summarizeDocument: summaryOk,
+    },
+  );
+  assert.equal(extracts, 1);
+  assert.equal(lone.records.length, 1);
+  assert.equal(lone.records[0].status, 'ready');
+  assert.equal(lone.records[0].canCheckReceipt, false, 'only a payment request can offer a receipt check');
+  assert.equal(documentToOpen(lone)?.group.id, lone.informational[0].id);
+
+  extracts = 0;
+  const several = await runStackPipeline(
+    { kind: 'pdf', file: dummyPdf },
+    {
+      readPdf: pdfReaderFor(fakeReadPages(2, [])),
+      classifyBatch: async (batch) => informationalOnly(batch),
+      extractLetter: async () => {
+        extracts++;
+        return { ok: true, result: noticeFixture.result };
+      },
+      summarizeDocument: summaryOk,
+    },
+  );
+  assert.equal(several.informational.length, 2);
+  assert.equal(extracts, 0, 'records in a stack are summarised, not checked');
+  assert.equal(several.records.length, 0);
+  assert.equal(documentToOpen(several), null);
+});
+
+test('one way in: a lone scam stays on the overview, where the warning leads', async () => {
+  const snap = await runStackPipeline(
+    { kind: 'text', text: noticeFixture.source.text },
+    {
+      classifyBatch: async (batch) => classifyAll(batch, [1]),
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+      summarizeDocument: async (pages) => ({
+        ok: true,
+        response: { summary: readyDoc(`Doc ${pages[0].index}`, 'scam'), meta: { routed_model: 'auto-fast', latency_ms: 1, cost_usd: 0 } },
+      }),
+    },
+  );
+  assert.equal(snap.stage, 'done');
+  assert.equal(snap.actionable[0].canCheckReceipt, false);
+  assert.equal(documentToOpen(snap), null);
+});
+
+test('one way in: without a finished summary a lone document stays on the overview; over-long pastes are refused before any model call', async () => {
+  const snap = await runStackPipeline(
+    { kind: 'text', text: noticeFixture.source.text },
+    {
+      classifyBatch: async (batch) => classifyAll(batch, [1]),
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+      summarizeDocument: async () => ({ ok: false, code: 'rate_limited' }),
+    },
+  );
+  assert.equal(snap.stage, 'done');
+  assert.equal(snap.actionable[0].status, 'ready');
+  assert.equal(documentToOpen(snap), null, 'its scam check never ran');
+
+  let calls = 0;
+  const huge = await runStackPipeline(
+    { kind: 'text', text: Array.from({ length: 70 }, (_, i) => `Clause ${i}. ${'x'.repeat(2_900)}`).join('\n\n') },
+    {
+      classifyBatch: async (batch) => {
+        calls++;
+        return classifyAll(batch, []);
+      },
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+      summarizeDocument: summaryOk,
+    },
+  );
+  assert.equal(huge.error?.code, 'text_too_long');
+  assert.equal(huge.error?.actual, 70);
+  assert.equal(calls, 0);
 });

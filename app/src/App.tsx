@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExtractStep } from './lib/extract';
-import { extract, resolveExtraction } from './lib/extract';
+import { extract, liveStatus, resolveExtraction } from './lib/extract';
 import { APP_SAMPLES, NOTICE_FIXTURE_ID } from './lib/fixtures';
 import type { ExtractionResult, IntakeInput } from './lib/types';
 import { createNoticeHandoffPayload } from './lib/case/handoff';
@@ -18,8 +18,8 @@ import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
 import { useDisplayPrefs } from './hooks/useDisplayPrefs';
 import { DaylightSky } from './components/design/DaylightSky';
 import { Landing } from './components/landing/Landing';
-import { PHOTO_INTAKE } from './lib/browser-ocr';
-import { runStackPipeline } from './lib/stack/pipeline';
+import { BROWSER_OCR, PHOTO_INTAKE } from './lib/browser-ocr';
+import { documentToOpen, runStackPipeline, stackSourceName } from './lib/stack/pipeline';
 import { loadSampleStack } from './lib/stack/sample';
 import { STACK_COPY } from './lib/stack/copy';
 import { buildCaseBillFromStackLetter } from './lib/stack/handoff';
@@ -128,7 +128,7 @@ function initialStackSnapshot(input: StackInput): StackProgressSnapshot {
   const totalPages = input.kind === 'images' ? input.files.length : 0;
   return {
     stage: 'reading',
-    sourceName: input.kind === 'pdf' ? input.file.name || 'Document.pdf' : `${input.files.length} photos`,
+    sourceName: stackSourceName(input),
     inputKind: input.kind,
     totalPages,
     pages: [],
@@ -137,6 +137,7 @@ function initialStackSnapshot(input: StackInput): StackProgressSnapshot {
     informational: [],
     irrelevant: [],
     summaries: {},
+    records: [],
     telemetry: {
       totalPages,
       pagesRead: 0,
@@ -280,6 +281,39 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     if (runIdRef.current === runId) setView({ name: 'result', runId, result });
   }
 
+  // Asked once per visit: is live reading switched on here?
+  const liveCheck = useRef<Promise<boolean> | null>(null);
+  function liveReading(): Promise<boolean> {
+    liveCheck.current ??= liveStatus().then((status) => {
+      // A failed check is asked again next time, not remembered for the visit.
+      if (!status.available) liveCheck.current = null;
+      return status.available;
+    });
+    return liveCheck.current;
+  }
+
+  /**
+   * Pasted text takes the same way in as photos and PDFs: the reader sorts it,
+   * summarises it and opens it. A known sample letter still plays back
+   * offline, and without live reading the text card explains what is missing.
+   */
+  // Ask early, so a paste does not wait on the check.
+  useEffect(() => {
+    if (BROWSER_OCR) void liveReading();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function readText(text: string) {
+    const sample = resolveExtraction({ kind: 'text', text }).origin?.mode === 'fixture';
+    // Same rule as the intake's one box: the hosted reader (browser OCR build) with live reading on.
+    if (sample || !BROWSER_OCR) return run({ kind: 'text', text });
+    const before = runIdRef.current;
+    const live = await liveReading();
+    // The user started something else while we asked: leave it alone.
+    if (runIdRef.current !== before) return;
+    return live ? runStack({ kind: 'text', text }) : run({ kind: 'text', text });
+  }
+
   async function runPhoto(file: File) {
     const photoStartedAt = performance.now();
     const { runId, onStep } = beginRun();
@@ -328,6 +362,12 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     stackRequest.current = null;
     const doneState: StackViewState = { name: 'stack', runId, input, snapshot: finalSnapshot };
     latestStackRef.current = doneState;
+    // One document: open it straight onto its own checked page.
+    const lone = documentToOpen(finalSnapshot);
+    if (lone) {
+      openStackLetter(doneState, lone, { lone: true });
+      return;
+    }
     setView((prev) => (prev.name === 'stack' && prev.runId === runId ? doneState : prev));
   }
 
@@ -335,11 +375,18 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     stackRequest.current?.abort();
   }
 
-  function openStackLetter(stackState: StackViewState, letter: StackLetterResult) {
+  function openStackLetter(stackState: StackViewState, letter: StackLetterResult, opts: { lone?: boolean } = {}) {
     if (!letter.extraction) return;
     clearPhoto();
     const pageRange = formatPageRange(letter.group.pages);
     const multi = letter.group.pages.length > 1;
+    const { sourceName } = stackState.snapshot;
+    const where =
+      stackState.input.kind === 'text'
+        ? multi ? `${sourceName} · Parts ${pageRange}` : sourceName
+        : stackState.input.kind === 'images' && stackState.input.files.length === 1
+          ? sourceName
+          : `${sourceName} · ${multi ? `Pages ${pageRange}` : `Page ${pageRange}`}`;
     const firstPage = stackState.snapshot.pages.find((p) => p.index === letter.group.startPage);
     // Label the source clearly with the page number(s) so evidence links point back to the stack page.
     const extraction: ExtractionResult =
@@ -348,7 +395,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
             ...letter.extraction,
             source: {
               ...letter.extraction.source,
-              label: `${stackState.snapshot.sourceName} · ${multi ? `Pages ${pageRange}` : `Page ${pageRange}`}`,
+              label: where,
             },
           }
         : letter.extraction;
@@ -373,7 +420,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       photo,
       fromStack: stackState,
       stackLetter: letter,
-      backLabel: STACK_COPY.en.backToStack(pageRange, multi),
+      backLabel: opts.lone ? STACK_COPY.en.backToOverview : STACK_COPY.en.backToStack(pageRange, multi),
     });
   }
 
@@ -563,7 +610,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
         <div className="ws-main">
           <main id="main" data-view={view.name}>
             {view.name === 'intake' ? <Intake
-              onText={(text) => void run({ kind: 'text', text })}
+              onText={(text) => void readText(text)}
               onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
               onPhoto={PHOTO_INTAKE ? (file) => void runPhoto(file) : undefined}
               onStack={(input) => void runStack(input)}

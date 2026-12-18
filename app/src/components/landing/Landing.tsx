@@ -233,7 +233,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
 
           <Rise now delay={0.15} className="mt-7 max-w-[40rem]">
             <p className="text-[1.1875rem] leading-[1.55] text-ink-2">
-              Drop a letter, a 60-page PDF or a pile of photos. Owly summarises each document page by page, flags scams and traps,
+              Paste an email, or drop a letter, a 60-page PDF or a pile of photos. Owly summarises each document page by page, flags scams and traps,
               and when something asks you to pay, checks which of your receipts already did. Every fact is marked on the printed line.
             </p>
           </Rise>

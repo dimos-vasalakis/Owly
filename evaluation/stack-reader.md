@@ -55,6 +55,8 @@ Fireworks network latency.
 | **(c)** `samples/stack/photos/*` | 5 photos (3 filler + 2 synthetic notices) | 5 images across 2 parallel Tesseract WASM workers | **1,822 ms (1.8 s)** | 2 notices need you (North Quay payment + Maple Harbor appeal), 3 filler pages; receipt hand-off offered on the payment notice |
 | **(d)** `samples/stack/household-paperwork-24p.pdf` (also `/samples/owly-sample-stack.pdf`) | 24-page household bundle: tenancy (2–4), statement (5–8), rent notice (9), terms (10–15), parcel scam (16), insurance renewal (17–18), receipt (19), energy statement (21–22), 4 filler pages | 24 text-layer pages | **219 ms (0.2 s)** | 8 documents, 3 need you; scam banner names page 16 and its card offers no receipt check; page 9 offers **Check your receipt**; renewal rated caution; tenancy summarised page by page with facts tied to pages 2–4; axe 0 (desktop & mobile) |
 
+**(e) One way in:** the pasted invoice email (Cascade Cloud Services, $340.00 due January 15, 2027) opens straight onto its own page as a payment request with **Already paid this?**; a single photo of the North Quay notice opens onto its page with the photo; a single photo of a bank transfer receipt opens onto its page as a record, with no receipt check, and **Summary and pages** returns to the overview.
+
 ## Screenshots
 
 - Desktop (1280×800): [`evaluation/screenshots/stack-overview-desktop.png`](screenshots/stack-overview-desktop.png)

@@ -360,12 +360,15 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid }: { re
           ) : null}
           {head ? trapList : null}
           <ul className="facts">
-            <FactChip label={card.urgency === 'file_only' ? copy.facts.date : copy.facts.deadline}
-              value={date ?? (card.deadline.evidence ? null : copy.noDate)}
-              verified={!!byId.get('deadline')?.span && !!date}
-              meta={passed ? copy.passed : days !== null ? copy.relative(days) : null}
-              metaTone={passed ? 'danger' : card.urgency === 'act_now' ? 'danger' : undefined}
-              srTarget="the deadline" active={activeId === 'deadline'} onSelect={() => onEvidence('deadline')} copy={copy} />
+            {/* A receipt or a record has nothing to act by: no empty date row. */}
+            {card.urgency === 'file_only' && !card.deadline.date && !card.deadline.evidence ? null : (
+              <FactChip label={card.urgency === 'file_only' ? copy.facts.date : copy.facts.deadline}
+                value={date ?? (card.deadline.evidence ? null : copy.noDate)}
+                verified={!!byId.get('deadline')?.span && !!date}
+                meta={passed ? copy.passed : days !== null ? copy.relative(days) : null}
+                metaTone={passed ? 'danger' : card.urgency === 'act_now' ? 'danger' : undefined}
+                srTarget="the deadline" active={activeId === 'deadline'} onSelect={() => onEvidence('deadline')} copy={copy} />
+            )}
             {card.amounts.map((amount, i) => (
               <FactChip key={i} label={amount.label} value={amount.value} srTarget={amount.label.toLowerCase()}
                 verified={!!byId.get(`amount-${i}`)?.span && amount.value !== null}
@@ -399,7 +402,8 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid }: { re
             </details>
           ) : null}
           <div className="tools">
-            <WorkflowPanel envelope={toEnvelope(result)} />
+            {/* The guided reply is for letters that ask something of you. */}
+            {card.urgency === 'file_only' ? null : <WorkflowPanel envelope={toEnvelope(result)} />}
             <ExportGate card={card} report={report} source={source} />
           </div>
         </article>
