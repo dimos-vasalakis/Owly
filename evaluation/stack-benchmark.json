@@ -1,0 +1,337 @@
+{
+ "site": "https://meetowly.com",
+ "measured": "2026-12-18",
+ "runsPerInput": 5,
+ "results": {
+  "text30": [
+   {
+    "ms": 18386,
+    "screen": "overview",
+    "load": 10.3,
+    "cost": 0.0299,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 7
+   },
+   {
+    "ms": 8529,
+    "screen": "overview",
+    "load": 12.3,
+    "cost": 0.021,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 10196,
+    "screen": "overview",
+    "load": 12.7,
+    "cost": 0.0219,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 7771,
+    "screen": "overview",
+    "load": 12.9,
+    "cost": 0.0192,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 8366,
+    "screen": "overview",
+    "load": 13.4,
+    "cost": 0.0194,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   }
+  ],
+  "scanned30": [
+   {
+    "ms": 12065,
+    "screen": "overview",
+    "load": 12,
+    "cost": 0.0189,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 12117,
+    "screen": "overview",
+    "load": 11.5,
+    "cost": 0.0199,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 14199,
+    "screen": "overview",
+    "load": 11,
+    "cost": 0.0178,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 17783,
+    "screen": "overview",
+    "load": 10.4,
+    "cost": 0.0177,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 17299,
+    "screen": "overview",
+    "load": 10.3,
+    "cost": 0.0178,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   }
+  ],
+  "bundle": [
+   {
+    "ms": 11127,
+    "screen": "overview",
+    "load": 7.5,
+    "cost": 0.0302,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 10584,
+    "screen": "overview",
+    "load": 11.5,
+    "cost": 0.0292,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 9644,
+    "screen": "overview",
+    "load": 12.8,
+    "cost": 0.0266,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 8829,
+    "screen": "overview",
+    "load": 12.9,
+    "cost": 0.0286,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 8849,
+    "screen": "overview",
+    "load": 13.4,
+    "cost": 0.0283,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   }
+  ],
+  "photos": [
+   {
+    "ms": 27035,
+    "screen": "overview",
+    "load": 8.9,
+    "cost": 0.0085,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   },
+   {
+    "ms": 35328,
+    "screen": "overview",
+    "load": 9.1,
+    "cost": 0.0092,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   },
+   {
+    "ms": 32765,
+    "screen": "overview",
+    "load": 8.8,
+    "cost": 0.0105,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   },
+   {
+    "ms": 33334,
+    "screen": "overview",
+    "load": 9.2,
+    "cost": 0.0114,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   },
+   {
+    "ms": 31267,
+    "screen": "overview",
+    "load": 10,
+    "cost": 0.0098,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   }
+  ],
+  "invoice": [
+   {
+    "ms": 5299,
+    "screen": "document",
+    "load": 5.6,
+    "cost": 0.0037,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "payment notice"
+   },
+   {
+    "ms": 5212,
+    "screen": "document",
+    "load": 8.6,
+    "cost": 0.0055,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice"
+   },
+   {
+    "ms": 5745,
+    "screen": "document",
+    "load": 10.3,
+    "cost": 0.0062,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice (invoice)"
+   },
+   {
+    "ms": 6279,
+    "screen": "document",
+    "load": 12.3,
+    "cost": null,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice"
+   },
+   {
+    "ms": 4286,
+    "screen": "document",
+    "load": 12.8,
+    "cost": null,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice / invoice reminder"
+   }
+  ]
+ }
+}

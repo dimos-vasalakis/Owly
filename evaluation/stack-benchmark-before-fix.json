@@ -1,0 +1,288 @@
+{
+ "site": "https://meetowly.com",
+ "measured": "2026-12-18",
+ "note": "Before the amount-check fix (PR #37). text30, bundle and invoice ran as three parallel processes; scanned30 and photos ran alone, one at a time. No load was recorded for these runs.",
+ "results": {
+  "text30": [
+   {
+    "ms": 9561,
+    "screen": "overview",
+    "cost": 0.0199,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 10702,
+    "screen": "overview",
+    "cost": 0.0211,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 8585,
+    "screen": "overview",
+    "cost": 0.0172,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 9869,
+    "screen": "overview",
+    "cost": 0.0209,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 7557,
+    "screen": "overview",
+    "cost": 0.0187,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   }
+  ],
+  "bundle": [
+   {
+    "ms": 10138,
+    "screen": "overview",
+    "cost": 0.0323,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 9948,
+    "screen": "overview",
+    "cost": 0.03,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 9218,
+    "screen": "overview",
+    "cost": 0.0283,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 10363,
+    "screen": "overview",
+    "cost": 0.0289,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   },
+   {
+    "ms": 10848,
+    "screen": "overview",
+    "cost": 0.0257,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": true,
+     "falseScams": 0
+    },
+    "documents": 12
+   }
+  ],
+  "invoice": [
+   {
+    "ms": 4113,
+    "screen": "document",
+    "cost": 0.0022,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice / invoice reminder"
+   },
+   {
+    "ms": 6167,
+    "screen": "document",
+    "cost": 0.0064,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice / invoice"
+   },
+   {
+    "ms": 6192,
+    "screen": "document",
+    "cost": 0.0052,
+    "score": {
+     "noticeFound": false,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice"
+   },
+   {
+    "ms": 5686,
+    "screen": "document",
+    "cost": 0.0056,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice (invoice)"
+   },
+   {
+    "ms": 4206,
+    "screen": "document",
+    "cost": 0.0037,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null
+    },
+    "title": "Payment notice / invoice reminder"
+   }
+  ],
+  "scanned30": [
+   {
+    "ms": 8498,
+    "screen": "overview",
+    "cost": 0.0175,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 8985,
+    "screen": "overview",
+    "cost": 0.0167,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 9519,
+    "screen": "overview",
+    "cost": 0.0195,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 9032,
+    "screen": "overview",
+    "cost": 0.0173,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   },
+   {
+    "ms": 8534,
+    "screen": "overview",
+    "cost": 0.0194,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 9
+   }
+  ],
+  "photos": [
+   {
+    "ms": 10017,
+    "screen": "overview",
+    "cost": 0.0093,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 4
+   },
+   {
+    "ms": 10532,
+    "screen": "overview",
+    "cost": 0.009,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   },
+   {
+    "ms": 11533,
+    "screen": "overview",
+    "cost": 0.0092,
+    "score": {
+     "noticeFound": true,
+     "wrongOffers": 0,
+     "scamFlagged": null,
+     "falseScams": 0
+    },
+    "documents": 3
+   }
+  ]
+ }
+}

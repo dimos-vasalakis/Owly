@@ -20,8 +20,9 @@ import { cn } from '../../lib/cn';
  * Then: how it works, the benchmark, a receipt you can test, what it will
  * never do.
  *
- * Every figure is copied from README.md's benchmark table (38 synthetic
- * letters, run live 2026-12-16). Every receipt is a sample from the app
+ * Every figure is copied from an evaluation report linked under the
+ * benchmark: letters (2026-12-16, also README.md's table), receipts
+ * (2026-12-17) and the document reader (2026-12-18). Every receipt is a sample from the app
  * (tests/case-fixtures.ts). Do not round, restate or invent numbers here.
  */
 
@@ -99,13 +100,15 @@ const RECEIPTS: Receipt[] = [
   },
 ];
 
-/* ---------- Proof: evaluation/benchmark/latest.md (16 Dec) and evaluation/cases/latest.md (17 Dec) ---------- */
+/* ---------- Proof: evaluation/benchmark/latest.md (16 Dec), evaluation/cases/latest.md (17 Dec), evaluation/stack-benchmark.md (18 Dec) ---------- */
 
 const PROOF = [
   { value: '17/17', label: 'Expected traps caught', vs: 'Plain model call: 13/15' },
   { value: '0/16', label: 'Wrong receipts approved', vs: 'One prompt: 1/16 · Rules only: 3/16' },
   { value: '7/8', label: 'Right receipt found', vs: 'One prompt: 1/8 · Rules only: 2/8' },
   { value: '1.73 s', label: 'Bill and receipt read in parallel', vs: 'One after the other: 3.08 s' },
+  { value: '25/25', label: 'Payment notice found', vs: 'PDFs, a bundle, photos, an email · No wrong receipt check in 20 piles' },
+  { value: '9.6 s', label: '24-page bundle read and summarised', vs: 'Median of 5 · Scam flagged 5/5' },
 ] as const;
 
 const NEVER = [
@@ -431,7 +434,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             </h2>
           </Rise>
           <Rise delay={0.1}>
-            <dl className="mt-14 grid gap-px overflow-hidden rounded-[18px] bg-ink/10 shadow-[0_0_0_1px_rgba(13,22,38,0.1)] sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="mt-14 grid gap-px overflow-hidden rounded-[18px] bg-ink/10 shadow-[0_0_0_1px_rgba(13,22,38,0.1)] sm:grid-cols-2 lg:grid-cols-3">
               {PROOF.map((p) => (
                 <div key={p.label} className="flex flex-col bg-white p-6 sm:p-7">
                   <dt className="mt-3 text-[1rem] font-medium">{p.label}</dt>
@@ -443,14 +446,21 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
           </Rise>
           <Rise delay={0.2}>
             <p className="mt-8 max-w-[46rem] text-[0.9375rem] leading-[1.6] text-ink-3">
-              38 synthetic letters and 24 held-out bill and receipt pairs, 10 of them phone photos. Timing is the median of 6 alternating
-              pairs on Fireworks Ultra-Fast. Where the plain call does better, the reports show it:{' '}
+              38 synthetic letters and 24 held-out bill and receipt pairs, 10 of them phone photos, read with Apple Vision on a Mac. Here,
+              your browser reads photos: 71 of 73 key facts on the same photos, against Vision&rsquo;s 72. Receipt timing is the median of
+              6 alternating pairs on Fireworks Ultra-Fast. The document reader ran 5 synthetic inputs 5 times each on this site, scored
+              from the screen; photos take longer, because your device reads them (5 photos: 33 s on a busy laptop). Where the plain call
+              does better, the reports show it:{' '}
               <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/benchmark/latest.md`}>
                 letters
               </a>
               ,{' '}
               <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/cases/latest.md`}>
                 receipts
+              </a>
+              ,{' '}
+              <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/stack-benchmark.md`}>
+                document reader
               </a>
               .
             </p>
