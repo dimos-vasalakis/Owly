@@ -4,7 +4,8 @@
  * Follows the concurrency, abort-safety, progressive callback, and telemetry
  * design of `app/src/lib/case/read-batch.ts`:
  *   1. Reads PDF pages (text layer fast-path + bounded 2–3 worker OCR pool for
- *      scanned pages) or 2..12 uploaded photos in parallel.
+ *      scanned pages), 1..12 uploaded photos, or pasted text cut into
+ *      page-sized parts.
  *   2. Pipelines page classification (`POST /api/stack/classify`) in batches of
  *      5 pages with bounded concurrency (6–8 parallel model calls) so pages are
  *      classified while later OCR pages are still running.
