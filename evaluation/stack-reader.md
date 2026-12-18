@@ -65,6 +65,9 @@ Fireworks network latency.
 
 ## Live on meetowly.com (real Fireworks, 2026-12-18)
 
+Single runs, from before the [live benchmark](stack-benchmark.md) (5 runs per
+input, medians) and its amount-check fix.
+
 Headless Chromium on an M-series Mac (a "roomy" device: one photo gets 3 OCR
 workers) against the deployed site, one run each,
 timed from the click (or file choice) to the finished screen. The model's share

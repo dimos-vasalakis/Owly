@@ -112,6 +112,8 @@ Errors are excluded from these rates and listed separately in the report: 2 for 
 
 Reproduce with `node scripts/benchmark.ts --live`, with the live proxy running.
 
+**Document reader, live on meetowly.com** ([report](evaluation/stack-benchmark.md), 2026-12-18): 5 inputs (a 30-page PDF with the notice on page 17, the same PDF with that page scanned, a 24-page bundle with a scam, 5 phone photos, a pasted invoice email), 5 runs each. The payment notice was found in **25/25** runs, and in the 20 multi-document runs no receipt check was offered on anything else; the bundle's scam was flagged **5/5**; the 24-page bundle took a median **9.6 s**; 5 photos took a median 32.8 s, read on a busy laptop. Reproduce with `node scripts/stack-benchmark.mjs`.
+
 ## Why this is not another document summarizer
 
 Three things separate it from every tool that reads your mail for you:
@@ -348,7 +350,7 @@ Two routes. `/` is the landing page and `/app` is the product. Deep links such a
 - **Mascot:** a pixel-art white owl on a 21 x 22 grid (`app/src/components/design/owl-art.ts`, drawn by `OwlMascot.tsx`): stepped ear tufts, a facial disc, amber eyes, flat bands of white-to-lavender shading. Everything moves in whole pixels: it blinks, its pupils step toward the pointer, and in the app's top bar it shows the run: reading while working, a one-pixel bob while it waits for you, narrowed eyes on a refusal, a happy squint and hop when done. The nav icon (`OwlMark`), the favicon and `docs/img/owl.svg` use the same grid.
 - **Type:** Instrument Serif for headlines, Geist for the interface, Geist Mono only for verified digits. Self-hosted through `@fontsource`.
 - **App shell:** a top bar on the sky with a three-step stepper (Vet the notice → Check receipts → Review the reply) over one near-white window. Receipts are cards with their own status, digit diff and timer, followed by a run ledger, the side-by-side evidence and the reply review.
-- **Landing:** the editorial headline with the owl beside the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, three stages with real app crops, the benchmark as four headline numbers linking the full reports, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
+- **Landing:** the editorial headline with the owl beside the words and the highlighter drawn across "fine print", a product window with the sample notice, highlighter-tape ribbons of the checks, three stages with real app crops, the benchmark as six headline numbers linking the full reports, a till that prints the receipt you pick, and the refusals. Built with Tailwind and Motion.
 - **Accessibility:** high contrast drops the sky for black, white and yellow; the letter always stays on white paper. axe reports 0 violations on the landing page at 390 and 1440 px, on the app in `scripts/a11y-audit.mjs`, and through the whole journey in `scripts/triage-acceptance.mjs`.
 
 ## Credits
