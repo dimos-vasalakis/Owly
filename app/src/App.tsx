@@ -11,7 +11,7 @@ import { AppHeader, type JourneyProgress, type JourneyStep, type OwlStatus } fro
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
 import { ResultView } from './components/ResultView';
-import { StackView } from './components/StackView';
+import { StackDocumentSection, StackView } from './components/StackView';
 import { CaseWorkspace } from './components/case/CaseWorkspace';
 import { TriageWorkspace, type NoticeSource, type TriagePhase } from './components/triage/TriageWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
@@ -208,6 +208,8 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   // The document open on its own page inside the stack overview; kept while a
   // checked card or receipt check is open, so Back lands on that document.
   const [stackDocId, setStackDocId] = useState<string | null>(null);
+  // The overview row a checked card or receipt check was opened from, so Back focuses it.
+  const stackReturnId = useRef<string | null>(null);
   // One receipt check per vetted notice. It stays mounted (hidden) while the
   // notice is on screen, so stepping back and forward keeps the receipts,
   // the selection and any approval, and never re-reads a photo.
@@ -240,6 +242,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     stackRequest.current = null;
     latestStackRef.current = null;
     setStackDocId(null);
+    stackReturnId.current = null;
   }
 
   useEffect(() => () => {
@@ -258,6 +261,14 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     }
     previousView.current = view.name;
     const id = requestAnimationFrame(() => {
+      // Back on the overview from a checked card or receipt check: land on that document's row.
+      const row = view.name === 'stack' && stackReturnId.current ? document.getElementById(`doc-${stackReturnId.current}`) : null;
+      const open = row?.querySelector<HTMLElement>('[data-open-doc]');
+      if (row && open) {
+        row.scrollIntoView({ block: 'center' });
+        open.focus({ preventScroll: true });
+        return;
+      }
       // A kept receipt check may sit hidden in the page; focus the visible view's heading.
       const headings = document.querySelectorAll<HTMLElement>('[data-view-heading]');
       [...headings].find((h) => !h.closest('[hidden]'))?.focus({ preventScroll: true });
@@ -369,7 +380,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     // One document: open it straight onto its own checked page.
     const lone = documentToOpen(finalSnapshot);
     if (lone) {
-      setStackDocId(lone.group.id);
+      stackReturnId.current = lone.group.id;
       openStackLetter(doneState, lone, { lone: true });
       return;
     }
@@ -425,7 +436,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       photo,
       fromStack: stackState,
       stackLetter: letter,
-      backLabel: opts.lone ? STACK_COPY.en.backToOverview : STACK_COPY.en.backToStack(pageRange, multi),
+      backLabel: opts.lone ? STACK_COPY.en.backToAll : STACK_COPY.en.backToStack(pageRange, multi),
     });
   }
 
@@ -629,8 +640,14 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                 snapshot={view.snapshot}
                 onRestart={home}
                 onCancel={cancelStack}
-                onOpenLetter={(letter) => openStackLetter(view, letter)}
-                onCheckReceipt={(letter) => void openStackReceiptCheck(view, letter, view)}
+                onOpenLetter={(letter) => {
+                  stackReturnId.current = letter.group.id;
+                  openStackLetter(view, letter);
+                }}
+                onCheckReceipt={(letter) => {
+                  stackReturnId.current = letter.group.id;
+                  void openStackReceiptCheck(view, letter, view);
+                }}
                 openDocId={stackDocId}
                 onOpenDoc={setStackDocId}
               />
@@ -643,6 +660,13 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                 photo={view.photo}
                 photoStartedAt={view.photoStartedAt}
                 backLabel={view.backLabel}
+                extra={view.fromStack && view.stackLetter ? (() => {
+                  // One page per document: its summary and pages sit under the checked card.
+                  const latest = latestStackRef.current;
+                  const snap = (latest && latest.runId === view.fromStack.runId ? latest : view.fromStack).snapshot;
+                  const letter = view.stackLetter;
+                  return <StackDocumentSection letter={letter} summary={snap.summaries[letter.group.id]} snapshot={snap} />;
+                })() : undefined}
                 onRestart={() => {
                   if (view.fromStack) {
                     clearPhoto();

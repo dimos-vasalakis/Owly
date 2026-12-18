@@ -8,7 +8,7 @@ import type { StackError, StackPageKind } from './types.ts';
 
 export interface StackCopy {
   backHome: string;
-  backToOverview: string;
+  summaryAndPages: string;
   backToStack: (pageRange: string, multi: boolean) => string;
   cancel: string;
   languageLabel: string;
@@ -72,7 +72,7 @@ export interface StackCopy {
 
 const EN: StackCopy = {
   backHome: 'New check',
-  backToOverview: 'Summary and pages',
+  summaryAndPages: 'Summary and pages',
   backToStack: (range, multi) => (multi ? `Back to documents · Pages ${range}` : `Back to documents · Page ${range}`),
   cancel: 'Stop reading',
   languageLabel: 'Overview language',
@@ -156,7 +156,7 @@ const EN: StackCopy = {
 
 const ES: StackCopy = {
   backHome: 'Nueva revisión',
-  backToOverview: 'Resumen y páginas',
+  summaryAndPages: 'Resumen y páginas',
   backToStack: (range, multi) => (multi ? `Volver a los documentos · Págs. ${range}` : `Volver a los documentos · Pág. ${range}`),
   cancel: 'Detener lectura',
   languageLabel: 'Idioma del resumen',
@@ -263,7 +263,7 @@ const ES: StackCopy = {
 
 const EL: StackCopy = {
   backHome: 'Νέος έλεγχος',
-  backToOverview: 'Σύνοψη και σελίδες',
+  summaryAndPages: 'Σύνοψη και σελίδες',
   backToStack: (range, multi) => (multi ? `Πίσω στα έγγραφα · Σελ. ${range}` : `Πίσω στα έγγραφα · Σελ. ${range}`),
   cancel: 'Διακοπή ανάγνωσης',
   languageLabel: 'Γλώσσα σύνοψης',

@@ -18,7 +18,7 @@ import type {
   CaseFactField,
   CaseFactTypedValue,
 } from '../case/types.ts';
-import type { StackLetterResult, StackReadPage } from './types.ts';
+import type { StackDocumentSummary, StackLetterResult, StackReadPage, StackSummaryState } from './types.ts';
 import { formatPageRange } from './grouping.ts';
 
 /** True when an extraction result triggered hostile/prompt-injection flags. */
@@ -44,6 +44,21 @@ export function requestedAmount(result: ExtractionResult | undefined) {
     }
   }
   return found.size === 1 ? [...found.values()][0] : null;
+}
+
+/**
+ * The stack summary that may sit under a document's checked card: only a
+ * finished one, never for a scam, printed AI instructions, a hostile card or a
+ * card blocked by a high-severity warning (the warning must stand alone).
+ */
+export function summaryUnderCard(
+  letter: Pick<StackLetterResult, 'group' | 'extraction'>,
+  state: StackSummaryState | undefined,
+): StackDocumentSummary | null {
+  const doc = state?.status === 'ready' ? state.summary ?? null : null;
+  if (!doc || doc.injection_detected || doc.risk.level === 'scam') return null;
+  if (letter.group.injectionDetected || isHostileExtraction(letter.extraction) || hasBlockingTrap(letter.extraction)) return null;
+  return doc;
 }
 
 /** True when an extraction result has a high-severity trap (matches ResultView blocking rules). */

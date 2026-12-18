@@ -351,19 +351,18 @@ try {
     if (vp.name === 'desktop') {
       // The overview is compact: no key points or page-by-page on a row.
       assert.equal(await page.locator('.stack-letter[data-mode="row"] .stack-points, .stack-letter[data-mode="row"] .stack-pages').count(), 0);
-      assert.equal(await page.getByRole('button', { name: /Open checked card/ }).count(), 0, 'the checked card lives on the document page');
-      // Open the notice on its own page, then its checked card, and come back to that page.
+      assert.equal(await page.getByRole('button', { name: /Open checked card/ }).count(), 0, 'no second hop on the overview');
+      // Open on a document that needs you lands straight on its checked card, with its summary underneath.
       await page.locator('.stack-letter[data-kind="payment_demand"]').getByRole('button', { name: /^Open:/ }).click();
-      const docPage = page.locator('.stack[data-view="document"]');
-      await docPage.waitFor({ timeout: 5_000 });
-      assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1', 'focus moves to the document heading');
-      await page.getByRole('button', { name: /Open checked card/ }).click();
-      await page.getByRole('button', { name: /Back to documents · Page 17/ }).waitFor({ timeout: 5_000 });
+      await page.locator('#card-title').waitFor({ timeout: 5_000 });
+      const section = page.getByRole('region', { name: 'Summary and pages' });
+      assert.match(await section.innerText(), /Check whether you already paid/);
+      assert.deepEqual(await axeViolations(page), [], 'checked card with summary axe');
+      await page.screenshot({ path: join(outDir, 'stack-checked-card-desktop.png'), fullPage: true });
       await page.getByRole('button', { name: /Back to documents · Page 17/ }).click();
-      await docPage.waitFor({ timeout: 5_000 });
-      await page.getByRole('button', { name: 'All documents' }).click();
       await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
-      assert.match(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''), /^Open:/, 'focus returns to the row');
+      await page.waitForFunction(() => /^Open:/.test(document.activeElement?.getAttribute('aria-label') ?? ''), null, { timeout: 2_000 });
+      assert.match(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''), /Final payment notice/, 'focus returns to the row it came from');
 
       // Receipt matching hand-off opens TriageWorkspace pre-filled with the notice
       await page.getByRole('button', { name: /Check your receipt/ }).click();
@@ -484,8 +483,14 @@ try {
     if (vp.name === 'desktop') await page.screenshot({ path: join(outDir, 'stack-document-page-desktop.png'), fullPage: true });
     await page.getByRole('button', { name: 'All documents' }).click();
     await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
-    // A document's own page still warns about the scam elsewhere in the pile, and opens it.
+    // Open on the notice: its checked card, with the multi-document summary underneath.
     await notice.getByRole('button', { name: /^Open:/ }).click();
+    await page.locator('#card-title').waitFor({ timeout: 5_000 });
+    assert.equal(await page.getByRole('region', { name: 'Summary and pages' }).count(), 1);
+    await page.getByRole('button', { name: /Back to documents · Page 9/ }).click();
+    await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
+    // A record's own page still warns about the scam elsewhere in the pile, and opens it.
+    await tenancy.getByRole('button', { name: /^Open:/ }).click();
     const noticePage = page.locator('.stack[data-view="document"]');
     await noticePage.getByTestId('stack-scam-banner').getByRole('button', { name: /Page 16/ }).click();
     await page.locator('.stack-letter[data-mode="page"][data-risk="scam"]').waitFor({ timeout: 5_000 });
@@ -559,7 +564,8 @@ try {
     assert.match(await page.locator('main').innerText(), /Cascade Cloud Services/);
     assert.match(await page.locator('main').innerText(), /340\.00/);
     assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 1, 'payment request offers the receipt check');
-    assert.equal(await page.getByRole('button', { name: /Summary and pages/ }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: 'All documents' }).count(), 1);
+    assert.equal(await page.getByRole('region', { name: 'Summary and pages' }).count(), 1, 'the summary sits under the checked card');
     assert.deepEqual(await axeViolations(page), [], 'fixture (e) pasted text axe');
     await page.screenshot({ path: join(outDir, 'one-way-in-text.png') });
     await page.getByRole('button', { name: /I already paid/ }).click();
@@ -581,13 +587,14 @@ try {
     assert.match(await page.locator('main').innerText(), /Harborview Bank|transfer receipt/i);
     assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 0, 'a receipt never offers a receipt check');
     await page.screenshot({ path: join(outDir, 'one-way-in-receipt.png') });
-    await page.getByRole('button', { name: /Summary and pages/ }).click();
-    // A lone document comes back to its own page, with everything on it.
-    await page.locator('.stack[data-stage="done"][data-view="document"]').waitFor({ timeout: 5_000 });
-    assert.match(await page.locator('.stack-letter').innerText(), /For your records/i);
-    assert.equal(await page.getByRole('button', { name: /Open checked card/ }).count(), 1);
     await page.getByRole('button', { name: 'All documents' }).click();
-    assert.equal(await page.locator('.stack-letter[data-mode="row"]').count(), 1);
+    // A lone document comes back to its one row on the overview, and Open returns to its checked card.
+    await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
+    const loneRow = page.locator('.stack-letter[data-mode="row"]');
+    assert.equal(await loneRow.count(), 1);
+    assert.match(await loneRow.innerText(), /For your records/i);
+    await loneRow.getByRole('button', { name: /^Open:/ }).click();
+    await page.locator('#card-title').waitFor({ timeout: 5_000 });
     assert.deepEqual(errors, [], 'fixture (e) page errors');
     await page.close();
   }

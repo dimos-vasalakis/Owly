@@ -630,3 +630,17 @@
     justify-content: center;
   }
 }
+
+/* A document's stack summary under its checked card: one page per document. */
+.stack-doc-section {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--border);
+}
+.stack-doc-section-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text);
+}

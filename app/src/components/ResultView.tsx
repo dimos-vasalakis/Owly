@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ExtractionResult, Trap, VerifiedSpan } from '../lib/types';
 import type { PhotoEvidence } from '../lib/photo';
 import { findEvidence, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify';
@@ -50,6 +50,8 @@ interface ResultProps {
   onSample: () => void;
   /** Offered only when this notice can hand off to receipt triage. */
   onAlreadyPaid?: () => void;
+  /** Shown under a checked letter, e.g. the stack's summary and page-by-page lines. */
+  extra?: ReactNode;
 }
 
 /** "I already paid": the bridge from a vetted notice to receipt triage. */
@@ -68,7 +70,7 @@ function AlreadyPaid({ copy, onAlreadyPaid }: { copy: UiCopy; onAlreadyPaid?: ()
   );
 }
 
-export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel, onSample, onAlreadyPaid }: ResultProps) {
+export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel, onSample, onAlreadyPaid, extra }: ResultProps) {
   const photoPath = photoStartedAt !== undefined;
   if (result.kind === 'failure') {
     const offer = result.readingFailed || (result.origin?.mode !== 'fixture' &&
@@ -78,7 +80,7 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel
         onRestart={onRestart} backLabel={backLabel} onSample={offer ? onSample : undefined} />
     );
   }
-  if (!photoPath) return <TextResult result={result} photo={photo} onRestart={onRestart} backLabel={backLabel} onAlreadyPaid={onAlreadyPaid} />;
+  if (!photoPath) return <TextResult result={result} photo={photo} onRestart={onRestart} backLabel={backLabel} onAlreadyPaid={onAlreadyPaid} extra={extra} />;
 
   const gate = photoGate(result);
   if (!gate.show) {
@@ -306,7 +308,7 @@ function BlockedResult({ result, photo, onRestart, backLabel }: { result: CardRe
 
 /* Text path: the full verified card ---------------------------------------- */
 
-function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void; backLabel?: string; onAlreadyPaid?: () => void }) {
+function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid, extra }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void; backLabel?: string; onAlreadyPaid?: () => void; extra?: ReactNode }) {
   const { card, report, source } = result;
   const traps = useMemo(() => checkedTraps(source,
     // Samples carry no server scan; run the same deterministic trap code locally.
@@ -401,6 +403,7 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid }: { re
               </div>
             </details>
           ) : null}
+          {extra}
           <div className="tools">
             {/* The guided reply is for letters that ask something of you. */}
             {card.urgency === 'file_only' ? null : <WorkflowPanel envelope={toEnvelope(result)} />}
