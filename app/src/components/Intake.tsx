@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent } from 'react';
+import type { ChangeEvent, ClipboardEvent, DragEvent, FormEvent, KeyboardEvent } from 'react';
 import { APP_SAMPLES, NOTICE_FIXTURE_ID } from '../lib/fixtures';
+import { BROWSER_OCR } from '../lib/browser-ocr';
 import { liveStatus } from '../lib/extract';
 import type { LiveStatus } from '../lib/extract';
 import { PHOTO_ACCEPT, validatePhotoFile } from '../lib/photo';
@@ -72,6 +73,9 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
     }
   }
   const stackSample = Boolean(onStack && photoMode && live?.available);
+  // One way in: with live reading on, text, one photo, many photos and PDFs
+  // all go through the same reader. Without it, the samples still play back.
+  const oneWayIn = Boolean(onStack && BROWSER_OCR && live?.available);
 
   useEffect(() => {
     let alive = true;
@@ -149,6 +153,17 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
         onStack({ kind: 'pdf', file });
         return;
       }
+      if (oneWayIn && onStack) {
+        const problem = validatePhotoFile(file);
+        if (problem) {
+          clearPhoto();
+          setPhotoProblem(problem);
+          return;
+        }
+        clearPhoto();
+        onStack({ kind: 'images', files: [file] });
+        return;
+      }
       if (onPhoto) {
         selectPhotoFile(file);
         return;
@@ -216,6 +231,48 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
 
   const toggle = (next: Exclude<Drawer, null>) => setDrawer((d) => (d === next ? null : next));
 
+  // A screenshot or photo pasted into the box is read like a dropped file.
+  // Text wins: Word or Outlook can put an image beside the text they copy.
+  function onPasteFiles(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(event.clipboardData.files);
+    if (files.length === 0 || event.clipboardData.getData('text/plain').trim()) return;
+    event.preventDefault();
+    handleFiles(files);
+  }
+
+  const inbox = (
+    <form className="inbox" onSubmit={submit} aria-label="Hand Owly a document">
+      <label htmlFor="letter-text" className="sr-only">The letter or document</label>
+      <textarea
+        id="letter-text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKeyDown}
+        onPaste={onPasteFiles}
+        placeholder="Paste the text here, or drop photos or a PDF…"
+        aria-describedby="inbox-hint live-line"
+      />
+      <div className="inbox-bar">
+        <label className="btn btn--ghost file-trigger">
+          <CameraIcon size={16} /> Add photos or a PDF
+          <input
+            ref={photoInputRef}
+            type="file"
+            multiple
+            accept={`${STACK_ACCEPT},.txt,.md,text/plain`}
+            aria-label="Upload photo or PDF"
+            onChange={onPhotoInput}
+          />
+        </label>
+        <span className="inbox-hint" id="inbox-hint">One page or sixty</span>
+        <button type="submit" className="btn btn--primary" disabled={!canSubmit}>
+          Read it
+          <ArrowRightIcon size={16} />
+        </button>
+      </div>
+    </form>
+  );
+
   const composer = (
     <form className="composer" onSubmit={submit} aria-label="Paste a letter">
       <label htmlFor="letter-text" className="composer-label">The letter or document</label>
@@ -264,12 +321,16 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
           {photoMode ? <>Hand Owly <span className="hl">the paperwork</span></> : <>Drop or paste <span className="hl">the document</span></>}
         </h1>
         <p className="intake-lead">
-          {photoMode
-            ? 'A letter, a long PDF or a pile of photos. Owly summarises every document page by page, flags scams and traps, and checks your receipts against anything that asks you to pay.'
+          {oneWayIn
+            ? 'A letter, an email, a long PDF or a pile of photos. Owly reads it, flags scams and traps, and when something asks you to pay, checks your receipts.'
+            : photoMode
+            ? 'A letter, a long PDF or a pile of photos. Owly summarises each document page by page, flags scams and traps, and checks your receipts against anything that asks you to pay.'
             : 'See what it says, what to do and by when, and check your receipts against anything that asks you to pay. Every fact is marked on the page.'}
         </p>
 
-        {photoMode && photoFile && photoPreviewUrl ? (
+        {oneWayIn ? (
+          inbox
+        ) : photoMode && photoFile && photoPreviewUrl ? (
           <section className="confirm" aria-labelledby="photo-confirm-title">
             <div className="confirm-frame">
               <img className="confirm-img" src={photoPreviewUrl} alt="Preview of the page you chose" />
@@ -339,7 +400,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
         <button type="button" className="drawer-link" aria-expanded={drawer === 'samples'} aria-controls="drawer-samples" onClick={() => toggle('samples')}>
           Try a sample letter <ChevronDownIcon size={14} />
         </button>
-        {photoMode ? (
+        {photoMode && !oneWayIn ? (
           <button type="button" className="drawer-link" aria-expanded={drawer === 'paste'} aria-controls="drawer-paste" onClick={() => toggle('paste')}>
             Paste text <ChevronDownIcon size={14} />
           </button>
@@ -364,7 +425,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
         </ul>
       </div>
 
-      {photoMode ? (
+      {photoMode && !oneWayIn ? (
         <div id="drawer-paste" className="drawer" hidden={drawer !== 'paste'}>
           {composer}
         </div>

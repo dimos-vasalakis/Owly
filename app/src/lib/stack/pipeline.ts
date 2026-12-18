@@ -50,6 +50,7 @@ import type {
 import { groupClassifiedPages } from './grouping.ts';
 import { canOfferReceiptCheck, isHostileExtraction } from './handoff.ts';
 import { StackCapError, readImagesInBrowser, readPdfInBrowser } from './pdf-reader.ts';
+import { splitTextIntoPages } from './text-pages.ts';
 import type { BrowserStackReadOptions } from './pdf-reader.ts';
 
 export const STACK_DEFAULT_OCR_CONCURRENCY = 2;
@@ -234,6 +235,13 @@ export function createFetchExtractLetter(fetchImpl: typeof fetch = fetch): Extra
   };
 }
 
+/** What the reader calls its input: the PDF's or photo's file name, "Pasted text", or "5 photos". */
+export function stackSourceName(input: StackInput): string {
+  if (input.kind === 'pdf') return input.file.name || 'Document.pdf';
+  if (input.kind === 'text') return input.name || 'Pasted text';
+  return input.files.length === 1 ? input.files[0].name || 'Photo' : `${input.files.length} photos`;
+}
+
 /** Shape check on what the server sent back, so a malformed reply fails one document instead of the stack. */
 function isSummarizeResponse(body: unknown): body is StackSummarizeResponse {
   if (!body || typeof body !== 'object') return false;
@@ -328,10 +336,7 @@ export async function runStackPipeline(
   const readPdf = options.readPdf ?? readPdfInBrowser;
   const readImages = options.readImages ?? readImagesInBrowser;
 
-  const sourceName =
-    input.kind === 'pdf'
-      ? input.file.name || 'Document.pdf'
-      : `${input.files.length} photos`;
+  const sourceName = stackSourceName(input);
 
   const startedAt = now();
   let stage: StackStage = 'reading';
@@ -340,6 +345,7 @@ export async function runStackPipeline(
   const classifications: Record<number, StackPageClassification> = {};
   let actionable: StackLetterResult[] = [];
   let informational: StackLetterGroup[] = [];
+  let records: StackLetterResult[] = [];
   let irrelevant: Array<{ index: number; label: string; why: string }> = [];
   const summaries: Record<string, StackSummaryState> = {};
   let fatalError: StackError | null = null;
@@ -353,8 +359,8 @@ export async function runStackPipeline(
 
   const buildTelemetry = (): StackTelemetry => {
     const pages = Array.from(pagesByIndex.values());
-    const textPages = pages.filter((p) => p.source === 'pdf-text').length;
-    const ocrPages = pages.filter((p) => p.source !== 'pdf-text').length;
+    const textPages = pages.filter((p) => p.source === 'pdf-text' || p.source === 'text').length;
+    const ocrPages = pages.length - textPages;
     const paymentCount = actionable.filter((a) => a.group.kind === 'payment_demand').length;
     const documents = [...actionable.map((a) => a.group), ...informational];
     const scamCount = documents.filter((g) => {
@@ -399,6 +405,7 @@ export async function runStackPipeline(
     informational: [...informational],
     irrelevant: [...irrelevant],
     summaries: Object.fromEntries(Object.entries(summaries).map(([k, v]) => [k, { ...v }])),
+    records: records.map((r) => ({ ...r })),
     telemetry: buildTelemetry(),
     error: fatalError,
   });
@@ -414,7 +421,7 @@ export async function runStackPipeline(
       fatalError = {
         code: 'invalid_file',
         message: 'No photos were selected.',
-        recovery: ['Choose 2 to 12 JPEG or PNG photos, or drop a PDF.'],
+        recovery: ['Choose 1 to 12 JPEG or PNG photos, or drop a PDF.'],
       };
       emit();
       return snapshot();
@@ -438,7 +445,7 @@ export async function runStackPipeline(
         return snapshot();
       }
     }
-  } else if (input.file.size > STACK_MAX_PDF_BYTES) {
+  } else if (input.kind === 'pdf' && input.file.size > STACK_MAX_PDF_BYTES) {
     stage = 'error';
     fatalError = {
       code: 'invalid_file',
@@ -449,7 +456,7 @@ export async function runStackPipeline(
     };
     emit();
     return snapshot();
-  } else if (input.file.size === 0) {
+  } else if (input.kind === 'pdf' && input.file.size === 0) {
     stage = 'error';
     fatalError = {
       code: 'invalid_file',
@@ -605,10 +612,33 @@ export async function runStackPipeline(
       },
     };
 
-    const readPages =
-      input.kind === 'pdf'
-        ? await readPdf(input.file, readOpts)
-        : await readImages(input.files, readOpts);
+    let readPages: StackReadPage[];
+    if (input.kind === 'text') {
+      // Pasted text needs no reading: it is cut into page-sized parts.
+      readPages = splitTextIntoPages(input.text);
+      if (readPages.length === 0) {
+        failFatal({ code: 'invalid_file', message: 'There is no text to read.', recovery: ['Paste the text of the letter or document.'] });
+        return snapshot();
+      }
+      // Refuse an over-long paste before any page is queued for the model.
+      if (readPages.length > STACK_MAX_PDF_PAGES) {
+        failFatal({
+          code: 'text_too_long',
+          actual: readPages.length,
+          limit: STACK_MAX_PDF_PAGES,
+          message: `This text is about ${readPages.length} pages long. Owly reads up to ${STACK_MAX_PDF_PAGES} pages of pasted text.`,
+          recovery: ['Paste it in shorter parts and try again.'],
+        });
+        return snapshot();
+      }
+      readOpts.onTotalPages?.(readPages.length);
+      for (const page of readPages) readOpts.onPageRead?.(page);
+    } else {
+      readPages =
+        input.kind === 'pdf'
+          ? await readPdf(input.file, readOpts)
+          : await readImages(input.files, readOpts);
+    }
 
     // Ensure every returned page is indexed even if a custom test seam didn't call onPageRead.
     for (const page of readPages) {
@@ -698,12 +728,23 @@ export async function runStackPipeline(
     });
     const isScam = (id: string) => summaries[id]?.summary?.risk.level === 'scam';
 
-    type Job = { kind: 'summary'; group: StackLetterGroup } | { kind: 'extract'; group: StackLetterGroup; idx: number };
+    // A lone document opens straight onto its own checked page, so it gets
+    // a checked card even when it is only for your records.
+    records =
+      documents.length === 1 && grouped.informational.length === 1
+        ? [{ group: grouped.informational[0], status: 'pending', canCheckReceipt: false }]
+        : [];
+
+    type Job =
+      | { kind: 'summary'; group: StackLetterGroup }
+      | { kind: 'extract'; group: StackLetterGroup; list: StackLetterResult[]; idx: number };
     const jobs: Job[] = [];
     documents.forEach((group, i) => {
       if (i < STACK_MAX_SUMMARIZED) jobs.push({ kind: 'summary', group });
-      const idx = actionable.findIndex((a) => a.group.id === group.id);
-      if (idx >= 0 && actionable[idx].status === 'pending') jobs.push({ kind: 'extract', group, idx });
+      for (const list of [actionable, records]) {
+        const idx = list.findIndex((a) => a.group.id === group.id);
+        if (idx >= 0 && list[idx].status === 'pending') jobs.push({ kind: 'extract', group, list, idx });
+      }
     });
 
     if (jobs.length > 0) {
@@ -740,8 +781,8 @@ export async function runStackPipeline(
           return;
         }
 
-        const { idx, group } = job;
-        actionable[idx] = { ...actionable[idx], status: 'extracting' };
+        const { idx, group, list } = job;
+        list[idx] = { ...list[idx], status: 'extracting' };
         emit();
 
         const res = await extractLetter(group, controller.signal);
@@ -751,7 +792,7 @@ export async function runStackPipeline(
           if (res.code === 'rate_limited') return failFatal(makeRateLimitedStackError());
           if (res.code === 'live_disabled') return failFatal(makeLiveDisabledStackError());
           if (res.code === 'cancelled') return;
-          actionable[idx] = { ...actionable[idx], status: 'failed' };
+          list[idx] = { ...list[idx], status: 'failed' };
           extractMs = Math.max(0, Math.round(now() - extractStart));
           emit();
           return;
@@ -767,8 +808,8 @@ export async function runStackPipeline(
         }
         recordCost(extraction.verificationTelemetry?.cost_usd ?? extraction.origin?.cost_usd);
 
-        actionable[idx] = {
-          ...actionable[idx],
+        list[idx] = {
+          ...list[idx],
           status: 'ready',
           extraction,
           canCheckReceipt: !isScam(group.id) && canOfferReceiptCheck(group.kind, extraction, group.injectionDetected),
@@ -814,4 +855,21 @@ export async function runStackPipeline(
   } finally {
     options.signal?.removeEventListener('abort', onExternalAbort);
   }
+}
+
+/**
+ * The document to open straight away: the stack held exactly one document
+ * and its checked card is ready. A likely scam or a hostile page stays on the
+ * overview, where the warning leads.
+ */
+export function documentToOpen(snapshot: StackProgressSnapshot): StackLetterResult | null {
+  if (snapshot.stage !== 'done') return null;
+  if (snapshot.actionable.length + snapshot.informational.length !== 1) return null;
+  const letter = snapshot.actionable[0] ?? snapshot.records[0];
+  if (!letter || letter.status !== 'ready' || letter.extraction?.kind !== 'card') return null;
+  if (letter.group.injectionDetected || isHostileExtraction(letter.extraction)) return null;
+  // Without a finished summary its scam check never ran: stay on the overview.
+  const summary = snapshot.summaries[letter.group.id];
+  if (summary?.status !== 'ready' || !summary.summary || summary.summary.risk.level === 'scam') return null;
+  return letter;
 }

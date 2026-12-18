@@ -35,12 +35,42 @@ const require = createRequire(new URL('../app/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const axePath = require.resolve('axe-core/axe.min.js');
 
+// The fictional invoice email from the one-way-in check: pasted text must be recognised as a payment request.
+const INVOICE_TEXT = `Subject: Payment Notice — Invoice #88412 Due January 15, 2027
+
+Date: December 18, 2026
+
+Dear Jordan Taylor,
+
+This is a notice that your payment for Cascade Cloud Services is now due. Please submit the balance below by the deadline to avoid late fees or an interruption in your service.
+
+Invoice Number: #88412
+
+Service Period: December 1 – December 31, 2026
+
+Amount Due: $340.00
+
+Payment Deadline: January 15, 2027
+
+If you do not submit payment by January 15, 2027, a 5% late fee ($17.00) will be applied to your account.
+
+If you have already sent this payment, please disregard this notice. For questions call us at (555) 014-8820.
+
+Thank you,
+
+Accounts Receivable
+
+Cascade Cloud Services`;
+
 const ROOT = resolve(new URL('..', import.meta.url).pathname);
 const VERCEL_STATIC = resolve(ROOT, '.vercel/output/static');
 const VERCEL_FUNC = resolve(ROOT, '.vercel/output/functions/api/stack/classify.func/index.mjs');
 
 const outArg = process.argv.indexOf('--out');
 const outDir = resolve(outArg > -1 ? process.argv[outArg + 1] : process.env.STACK_ACCEPTANCE_OUT ?? '/tmp/plainpaper-stack-acceptance');
+// `--only ace` runs just those fixtures (they are independent, so they can run in parallel).
+const onlyArg = process.argv.indexOf('--only');
+const only = (fixture) => onlyArg === -1 || process.argv[onlyArg + 1].includes(fixture);
 const useLive = process.argv.includes('--live') && Boolean(process.env.FIREWORKS_API_KEY);
 
 const MIME = {
@@ -79,6 +109,8 @@ function startStubFireworksServer() {
           const prev = blocks[i - 1];
           const continues = Boolean(prev && prev.index === index - 1 && family(prev.body) === family(body) && !/BLANK|ADVERTISEMENT/i.test(body));
           const page = (kind, why) => ({ index, kind, language: 'en', why, continues_previous: kind === 'irrelevant' ? false : continues });
+          if (/TRANSFER\s+RECEIPT|WIRE\s+CONFIRMATION|Bank\s+Transaction\s+ID|Keep\s+this\s+receipt/i.test(body)) return page('informational', 'A bank receipt for a completed payment.');
+          if (/Invoice\s+#|Amount\s+Due/i.test(body)) return page('payment_demand', 'Cascade Cloud Services invoice asking for $340.00 by January 15, 2027.');
           if (/FINAL\s+PAYMENT\s+NOTICE|Amount\s+requested|842719/i.test(body)) return page('payment_demand', 'Final payment notice from North Quay Housing requesting EUR 1,240.00 by 18 Jan 2027.');
           if (/gift card|release fee/i.test(body)) return page('deadline_or_action', 'Parcel customs fee demand with scam signals.');
           if (/MAPLE\s+HARBOR|APPEAL\s+DEADLINE|DENIAL|412\.00/i.test(body)) return page('deadline_or_action', 'Insurance notice with an appeal deadline requiring action.');
@@ -123,7 +155,30 @@ function startStubFireworksServer() {
         const lines = doc.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         const findLine = (re) => lines.find((l) => re.test(l)) ?? null;
 
-        if (/NORTH\s+QUAY|1,?240|842719/i.test(doc)) {
+        const card = (fields) => JSON.stringify({ things_not_to_do: [], consequence_if_ignored: null, warning_signs: [], questions_for_a_human: [], uncertainties: [], failure_state: 'none', ...fields });
+        if (/TRANSFER\s+RECEIPT|WIRE\s+CONFIRMATION|Bank\s+Transaction\s+ID|Keep\s+this\s+receipt/i.test(doc)) {
+          const amtLine = findLine(/^Amount/i);
+          const senderLine = findLine(/BANK|CREDIT\s+UNION/i);
+          content = card({
+            document_type: 'Bank transfer receipt',
+            summary_plain_language: 'A receipt for a completed bank transfer. Keep it with your records.',
+            urgency: 'file_only',
+            deadline: { date: null, evidence: null, confidence: 'unknown' },
+            amounts: amtLine ? [{ label: 'Amount', value: amtLine.replace(/^Amount:?\s*/i, ''), evidence: amtLine, confidence: 'high' }] : [],
+            sender: { name: 'Harborview Bank', evidence: senderLine },
+            required_actions: [],
+          });
+        } else if (/Invoice\s+#|Amount\s+Due/i.test(doc)) {
+          content = card({
+            document_type: 'Payment notice',
+            summary_plain_language: 'Cascade Cloud Services asks for $340.00 for invoice #88412 by January 15, 2027.',
+            urgency: 'act_soon',
+            deadline: { date: '2027-01-15', evidence: findLine(/^Payment Deadline/i), confidence: 'high' },
+            amounts: [{ label: 'Amount due', value: '$340.00', evidence: findLine(/^Amount Due/i), confidence: 'high' }],
+            sender: { name: 'Cascade Cloud Services', evidence: findLine(/^Cascade Cloud Services$/i) },
+            required_actions: [{ text: 'Pay $340.00 by January 15, 2027, or check that you already paid.', evidence: findLine(/^Payment Deadline/i) }],
+          });
+        } else if (/NORTH\s+QUAY|1,?240|842719/i.test(doc)) {
           const senderLine = findLine(/NORTH\s+QUAY/i);
           const dueLine = findLine(/Due\s+date|18\s+Jan\s+2027/i);
           const amtLine = findLine(/1,?240\.00/i);
@@ -247,7 +302,7 @@ const timings = {};
 
 try {
   // === Fixture (a): 30-page text PDF (desktop + mobile screenshots + axe + receipt handoff) ===
-  for (const vp of [
+  if (only('a')) for (const vp of [
     { name: 'desktop', width: 1280, height: 800 },
     { name: 'mobile', width: 390, height: 844 },
   ]) {
@@ -299,10 +354,10 @@ try {
     assert.deepEqual(errors, [], `fixture (a) ${vp.name} page errors`);
     await page.close();
   }
-  console.log(`PASS fixture (a): 30-page text PDF -> page 17 payment notice + receipt hand-off + desktop/mobile screenshots + axe 0 (${timings.fixtureA_ms} ms)`);
+  if (only('a')) console.log(`PASS fixture (a): 30-page text PDF -> page 17 payment notice + receipt hand-off + desktop/mobile screenshots + axe 0 (${timings.fixtureA_ms} ms)`);
 
   // === Fixture (b): 30-page PDF with scanned page 17 (real Tesseract OCR in browser!) ===
-  {
+  if (only('b')) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -326,10 +381,10 @@ try {
     assert.deepEqual(errors, [], 'fixture (b) page errors');
     await page.close();
   }
-  console.log(`PASS fixture (b): 30-page PDF with scanned page 17 via browser Tesseract OCR -> payment notice + receipt hand-off (${timings.fixtureB_ms} ms)`);
+  if (only('b')) console.log(`PASS fixture (b): 30-page PDF with scanned page 17 via browser Tesseract OCR -> payment notice + receipt hand-off (${timings.fixtureB_ms} ms)`);
 
   // === Fixture (c): 5 photos (3 irrelevant + 2 notices via real Tesseract OCR in browser!) ===
-  {
+  if (only('c')) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -355,10 +410,10 @@ try {
     assert.deepEqual(errors, [], 'fixture (c) page errors');
     await page.close();
   }
-  console.log(`PASS fixture (c): 5 photos via browser Tesseract OCR -> 2 notices need you, 3 filler pages (${timings.fixtureC_ms} ms)`);
+  if (only('c')) console.log(`PASS fixture (c): 5 photos via browser Tesseract OCR -> 2 notices need you, 3 filler pages (${timings.fixtureC_ms} ms)`);
 
   // === Fixture (d): the 24-page household bundle via the intake link, then the deep link ===
-  for (const vp of [
+  if (only('d')) for (const vp of [
     { name: 'desktop', width: 1280, height: 800 },
     { name: 'mobile', width: 390, height: 844 },
   ]) {
@@ -412,7 +467,56 @@ try {
     assert.match(await page.locator('.stack-source').innerText(), /household-paperwork-24-pages\.pdf/);
     await page.close();
   }
-  console.log(`PASS fixture (d): 24-page bundle -> 8 documents, scam flagged with no receipt check, notice offers receipt check, page by page, axe 0; ?stack=sample deep link (${timings.fixtureD_ms} ms)`);
+  if (only('d')) console.log(`PASS fixture (d): 24-page bundle -> 8 documents, scam flagged with no receipt check, notice offers receipt check, page by page, axe 0; ?stack=sample deep link (${timings.fixtureD_ms} ms)`);
+  // === Fixture (e): one way in. Pasted text and a single photo open straight onto their document ===
+  if (only('e')) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
+    assert.equal(await page.getByRole('button', { name: /Paste text/ }).count(), 0, 'one box: no separate paste drawer');
+    await page.screenshot({ path: join(outDir, 'intake-one-way-in.png') });
+
+    // Pasted invoice email -> its own checked page, recognised as a payment request with a receipt check.
+    const t0 = Date.now();
+    await page.getByLabel('The letter or document').fill(INVOICE_TEXT);
+    await page.getByRole('button', { name: 'Read it' }).click();
+    await page.locator('#card-title').waitFor({ timeout: 20_000 });
+    timings.fixtureE_text_ms = Date.now() - t0;
+    assert.match(await page.locator('main').innerText(), /Cascade Cloud Services/);
+    assert.match(await page.locator('main').innerText(), /340\.00/);
+    assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 1, 'payment request offers the receipt check');
+    assert.equal(await page.getByRole('button', { name: /Summary and pages/ }).count(), 1);
+    assert.deepEqual(await axeViolations(page), [], 'fixture (e) pasted text axe');
+    await page.screenshot({ path: join(outDir, 'one-way-in-text.png') });
+    await page.getByRole('button', { name: /I already paid/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Which receipt pays this notice?' }).waitFor({ timeout: 5_000 });
+    assert.match(await page.locator('.notice-bar').innerText(), /Cascade Cloud Services/);
+
+    // A single photo of a notice: no confirm step, straight to the page with the photo.
+    await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
+    await page.getByLabel('Upload photo or PDF').setInputFiles(resolve(ROOT, 'samples/stack/photos/02-north-quay-notice.jpg'));
+    await page.locator('#card-title').waitFor({ timeout: 60_000 });
+    assert.match(await page.locator('main').innerText(), /North Quay Housing/);
+    assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 1);
+    assert.ok((await page.locator('main img').count()) > 0, 'the photo is shown beside the facts');
+
+    // A single receipt photo: its own page, and never a receipt check.
+    await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
+    await page.getByLabel('Upload photo or PDF').setInputFiles(resolve(ROOT, 'app/public/samples/receipt-b.jpg'));
+    await page.locator('#card-title').waitFor({ timeout: 60_000 });
+    assert.match(await page.locator('main').innerText(), /Harborview Bank|transfer receipt/i);
+    assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 0, 'a receipt never offers a receipt check');
+    await page.screenshot({ path: join(outDir, 'one-way-in-receipt.png') });
+    await page.getByRole('button', { name: /Summary and pages/ }).click();
+    await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 5_000 });
+    assert.match(await page.locator('.stack-letter').innerText(), /For your records/i);
+    assert.equal(await page.getByRole('button', { name: /Open checked card/ }).count(), 1);
+    assert.deepEqual(errors, [], 'fixture (e) page errors');
+    await page.close();
+  }
+  if (only('e')) console.log(`PASS fixture (e): pasted invoice -> its page + receipt check; single notice photo -> its page; single receipt photo -> its page, no receipt check (${timings.fixtureE_text_ms} ms text)`);
+
   console.log(`Screenshots saved to: ${outDir}`);
   console.log(`TIMINGS_JSON=${JSON.stringify({ mode: useLive ? 'live' : 'stubbed-model-real-browser-ocr', ...timings })}`);
 } finally {

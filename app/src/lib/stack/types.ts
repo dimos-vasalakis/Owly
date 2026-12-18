@@ -113,7 +113,7 @@ export interface StackSummarizeResponse {
   meta: StackClassifyMeta;
 }
 
-export type StackPageSource = 'pdf-text' | 'pdf-ocr' | 'image-ocr';
+export type StackPageSource = 'pdf-text' | 'pdf-ocr' | 'image-ocr' | 'text';
 
 export interface StackReadPage {
   /** 1-based page number. */
@@ -201,12 +201,14 @@ export interface StackTelemetry {
 
 export type StackInput =
   | { kind: 'pdf'; file: File }
-  | { kind: 'images'; files: File[] };
+  | { kind: 'images'; files: File[] }
+  | { kind: 'text'; text: string; name?: string };
 
 export interface StackError {
   code:
     | 'too_many_pdf_pages'
     | 'too_many_images'
+    | 'text_too_long'
     | 'invalid_file'
     | 'rate_limited'
     | 'live_disabled'
@@ -231,6 +233,11 @@ export interface StackProgressSnapshot {
   irrelevant: Array<{ index: number; label: string; why: string }>;
   /** Document summaries keyed by group id (actionable and informational documents). */
   summaries: Record<string, StackSummaryState>;
+  /**
+   * Checked cards for documents filed "for your records". Only a lone
+   * document gets one, so it can open straight onto its own page.
+   */
+  records: StackLetterResult[];
   telemetry: StackTelemetry;
   error: StackError | null;
 }
