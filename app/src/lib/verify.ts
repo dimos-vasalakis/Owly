@@ -613,14 +613,21 @@ export function normalizeAmountValue(value: string): string | null {
   return number.toFixed(2);
 }
 
+/**
+ * A printed number: "1,240.00", "1.240,00", "340", "17.00". It must end where
+ * the number ends, so "$1234.56" is read whole, never as "$123".
+ */
+const NUM = String.raw`(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)(?![.,]?\d)`;
+const CODES = 'EUR|USD|GBP|CHF|CAD|AUD';
+
 /** Numeric amount occurrences in source text, currency-agnostic. */
 export function findAmountsInText(text: string): string[] {
   const out = new Set<string>();
   const patterns = [
-    /[$€£]\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/g,
-    /(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)\s?(?:euro|euros|eur|€|ευρώ)/gi,
+    new RegExp(String.raw`[$€£]\s?${NUM}`, 'g'),
+    new RegExp(String.raw`${NUM}\s?(?:euros?|${CODES}|€|ευρώ)(?![\p{L}])`, 'giu'),
     // Currency code first, as banks and utilities print it: "EUR 1,240.00".
-    /(?<![\p{L}])EUR\s?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{2})?|\d+(?:[.,]\d{2})?)/giu,
+    new RegExp(String.raw`(?<![\p{L}])(?:${CODES})\s?${NUM}`, 'giu'),
   ];
   for (const re of patterns) {
     for (const m of text.matchAll(re)) {
@@ -629,6 +636,47 @@ export function findAmountsInText(text: string): string[] {
     }
   }
   return [...out];
+}
+
+const MONEY_TOKEN = new RegExp(
+  String.raw`(?:[$€£]\s?|(?<![\p{L}])(?:${CODES})\s?)${NUM}|${NUM}\s?(?:euros?|${CODES}|€|ευρώ)(?![\p{L}])`,
+  'giu',
+);
+const PERCENT_TOKEN = /(\d+(?:[.,]\d+)?)\s?%/g;
+const percentKey = (raw: string) => String(Number(raw.replace(',', '.')));
+
+/** Every printed percentage, as "5" or "2.5", from a source text. */
+function findPercentsInText(text: string): Set<string> {
+  return new Set([...text.matchAll(PERCENT_TOKEN)].map((m) => percentKey(m[1])));
+}
+
+/**
+ * True when a claimed amount is printed in the source. A value may carry more
+ * than one figure ("$17.00 (5%)"): every money amount and every percentage in
+ * it must be printed, and no other digits may be left over. A single number
+ * with no currency is compared with the printed money amounts.
+ */
+export function amountIsInSource(value: string, sourceAmounts: readonly string[], sourcePercents: ReadonlySet<string>): boolean {
+  let rest = value;
+  let figures = 0;
+  for (const m of value.matchAll(MONEY_TOKEN)) {
+    const normalized = normalizeAmountValue(m[1] ?? m[2]);
+    if (normalized === null || !sourceAmounts.includes(normalized)) return false;
+    rest = rest.replace(m[0], ' ');
+    figures++;
+  }
+  for (const m of rest.matchAll(PERCENT_TOKEN)) {
+    if (!sourcePercents.has(percentKey(m[1]))) return false;
+    rest = rest.replace(m[0], ' ');
+    figures++;
+  }
+  if (figures > 0) return !/\d/.test(rest);
+  // No currency or percent sign ("340 per month", "20.00 CR"): exactly one
+  // number, and it must be a printed amount.
+  const numbers = [...value.matchAll(new RegExp(NUM, 'g'))];
+  if (numbers.length !== 1 || /\d/.test(value.replace(numbers[0][0], ' '))) return false;
+  const bare = normalizeAmountValue(numbers[0][1]);
+  return bare !== null && sourceAmounts.includes(bare);
 }
 
 export interface ValidateOptions {
@@ -720,11 +768,12 @@ export function validateCard(
   // Amounts: every claimed value must exist in the source; duplicate labels
   // with different values are a contradiction.
   const sourceAmounts = findAmountsInText(source.text);
+  const sourcePercents = findPercentsInText(source.text);
   const byLabel = new Map<string, string>();
   card.amounts.forEach((a, i) => {
     if (a.value !== null) {
       const numeric = normalizeAmountValue(a.value);
-      if (numeric === null || !sourceAmounts.includes(numeric)) {
+      if (!amountIsInSource(a.value, sourceAmounts, sourcePercents)) {
         add('amount.not_in_source', 'error', `amounts[${i}]`, `The amount ${a.value} does not appear in the source text.`);
       }
       const key = a.label.trim().toLowerCase();

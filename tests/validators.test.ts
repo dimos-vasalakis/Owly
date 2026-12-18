@@ -194,3 +194,49 @@ test('failure fixtures keep their safe failure state', () => {
     if (result.kind === 'failure') assert.ok(result.recovery.length > 0, fixture.id);
   }
 });
+
+test('amount: a value printed with its percentage, or a printed percentage, is found in the source', () => {
+  const { card, source } = cleanCard();
+  const withFee = { ...source, text: `${source.text}\nIf you do not pay by the deadline, a 5% late fee ($17.00) will be applied.` };
+  const evidence = 'a 5% late fee ($17.00) will be applied.';
+  for (const value of ['$17.00 (5%)', '$17.00', '5%', '5 %', 'USD 17.00', '17.00 USD', '17.00']) {
+    const c = structuredClone(card);
+    c.amounts.push({ label: 'Late fee', value, evidence, confidence: 'high' });
+    const report = validateCard(c, withFee, { today: TODAY });
+    assert.ok(!report.issues.some((i) => i.code === 'amount.not_in_source'), `${value}: ${JSON.stringify(report.issues)}`);
+  }
+});
+
+test('amount: every number in a claimed value must be printed: no smuggled digits or percentages', () => {
+  const { card, source } = cleanCard();
+  const withFee = { ...source, text: `${source.text}\nIf you do not pay by the deadline, a 5% late fee ($17.00) will be applied.` };
+  const evidence = 'a 5% late fee ($17.00) will be applied.';
+  for (const value of ['$17.00 (6%)', '7%', '$17.00 plus $3.00', '$17.00 within 30 days', '$170.00']) {
+    const c = structuredClone(card);
+    c.amounts.push({ label: 'Late fee', value, evidence, confidence: 'high' });
+    const report = validateCard(c, withFee, { today: TODAY });
+    assert.ok(report.issues.some((i) => i.code === 'amount.not_in_source'), `${value} should be rejected`);
+  }
+});
+
+test('amount: formats people print are found, and partial numbers never count', () => {
+  const { card, source } = cleanCard();
+  const check = (value: string, text: string) => {
+    const c = structuredClone(card);
+    c.amounts = [{ label: 'Amount', value, evidence: text, confidence: 'high' }];
+    const report = validateCard(c, { ...source, text: `${source.text}\n${text}` }, { today: TODAY });
+    return !report.issues.some((i) => i.code === 'amount.not_in_source');
+  };
+  // Found: currency codes, words after a single number, equal percentages written differently.
+  assert.ok(check('340 per month', 'Rent: €340.00 per month.'));
+  assert.ok(check('20.00 CR', 'Credit: €20.00.'));
+  assert.ok(check('USD 340.00', 'Amount due: USD 340.00'));
+  assert.ok(check('340 USD', 'Amount due: 340.00 USD'));
+  assert.ok(check('5.0%', 'a 5% late fee applies'));
+  assert.ok(check('$1234.56', 'Balance: $1234.56'));
+  // Not found: a number cut out of a longer one, two numbers with no currency.
+  assert.ok(!check('$123', 'Balance: $1234.56'));
+  assert.ok(!check('$12', 'Fee: $12.5'));
+  assert.ok(!check('340 or 17', 'Rent: €340.00, fee €17.00.'));
+  assert.ok(!check('6%', 'a 5% late fee applies'));
+});
