@@ -296,7 +296,8 @@ function moneyCents(display: string): { cents: string; currency: 'USD' | 'EUR' |
 export function verifyDemoAmount(amount: ActionCard['amounts'][number], source: SourceDocument): VerifiedSpan | null {
   const span = resolveUniqueSpan(source, amount.evidence);
   const claimed = amount.value === null ? null : moneyCents(amount.value);
-  if (!span || claimed === null || !PAYABLE_LABEL.test(foldAccents(amount.label.trim())) || !hasWholeLine(span, source)) return null;
+  // The printed line decides what the figure is; the model's own label is free text.
+  if (!span || claimed === null || !hasWholeLine(span, source)) return null;
   const m = foldAccents(normalizeWithMap(span.excerpt).norm).match(
     /^(.+?)(?:: *| is | es | ειναι )((?:[$€£]|usd|eur|gbp)? *\d[\d.,]*?(?: *(?:€|£|eur|euros?|ευρω|usd|gbp))?)\.?$/iu,
   );

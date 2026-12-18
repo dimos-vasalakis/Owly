@@ -1131,6 +1131,10 @@ test('payment amount comes from the printed request, not the first fee or one of
   const repeated = withAmounts(due, sameTotal);
   repeated.source = { ...source, text: `${source.text}\n${sameTotal.evidence}` };
   assert.equal(requestedAmount(repeated)?.value, due.value, 'the same figure printed twice is still one request');
+  // Live models write their own labels; the printed line decides (seen live, 2026-12-18).
+  const wordy = { ...due, label: 'Amount requested (unpaid quarterly housing service charge)' };
+  assert.equal(requestedAmount(withAmounts(wordy))?.value, due.value);
+  assert.equal(canOfferReceiptCheck('payment_demand', withAmounts(wordy)), true);
   for (const value of ['EUR 45.00', 'USD 1,240.00']) {
     assert.equal(canOfferReceiptCheck('payment_demand', withAmounts({ ...due, value })), false);
   }
