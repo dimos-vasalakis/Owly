@@ -2,8 +2,10 @@
 
 **Local judge cut, not a public capability.** The owner approved synthetic
 JPEG/PNG desktop uploads on loopback with mocked Fireworks. The default
-browser and production build remain text-only under
-[Decision 0003](decisions/0003-v1-text-only-browser-intake.md). See the
+local build remains text-only under
+[Decision 0003](decisions/0003-v1-text-only-browser-intake.md); the hosted site
+reads photos and PDFs in the browser under
+[Decision 0006](decisions/0006-one-way-in.md). See the
 [product spec](PRODUCT-SPEC.md) and the [local test commands](../evaluation/judge-demo/README.md).
 Phone access, live rehearsal, and public claims still require separate approval.
 The [demo runbook](JUDGE-DEMO-RUNBOOK.md) is the shared acceptance scenario.

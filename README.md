@@ -179,9 +179,11 @@ FIREWORKS_API_KEY=... node scripts/fireworks-extract.ts --fixture en-insurance-d
 
 ### Hosted live reading (meetowly.com)
 
-The hosted site reads pasted letters, single photos, multi-page PDFs (up to 60
-pages), and multi-photo stacks (2–12 JPEG/PNG photos) live through the same
-handler as the local live server, built by `node scripts/build-vercel.mjs`
+The hosted site has one way in: pasted text (up to 60 page-sized parts), one
+photo, up to 12 JPEG/PNG photos, or a PDF of up to 60 pages all go through the
+same reader ([Decision 0006](docs/decisions/0006-one-way-in.md)). One document
+opens straight onto its own checked page; several get an overview. It runs live
+through the same handler as the local live server, built by `node scripts/build-vercel.mjs`
 (Vercel Build Output API: static site plus `/api/health`, `/api/extract`,
 `/api/translate-card`, `/api/photo`, `/api/case/read`, `/api/stack/classify` and
 `/api/stack/summarize`).
@@ -190,7 +192,8 @@ PDFs are read directly in the visitor's browser with a self-hosted `pdfjs-dist`
 worker (`/pdfjs/pdf.worker.min.mjs`): pages with a real text layer (`>= 40`
 meaningful characters) are extracted in milliseconds; scanned or image-only PDF
 pages and uploaded photos are OCR'd in the visitor's browser with a bounded
-Tesseract worker pool (2–3 workers, English/Greek/Spanish `best_int` models,
+Tesseract worker pool (2–3 workers; a sideways photo's turns are read side by
+side, English/Greek/Spanish `best_int` models,
 self-hosted under `/tesseract/`). Whole PDFs are never uploaded to the server —
 only per-page OCR text (batched 5 pages per `/api/stack/classify` call) goes on
 to Fireworks Nexus (`model=auto`). Each document (up to 15 per stack) is then
@@ -274,10 +277,10 @@ The trust boundary matters: models extract and explain; deterministic code verif
 
 ## What is in scope for v1
 
-- Paste text or upload a `.txt` file in the browser. PDF and photo reading is
-  **not** in the v1 browser demo; it is proven only by the local macOS intake
-  CLI (`evaluation/intake/`) and is roadmap for the product
-  ([decision 0003](docs/decisions/0003-v1-text-only-browser-intake.md)).
+- One box on the hosted site: paste text, or add one photo, many photos or a
+  PDF ([Decision 0006](docs/decisions/0006-one-way-in.md)). Local builds
+  without browser OCR keep paste text or a `.txt` file
+  ([Decision 0003](docs/decisions/0003-v1-text-only-browser-intake.md)).
 - English official/bureaucratic documents.
 - Action card with deadline, sender, amount, required actions, consequence, evidence links.
 - Plain-language explanation at roughly grade 6 reading level.

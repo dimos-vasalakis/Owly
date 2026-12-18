@@ -65,5 +65,14 @@ the test also proves the legitimate facts survive the attack.
 - The live model could still be influenced by document text; the deterministic
   validators are the backstop, not the prompt.
 - No adversarial red-team corpus exists beyond the three committed fixtures.
-- The browser demo does not accept PDFs/images, so embedded-file attacks are
-  out of reach in the current UI (the local intake path extracts text only).
+- The hosted site accepts PDFs and photos
+  ([Decision 0006](decisions/0006-one-way-in.md)). Owly only uses their text:
+  pdf.js (6.5) extracts the text layer or renders the page for Tesseract OCR,
+  Owly never loads pdf.js's scripting layer, and only the text reaches the
+  server. Printed instructions to the AI inside a PDF or photo are treated like
+  pasted ones: the page is flagged, its document never offers the receipt check
+  or opens on its own, and, if it is among the 15 documents summarised, it is
+  rated a scam. Untested: malformed PDFs built to attack pdf.js itself (Owly
+  keeps pdf.js's default `isEvalSupported`, which compiles some font code at
+  run time; it does not set it to `false`), and text hidden in images (white on
+  white, tiny print) that OCR reads but a person would not see.

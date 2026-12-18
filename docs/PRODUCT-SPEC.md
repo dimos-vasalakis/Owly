@@ -31,7 +31,7 @@ Secondary:
 
 ## Core user story
 
-A person receives a threatening-looking letter. They paste its text (v1 prototype; photo and PDF are roadmap). Within seconds they see:
+A person receives a threatening-looking letter, or a pile of paperwork. They paste the text, or add a photo, several photos or a PDF, all into the same box ([Decision 0006](decisions/0006-one-way-in.md)). Within seconds they see:
 
 - what it is;
 - whether it needs action;
@@ -49,14 +49,21 @@ For one supported task type, the card can lead into a guided action workflow on 
 
 - pasted text or a `.txt` file (browser demo).
 
-Not in the v1 browser demo, by decision
+On the hosted site, since [Decision 0006](decisions/0006-one-way-in.md):
+
+- one photo, up to 12 photos, or a PDF of up to 60 pages, read in the
+  visitor's browser (pdf.js text layer, Tesseract OCR). Pasted text goes
+  through the same reader. One document opens onto its own checked page;
+  several get an overview.
+
+In local builds without browser OCR, by decision
 [0003](decisions/0003-v1-text-only-browser-intake.md):
 
 - PDF and phone photo/scanned image. Local extraction is proven by the macOS
   intake CLI (`evaluation/intake/`). A separate, owner-approved local judge cut
   allows one synthetic JPEG/PNG at a time on the loopback macOS host when
-  photo intake is explicitly enabled in the dev UI and proxy. The production
-  browser build stays text-only. The local cut has no
+  photo intake is explicitly enabled in the dev UI and proxy. That local build
+  stays text-only. The local cut has no
   photo-mode sharing or appeal prefill, and no approved phone origin. Desktop
   upload is the fallback. This exception is not a public v1 capability claim.
 

@@ -87,5 +87,6 @@ Don't quote any faster number on stage than the strip shows in your take.
 - Live read fails or times out: say "the live call timed out", press
   **New letter**, try once more, then use **Try a sample letter** and say it is
   a sample.
-- Photo intake fails: use **Paste text** with the same letter.
+- Photo intake fails: paste the same letter's text instead (the same box on
+  meetowly.com; **Paste text** in the local build).
 - Translation fails: the card stays in English with a warning; move on.

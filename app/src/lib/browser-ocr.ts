@@ -191,7 +191,7 @@ export function pickOrientation(readings: readonly ScoredReading[]): number {
 }
 
 /** Enough real text that trying the page upside down is not worth another read. */
-const CLEARLY_READABLE = 120;
+export const CLEARLY_READABLE = 120;
 
 const abortIf = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -419,8 +419,8 @@ export class OcrWorkerPool {
 /**
  * Read a photo on the device. Returns the request body for the photo endpoints.
  * Phone photos without a rotation tag can arrive sideways; when the first
- * reading is weak, the other three orientations are tried and the most
- * confident reading wins (the image sent on is turned to match).
+ * reading is weak, the photo is turned and read again, and the reading with
+ * the most real words wins (the image sent on is turned to match).
  */
 export type BrowserPhotoReader = (file: Blob, signal?: AbortSignal) => Promise<BrowserOcrPayload>;
 

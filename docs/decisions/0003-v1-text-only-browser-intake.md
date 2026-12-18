@@ -1,7 +1,7 @@
 # Decision 0003: v1 browser demo reads text only
 
 Date: 2026-12-15
-Status: accepted (proposed in issue #23; owner may reverse)
+Status: superseded for the hosted build by [Decision 0006](0006-one-way-in.md) (2026-12-18); still describes local builds without browser OCR
 Resolves: issue #23
 
 ## Context
