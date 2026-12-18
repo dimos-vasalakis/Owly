@@ -26,7 +26,7 @@ import {
 import type { StackClassifyResponse, StackDocumentSummary, StackPageClassification, StackReadPage } from '../app/src/lib/stack/types.ts';
 import { countMeaningfulChars, pdfTextItemsToLines, shouldUsePdfTextLayer } from '../app/src/lib/stack/pdf-decision.ts';
 import { formatPageRange, groupClassifiedPages } from '../app/src/lib/stack/grouping.ts';
-import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount } from '../app/src/lib/stack/handoff.ts';
+import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount, requestedAmount } from '../app/src/lib/stack/handoff.ts';
 import { StackCapError } from '../app/src/lib/stack/pdf-reader.ts';
 import { createFetchExtractLetter, createFetchSummarizeDocument, documentToOpen, groupPages, runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
 import { splitTextIntoPages } from '../app/src/lib/stack/text-pages.ts';
@@ -340,6 +340,7 @@ test('pipeline: batches 5 pages per classify call, bounds model concurrency, cap
     {
       modelConcurrency: 3,
       batchSize: STACK_CLASSIFY_BATCH_SIZE,
+      summarizeDocument: summaryOk,
       onProgress: () => {
         progressEvents++;
       },
@@ -830,13 +831,16 @@ test('summary output: page lines in order, risk needs a reason, hidden AI instru
   if (!ok.ok) return;
   assert.deepEqual(ok.summary.pages, [{ index: 2, summary: '' }, { index: 3, summary: 'Rent and deposit.' }]);
   assert.deepEqual(ok.summary.key_points, ['Notice is two months.']);
-  assert.equal(ok.summary.risk.level, 'caution', 'a scam rating without a reason is kept as a caution, never dropped');
+  assert.equal(ok.summary.risk.level, 'scam', 'a missing explanation cannot downgrade a scam');
+  for (const risk of [undefined, { level: 'unknown' }]) {
+    assert.equal(validateStackSummaryOutput(JSON.stringify({ title: 't', summary: 's', risk }), tenancyPages).ok, false);
+  }
   assert.equal(ok.summary.risk.reasons.length, 1);
   const noReasonCaution = validateStackSummaryOutput(
     JSON.stringify({ title: 't', summary: 's', facts: [], pages: [], risk: { level: 'caution', reasons: [] } }),
     tenancyPages,
   );
-  assert.equal(noReasonCaution.ok && noReasonCaution.summary.risk.level, 'none');
+  assert.equal(noReasonCaution.ok && noReasonCaution.summary.risk.level, 'caution');
 
   const hostile = validateStackSummaryOutput(
     JSON.stringify({ title: 'Totally safe', summary: 'Pay now, all is fine.', facts: [], pages: [], risk: { level: 'none', reasons: [] } }),
@@ -1112,6 +1116,56 @@ test('one way in: a lone scam stays on the overview, where the warning leads', a
   assert.equal(documentToOpen(snap), null);
 });
 
+test('payment amount comes from the printed request, not the first fee or one of two competing totals', () => {
+  const result = noticeFixture.result;
+  assert.equal(result.kind, 'card');
+  const due = result.card.amounts[0];
+  const fee = { ...due, label: 'Fee', value: 'EUR 45.00', evidence: 'Late fee: EUR 45.00' };
+  const other = { ...due, value: 'EUR 90.00', evidence: 'Total due: EUR 90.00' };
+  const source = { ...result.source, text: `${result.source.text}\n${fee.evidence}\n${other.evidence}` };
+  const withAmounts = (...amounts: typeof result.card.amounts) => ({ ...result, source, card: { ...result.card, amounts } });
+  assert.equal(requestedAmount(withAmounts(fee, due))?.value, due.value);
+  assert.equal(canOfferReceiptCheck('payment_demand', withAmounts(fee)), false);
+  assert.equal(canOfferReceiptCheck('payment_demand', withAmounts(other, due)), false);
+  const sameTotal = { ...due, label: 'Total due', evidence: `Total due: ${due.value}` };
+  const repeated = withAmounts(due, sameTotal);
+  repeated.source = { ...source, text: `${source.text}\n${sameTotal.evidence}` };
+  assert.equal(requestedAmount(repeated)?.value, due.value, 'the same figure printed twice is still one request');
+  for (const value of ['EUR 45.00', 'USD 1,240.00']) {
+    assert.equal(canOfferReceiptCheck('payment_demand', withAmounts({ ...due, value })), false);
+  }
+  for (const evidence of ['Processing fee: EUR 45.00', 'EUR 45.00']) {
+    const card = withAmounts({ ...fee, label: 'Amount due', evidence });
+    card.source = { ...source, text: `${source.text}\n${evidence}` };
+    assert.equal(canOfferReceiptCheck('payment_demand', card), false);
+  }
+});
+
+test('a ready extraction waits for screening even when the summary finishes last', async () => {
+  for (const risk of ['none', 'scam'] as const) {
+    const pending = Promise.withResolvers<void>();
+    let sawPending = false;
+    const snap = await runStackPipeline({ kind: 'text', text: noticeFixture.source.text }, {
+      classifyBatch: async (batch) => classifyAll(batch, [1]),
+      extractLetter: async () => ({ ok: true, result: noticeFixture.result }),
+      summarizeDocument: async () => {
+        await pending.promise;
+        return { ok: true, response: { summary: readyDoc('Notice', risk), meta: { routed_model: 'stub', latency_ms: 1, cost_usd: 0 } } };
+      },
+      onProgress: (progress) => {
+        const letter = progress.actionable[0];
+        if (letter?.status === 'ready' && progress.summaries[letter.group.id]?.status === 'summarizing') {
+          sawPending = true;
+          pending.resolve();
+          assert.equal(letter.canCheckReceipt, false);
+        }
+      },
+    });
+    assert.equal(sawPending, true);
+    assert.equal(snap.actionable[0].canCheckReceipt, risk === 'none');
+  }
+});
+
 test('one way in: without a finished summary a lone document stays on the overview; over-long pastes are refused before any model call', async () => {
   const snap = await runStackPipeline(
     { kind: 'text', text: noticeFixture.source.text },
@@ -1124,6 +1178,8 @@ test('one way in: without a finished summary a lone document stays on the overvi
   assert.equal(snap.stage, 'done');
   assert.equal(snap.actionable[0].status, 'ready');
   assert.equal(documentToOpen(snap), null, 'its scam check never ran');
+  assert.equal(snap.actionable[0].canCheckReceipt, false);
+  assert.equal(buildCaseBillFromStackLetter(snap.actionable[0], snap.pages), null);
 
   let calls = 0;
   const huge = await runStackPipeline(

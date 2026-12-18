@@ -402,7 +402,18 @@ export async function runStackPipeline(
     totalPages: totalPages || pagesByIndex.size,
     pages: Array.from(pagesByIndex.values()).sort((a, b) => a.index - b.index),
     classifications: { ...classifications },
-    actionable: actionable.map((a) => ({ ...a })),
+    actionable: actionable.map((letter) => {
+      const { group, extraction } = letter;
+      const screening = summaries[group.id];
+      const summary = screening?.status === 'ready' ? screening.summary : undefined;
+      return {
+        ...letter,
+        canCheckReceipt: Boolean(
+          summary && !summary.injection_detected && summary.risk.level !== 'scam' &&
+          canOfferReceiptCheck(group.kind, extraction, group.injectionDetected),
+        ),
+      };
+    }),
     informational: [...informational],
     irrelevant: [...irrelevant],
     summaries: Object.fromEntries(Object.entries(summaries).map(([k, v]) => [k, { ...v }])),
@@ -727,7 +738,6 @@ export async function runStackPipeline(
     documents.forEach((group, i) => {
       summaries[group.id] = { status: i < STACK_MAX_SUMMARIZED ? 'pending' : 'skipped_cap' };
     });
-    const isScam = (id: string) => summaries[id]?.summary?.risk.level === 'scam';
 
     // A lone document opens straight onto its own checked page, so it gets
     // a checked card even when it is only for your records.
@@ -771,11 +781,6 @@ export async function runStackPipeline(
             if (meta.routed_model) modelSet.add(meta.routed_model);
             recordCost(meta.cost_usd);
             summaries[job.group.id] = { status: 'ready', summary };
-            // A document rated as a scam never offers a receipt check.
-            if (summary.risk.level === 'scam') {
-              const idx = actionable.findIndex((a) => a.group.id === job.group.id);
-              if (idx >= 0) actionable[idx] = { ...actionable[idx], canCheckReceipt: false };
-            }
           }
           extractMs = Math.max(0, Math.round(now() - extractStart));
           emit();
@@ -813,7 +818,6 @@ export async function runStackPipeline(
           ...list[idx],
           status: 'ready',
           extraction,
-          canCheckReceipt: !isScam(group.id) && canOfferReceiptCheck(group.kind, extraction, group.injectionDetected),
         };
         extractMs = Math.max(0, Math.round(now() - extractStart));
         emit();
@@ -871,6 +875,6 @@ export function documentToOpen(snapshot: StackProgressSnapshot): StackLetterResu
   if (letter.group.injectionDetected || isHostileExtraction(letter.extraction)) return null;
   // Without a finished summary its scam check never ran: stay on the overview.
   const summary = snapshot.summaries[letter.group.id];
-  if (summary?.status !== 'ready' || !summary.summary || summary.summary.risk.level === 'scam') return null;
+  if (summary?.status !== 'ready' || !summary.summary || summary.summary.injection_detected || summary.summary.risk.level === 'scam') return null;
   return letter;
 }

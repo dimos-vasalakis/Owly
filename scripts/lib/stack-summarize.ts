@@ -185,22 +185,8 @@ export function validateStackSummaryOutput(
     }
   }
 
-  const riskRec = rec.risk && typeof rec.risk === 'object' && !Array.isArray(rec.risk) ? (rec.risk as Record<string, unknown>) : {};
-  let level: StackRiskLevel = typeof riskRec.level === 'string' && RISK_SET.has(riskRec.level) ? (riskRec.level as StackRiskLevel) : 'none';
-  let reasons = cleanList(riskRec.reasons, MAX_REASONS, 180);
-  if (level === 'none') reasons = [];
-  // A risk rating with no concrete reason is not shown as a warning.
-  // A warning must say why. A scam rating without a reason is kept as a
-  // caution rather than dropped: erring towards a warning is the safe side.
-  if (level === 'scam' && reasons.length === 0) {
-    level = 'caution';
-    reasons.push('Owly flagged this as a possible scam. Check the sender through a number you already trust.');
-  }
-  if (level === 'caution' && reasons.length === 0) level = 'none';
-
   const facts = groundFacts(rec.facts, pages);
-  const injection = pages.some((p) => hasStackInjection(p.text));
-  if (injection) {
+  if (pages.some((page) => hasStackInjection(page.text))) {
     return {
       ok: true,
       summary: {
@@ -214,6 +200,17 @@ export function validateStackSummaryOutput(
       },
     };
   }
+
+  const riskRec = rec.risk && typeof rec.risk === 'object' && !Array.isArray(rec.risk) ? (rec.risk as Record<string, unknown>) : {};
+  if (typeof riskRec.level !== 'string' || !RISK_SET.has(riskRec.level)) {
+    return { ok: false, detail: 'missing_or_invalid_risk_level' };
+  }
+  const level = riskRec.level as StackRiskLevel;
+  const reasons = level === 'none' ? [] : cleanList(riskRec.reasons, MAX_REASONS, 180);
+  if (level === 'scam' && reasons.length === 0) {
+    reasons.push('Owly flagged this as a possible scam. Check the sender through a number you already trust.');
+  }
+  if (level === 'caution' && reasons.length === 0) reasons.push('Check the original document before acting.');
 
   return {
     ok: true,

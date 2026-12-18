@@ -33,7 +33,9 @@ Payment notices get the deepest check. A final notice says you owe €1,240. You
 
 ## Try it in 60 seconds
 
-No key, no OCR, no model call. From the repository root with Node 22.18+ and npm:
+**Judge walkthrough:** [Recording script and rehearsal](docs/PITCH.md) · [24-page PDF](app/public/samples/owly-sample-stack.pdf) · [Transfer 1](app/public/samples/receipt-c.jpg) · [Transfer 2](app/public/samples/receipt-b.jpg). Upload the PDF on the hosted site, open the receipt check on page 9 and select both JPGs. Compare **Payment reference** with **Bank Transaction ID**, then remove the match after review. Fictional data only. The live reader sends extracted text to Fireworks.
+
+Local sample playback needs no key, OCR or model call. From the repository root with Node 22.18+ and npm:
 
 ```sh
 npm --prefix app ci
@@ -61,6 +63,10 @@ The screen labels all of this as sample playback. The earlier single-pair compar
 Browser proof, no key needed: `node scripts/triage-acceptance.mjs` runs the whole journey on desktop and phone, with axe at 0 violations in the default, large-text and high-contrast views.
 
 ## Live photos
+
+**Hosted-style reader locally:** after `npm --prefix app ci`, run `node --env-file=.env scripts/live-server.ts` with `FIREWORKS_API_KEY` in the root `.env`, and `VITE_OWLY_BROWSER_OCR=1 npm --prefix app run dev -- --port 5188 --strictPort` separately. Open `/app`. Live reads cost credits. For offline verification use `npm run demo:check` (Playwright Chromium required); `npm run demo:kit` alone creates the upload files, two benchmark graphics and optional three-sheet print pack in `dist/owly-demo/`.
+
+### Alternative: local macOS Vision path
 
 **Needs:** macOS with Vision and the Swift toolchain, web dependencies installed, and a local `.env` containing `FIREWORKS_API_KEY`. Stop the sample server first. Live reads send OCR text to Fireworks and may incur charges. Use fictional pages only. In separate terminals:
 

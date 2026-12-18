@@ -29,11 +29,12 @@ and one path:
   page, with every fact marked where it is printed. Several documents get an
   overview with a summary per document and a line per page.
 - A single document opens directly only after its summary has finished and is
-  not rated a scam, and when its card is accepted and not hostile. Otherwise it
-  stays on the overview with the warning.
+  not rated a scam, and when its card is ready and not hostile. Otherwise it
+  stays on the overview with the warning. Viewing a record does not authorize
+  checking receipts or exporting a reply.
 - The receipt check follows the document, however it arrived: a payment
-  request offers it when its checked card is accepted with an amount, it is not
-  rated a scam, and it has no printed instructions to the AI, hostile content or
+  request offers it when its checked card is accepted with an unambiguous
+  amount, its completed assessment is not rated a scam, and it has no printed instructions to the AI, hostile content or
   high-severity trap (`canOfferReceiptCheck` in `app/src/lib/stack/handoff.ts`).
   Receipts and other records never do.
 
