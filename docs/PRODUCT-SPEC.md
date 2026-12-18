@@ -55,8 +55,11 @@ On the hosted site, since [Decision 0006](decisions/0006-one-way-in.md):
   visitor's browser (pdf.js text layer, Tesseract OCR). Pasted text goes
   through the same reader. One document opens onto its own checked page;
   several get a compact overview (one row per document: what it is, two lines,
-  checked facts, any scam warning, Open) and each document opens on its own
-  page with its full summary, key points and page-by-page lines. Payment handoff requires a completed non-scam
+  checked facts, any scam warning, Open). Each document has one page: Open on
+  a document with a checked card goes straight to that card, with the summary,
+  key points and page-by-page lines underneath; records and likely scams open a
+  summary page. Not every document gets a checked card: only the first 5 that
+  need the reader. Payment handoff requires a completed non-scam
   assessment and an accepted, unblocked card with a grounded, unambiguous
   amount. A missing assessment is not clearance. The overview and handoff
   use the same amount; summary-only figures are not payment instructions.

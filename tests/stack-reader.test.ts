@@ -23,10 +23,10 @@ import {
   validateStackClassifyRequest,
   validateStackSummarizeRequest,
 } from '../app/src/lib/stack/types.ts';
-import type { StackClassifyResponse, StackDocumentSummary, StackPageClassification, StackReadPage } from '../app/src/lib/stack/types.ts';
+import type { StackClassifyResponse, StackDocumentSummary, StackLetterResult, StackPageClassification, StackReadPage, StackSummaryState } from '../app/src/lib/stack/types.ts';
 import { countMeaningfulChars, pdfTextItemsToLines, shouldUsePdfTextLayer } from '../app/src/lib/stack/pdf-decision.ts';
 import { formatPageRange, groupClassifiedPages } from '../app/src/lib/stack/grouping.ts';
-import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount, requestedAmount } from '../app/src/lib/stack/handoff.ts';
+import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount, requestedAmount, summaryUnderCard } from '../app/src/lib/stack/handoff.ts';
 import { StackCapError } from '../app/src/lib/stack/pdf-reader.ts';
 import { createFetchExtractLetter, createFetchSummarizeDocument, documentToOpen, groupPages, runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
 import { splitTextIntoPages } from '../app/src/lib/stack/text-pages.ts';
@@ -1172,6 +1172,23 @@ test('common printed payment labels offer the receipt check; fees, bare amounts,
     }
   }
   assert.equal(offered('Amount due: EUR 980.00', ['Subtotal: EUR 1,000.00', 'Discount: EUR 20.00']), true, 'an explicit amount due stands');
+});
+
+test('the summary sits under a checked card only when nothing warns against the card', () => {
+  const result = noticeFixture.result;
+  assert.equal(result.kind, 'card');
+  const group = { id: 'g1', kind: 'payment_demand', pages: [1], startPage: 1, why: 'notice', injectionDetected: false } as unknown as StackLetterResult['group'];
+  const ready = (risk: 'none' | 'caution' | 'scam', injection = false) =>
+    ({ status: 'ready', summary: { ...readyDoc('Notice', risk), injection_detected: injection } }) as StackSummaryState;
+  assert.ok(summaryUnderCard({ group, extraction: result }, ready('none')));
+  assert.ok(summaryUnderCard({ group, extraction: result }, ready('caution')), 'a caution is shown with its reasons');
+  assert.equal(summaryUnderCard({ group, extraction: result }, ready('scam')), null);
+  assert.equal(summaryUnderCard({ group, extraction: result }, ready('none', true)), null);
+  assert.equal(summaryUnderCard({ group, extraction: result }, { status: 'summarizing' }), null);
+  assert.equal(summaryUnderCard({ group: { ...group, injectionDetected: true }, extraction: result }, ready('none')), null);
+  const trap = { kind: 'iban_mismatch', severity: 'high', message: 'Different account', evidence: [] };
+  const blocked = { ...result, traps: [trap] } as unknown as typeof result;
+  assert.equal(summaryUnderCard({ group, extraction: blocked }, ready('none')), null, 'a blocked card stands alone');
 });
 
 test('a ready extraction waits for screening even when the summary finishes last', async () => {

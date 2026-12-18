@@ -4,10 +4,11 @@ import { formatIsoDate } from '../lib/ui-copy';
 import { findEvidence } from '../lib/verify';
 import { STACK_COPY } from '../lib/stack/copy';
 import { formatPageRange } from '../lib/stack/grouping';
-import { hasBlockingTrap, isHostileExtraction, requestedAmount } from '../lib/stack/handoff';
+import { hasBlockingTrap, isHostileExtraction, requestedAmount, summaryUnderCard } from '../lib/stack/handoff';
 import { STACK_MAX_ACTIONABLE } from '../lib/stack/types';
 import { STACK_MAX_SUMMARIZED } from '../lib/stack/types';
 import type {
+  StackDocumentSummary,
   StackLetterGroup,
   StackLetterResult,
   StackPageKind,
@@ -104,6 +105,131 @@ function verifiedCardFacts(extraction: ExtractionResult | undefined, blocked: bo
   return { sender, amount, deadline, accepted };
 }
 
+/** Key points and the page-by-page lines of one summarised document. */
+function KeyPointsAndPages({ group, doc, copy, pageName, blocked, withFacts }: {
+  group: StackLetterGroup;
+  doc: StackDocumentSummary;
+  copy: StackCopy;
+  pageName: (page: number) => string;
+  blocked: boolean;
+  withFacts: boolean;
+}) {
+  const pageLines = doc.pages.length > 0 ? doc.pages : group.pages.map((index) => ({ index, summary: '' }));
+  const factsByPage = new Map<number, Array<{ label: string; value: string }>>();
+  if (withFacts) {
+    for (const f of doc.facts) {
+      const list = factsByPage.get(f.page) ?? [];
+      list.push(f);
+      factsByPage.set(f.page, list);
+    }
+  }
+  return (
+    <>
+      {!blocked && doc.key_points.length > 0 ? (
+        <div className="stack-points">
+          <p className="stack-points-title">{copy.keyPointsTitle}</p>
+          <ul>
+            {doc.key_points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {group.pages.length > 1 && !doc.injection_detected ? (
+        <details className="stack-pages">
+          <summary className="stack-pages-summary">
+            <span>{copy.pagesToggle(group.pages.length)}</span>
+            <ChevronDownIcon size={16} className="stack-ignored-chev" />
+          </summary>
+          <ol className="stack-pages-list">
+            {pageLines.map((p) => (
+              <li key={p.index} className="stack-page-row">
+                <span className="stack-page-pill mono">{pageName(p.index)}</span>
+                <div className="stack-page-body">
+                  <p>{p.summary || copy.noPageSummary}</p>
+                  {(factsByPage.get(p.index) ?? []).length > 0 ? (
+                    <p className="stack-page-facts">
+                      {(factsByPage.get(p.index) ?? []).map((f) => (
+                        <span key={`${f.label}-${f.value}`}>
+                          {f.label}: <span className="mono">{f.value}</span>
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+/** How pages and page ranges are named for this input: pages, photos or pasted parts. */
+export function stackNamers(snapshot: StackProgressSnapshot, copy: StackCopy) {
+  const photos = snapshot.inputKind === 'images';
+  const pasted = snapshot.inputKind === 'text';
+  const pageName = (page: number) =>
+    photos ? copy.photoLabel(page) : pasted ? copy.partLabel(String(page), false) : copy.pageLabel(String(page), false);
+  const rangeName = (pages: readonly number[]) =>
+    photos && pages.length === 1
+      ? copy.photoLabel(pages[0])
+      : pasted
+        ? copy.partLabel(formatPageRange(pages), pages.length > 1)
+        : copy.pageLabel(formatPageRange(pages), pages.length > 1);
+  return { pageName, rangeName };
+}
+
+/**
+ * The stack's summary of a document, shown under its checked card so one page
+ * holds everything: the summary, any caution, its facts by page, key points and
+ * the page-by-page lines. Never beside a scam, a flagged or a blocked card.
+ */
+export function StackDocumentSection({ letter, summary, snapshot }: {
+  letter: StackLetterResult;
+  summary: StackSummaryState | undefined;
+  snapshot: StackProgressSnapshot;
+}) {
+  const copy = STACK_COPY.en;
+  const { group } = letter;
+  const doc = summaryUnderCard(letter, summary);
+  if (!doc) return null;
+  const { pageName } = stackNamers(snapshot, copy);
+  const multiPage = group.pages.length > 1;
+  return (
+    <section className="stack-doc-section" aria-labelledby={`stack-doc-${group.id}`}>
+      <h2 id={`stack-doc-${group.id}`} className="stack-doc-section-title">{copy.summaryAndPages}</h2>
+      <p className="stack-letter-why">{doc.summary}</p>
+      {doc.risk.level === 'caution' && doc.risk.reasons.length > 0 ? (
+        <div className="stack-risk" data-tone="warning">
+          <p className="stack-risk-title">{copy.riskReasonsTitle}</p>
+          <ul>
+            {doc.risk.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {doc.facts.length > 0 ? (
+        <dl className="stack-facts">
+          {doc.facts.map((f) => (
+            <div key={`${f.label}-${f.value}-${f.page}`}>
+              <dt>
+                {f.label}
+                {multiPage ? <span className="stack-fact-page">{copy.factPage(f.page)}</span> : null}
+              </dt>
+              <dd className="mono">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      <KeyPointsAndPages group={group} doc={doc} copy={copy} pageName={pageName} blocked={false} withFacts />
+    </section>
+  );
+}
+
 interface DocumentCardProps {
   group: StackLetterGroup;
   summary: StackSummaryState | undefined;
@@ -158,15 +284,6 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
     }
   }
 
-  const pageLines = doc?.pages ?? group.pages.map((index) => ({ index, summary: '' }));
-  const factsByPage = new Map<number, Array<{ label: string; value: string }>>();
-  if (!scam && !blocked) {
-    for (const f of doc?.facts ?? []) {
-      const list = factsByPage.get(f.page) ?? [];
-      list.push(f);
-      factsByPage.set(f.page, list);
-    }
-  }
   const multiPage = group.pages.length > 1;
   const receiptUnavailable = payment && !scam && !blocked && doc !== null && letter?.status === 'ready' &&
     card !== null && cardFacts.accepted && !letter.canCheckReceipt;
@@ -250,44 +367,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           </dl>
         ) : null}
 
-        {!row && !blocked && doc && doc.key_points.length > 0 ? (
-          <div className="stack-points">
-            <p className="stack-points-title">{copy.keyPointsTitle}</p>
-            <ul>
-              {doc.key_points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {!row && multiPage && doc && !doc.injection_detected ? (
-          <details className="stack-pages">
-            <summary className="stack-pages-summary">
-              <span>{copy.pagesToggle(group.pages.length)}</span>
-              <ChevronDownIcon size={16} className="stack-ignored-chev" />
-            </summary>
-            <ol className="stack-pages-list">
-              {pageLines.map((p) => (
-                <li key={p.index} className="stack-page-row">
-                  <span className="stack-page-pill mono">{pageName(p.index)}</span>
-                  <div className="stack-page-body">
-                    <p>{p.summary || copy.noPageSummary}</p>
-                    {(factsByPage.get(p.index) ?? []).length > 0 ? (
-                      <p className="stack-page-facts">
-                        {(factsByPage.get(p.index) ?? []).map((f) => (
-                          <span key={`${f.label}-${f.value}`}>
-                            {f.label}: <span className="mono">{f.value}</span>
-                          </span>
-                        ))}
-                      </p>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </details>
-        ) : null}
+        {!row && doc ? <KeyPointsAndPages group={group} doc={doc} copy={copy} pageName={pageName} blocked={blocked} withFacts={!scam && !blocked} /> : null}
 
         {(() => {
           const checked = doc && !scam && letter?.status === 'ready' && letter.extraction ? letter : null;
@@ -295,7 +375,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           if (row) {
             return (
               <div className="stack-letter-actions">
-                <button type="button" className="btn btn--secondary" data-open-doc onClick={onOpen} aria-label={`${copy.openDocument}: ${title}`}>
+                <button type="button" className="btn btn--secondary" data-open-doc onClick={checked ? () => onOpenLetter(checked) : onOpen} aria-label={`${copy.openDocument}: ${title}`}>
                   {copy.openDocument} <ArrowRightIcon size={15} />
                 </button>
                 {receipt ? (
@@ -346,15 +426,7 @@ export function StackView({
   const isRunning = stage === 'reading' || stage === 'classifying' || stage === 'extracting';
   const documentCount = actionable.length + informational.length;
   const photos = snapshot.inputKind === 'images';
-  const pasted = snapshot.inputKind === 'text';
-  const pageName = (page: number) =>
-    photos ? copy.photoLabel(page) : pasted ? copy.partLabel(String(page), false) : copy.pageLabel(String(page), false);
-  const rangeName = (pages: readonly number[]) =>
-    photos && pages.length === 1
-      ? copy.photoLabel(pages[0])
-      : pasted
-        ? copy.partLabel(formatPageRange(pages), pages.length > 1)
-        : copy.pageLabel(formatPageRange(pages), pages.length > 1);
+  const { pageName, rangeName } = stackNamers(snapshot, copy);
 
   // The open document, if it still exists and the run has not failed; otherwise the overview.
   const openLetter = openDocId ? actionable.find((a) => a.group.id === openDocId) ?? null : null;
