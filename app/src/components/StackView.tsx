@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CardLanguage } from '../lib/card-translation';
 import { formatIsoDate } from '../lib/ui-copy';
 import { findEvidence } from '../lib/verify';
@@ -36,6 +36,9 @@ interface StackViewProps {
   onCancel: () => void;
   onOpenLetter: (letter: StackLetterResult) => void;
   onCheckReceipt: (letter: StackLetterResult) => void;
+  /** The document shown on its own page, or null for the overview. */
+  openDocId: string | null;
+  onOpenDoc: (id: string | null) => void;
 }
 
 function formatSeconds(ms: number): string {
@@ -111,14 +114,19 @@ interface DocumentCardProps {
   rangeName: (pages: readonly number[]) => string;
   onOpenLetter: (letter: StackLetterResult) => void;
   onCheckReceipt: (letter: StackLetterResult) => void;
+  /** 'row': the compact overview entry. 'page': everything, on the document's own page. */
+  mode: 'row' | 'page';
+  onOpen?: () => void;
 }
 
 /**
- * One document in the stack: what it is, the facts that matter (each tied to
- * its page), key points, any scam signals, and a page-by-page breakdown.
- * Documents that ask something of the reader also carry the checked card.
+ * One document in the stack. On the overview it is a compact row: what it is,
+ * a two-line summary, the checked facts, any scam warning, and Open (plus the
+ * receipt check on a payment notice). Its own page adds the full summary, key
+ * points, every warning reason, the page-by-page breakdown and the checked card.
  */
-function DocumentCard({ group, summary, letter, copy, language, pageName, rangeName, onOpenLetter, onCheckReceipt }: DocumentCardProps) {
+function DocumentCard({ group, summary, letter, copy, language, pageName, rangeName, onOpenLetter, onCheckReceipt, mode, onOpen }: DocumentCardProps) {
+  const row = mode === 'row';
   const doc = summary?.status === 'ready' ? summary.summary ?? null : null;
   const risk = doc?.risk.level ?? 'none';
   const hostile = group.injectionDetected || isHostileExtraction(letter?.extraction) || Boolean(doc?.injection_detected);
@@ -141,7 +149,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
   if (amount) facts.push({ label: payment ? copy.requestedLabel : copy.amountLabel, value: amount });
   if (cardFacts.deadline) facts.push({ label: copy.deadlineLabel, value: cardFacts.deadline });
   facts.forEach((f) => shown.add(f.value.toLowerCase()));
-  if (!payment && !scam && !blocked) {
+  if (!row && !payment && !scam && !blocked) {
     for (const f of doc?.facts ?? []) {
       if (facts.length >= 6) break;
       if (shown.has(f.value.toLowerCase())) continue;
@@ -160,9 +168,14 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
     }
   }
   const multiPage = group.pages.length > 1;
+  const receiptUnavailable = payment && !scam && !blocked && doc !== null && letter?.status === 'ready' &&
+    card !== null && cardFacts.accepted && !letter.canCheckReceipt;
+  const Title = row ? 'h3' : 'h1';
+  const reasons = doc && risk !== 'none' ? (row ? doc.risk.reasons.slice(0, 1) : doc.risk.reasons) : [];
+  const Wrapper = row ? 'li' : 'div';
 
   return (
-    <li id={`doc-${group.id}`} className="stack-letter" data-kind={group.kind} data-status={letter?.status ?? summary?.status} data-tone={tone} data-risk={scam ? 'scam' : risk}>
+    <Wrapper id={row ? `doc-${group.id}` : undefined} className="stack-letter" data-mode={mode} data-kind={group.kind} data-status={letter?.status ?? summary?.status} data-tone={tone} data-risk={scam ? 'scam' : risk}>
       <article className="stack-letter-card">
         <div className="stack-letter-top">
           <span className="stack-page-pill mono">{rangeName(group.pages)}</span>
@@ -188,14 +201,14 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           ) : null}
         </div>
 
-        <h3 className="stack-letter-title">{title}</h3>
+        <Title className="stack-letter-title" data-view-heading={row ? undefined : true} tabIndex={row ? undefined : -1}>{title}</Title>
         <p className="stack-letter-why">{body}</p>
 
-        {doc && risk !== 'none' && doc.risk.reasons.length > 0 ? (
+        {reasons.length > 0 ? (
           <div className="stack-risk" data-tone={risk === 'scam' ? 'danger' : 'warning'}>
             <p className="stack-risk-title">{copy.riskReasonsTitle}</p>
             <ul>
-              {doc.risk.reasons.map((r) => (
+              {reasons.map((r) => (
                 <li key={r}>{r}</li>
               ))}
             </ul>
@@ -221,6 +234,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
         {summary?.status === 'skipped_cap' ? <p className="stack-letter-note">{copy.notSummarizedNote(STACK_MAX_SUMMARIZED)}</p> : null}
         {letter?.status === 'skipped_cap' ? <p className="stack-letter-note">{copy.skippedCapNote(STACK_MAX_ACTIONABLE)}</p> : null}
         {letter?.status === 'failed' ? <p className="stack-letter-note">{copy.cardFailed}</p> : null}
+        {receiptUnavailable ? <p className="stack-letter-note">{copy.receiptUnavailable}</p> : null}
 
         {facts.length > 0 ? (
           <dl className="stack-facts">
@@ -236,7 +250,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           </dl>
         ) : null}
 
-        {!blocked && doc && doc.key_points.length > 0 ? (
+        {!row && !blocked && doc && doc.key_points.length > 0 ? (
           <div className="stack-points">
             <p className="stack-points-title">{copy.keyPointsTitle}</p>
             <ul>
@@ -247,7 +261,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           </div>
         ) : null}
 
-        {multiPage && doc && !doc.injection_detected ? (
+        {!row && multiPage && doc && !doc.injection_detected ? (
           <details className="stack-pages">
             <summary className="stack-pages-summary">
               <span>{copy.pagesToggle(group.pages.length)}</span>
@@ -275,20 +289,38 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
           </details>
         ) : null}
 
-        {doc && !scam && letter?.status === 'ready' && letter.extraction ? (
-          <div className="stack-letter-actions">
-            <button type="button" className="btn btn--secondary" onClick={() => onOpenLetter(letter)}>
-              {copy.openCard} <ArrowRightIcon size={15} />
-            </button>
-            {letter.canCheckReceipt && !scam ? (
-              <button type="button" className="btn btn--primary" onClick={() => onCheckReceipt(letter)}>
-                <CheckCircleIcon size={15} /> {copy.checkReceipt}
+        {(() => {
+          const checked = doc && !scam && letter?.status === 'ready' && letter.extraction ? letter : null;
+          const receipt = checked?.canCheckReceipt ? checked : null;
+          if (row) {
+            return (
+              <div className="stack-letter-actions">
+                <button type="button" className="btn btn--secondary" data-open-doc onClick={onOpen} aria-label={`${copy.openDocument}: ${title}`}>
+                  {copy.openDocument} <ArrowRightIcon size={15} />
+                </button>
+                {receipt ? (
+                  <button type="button" className="btn btn--primary" onClick={() => onCheckReceipt(receipt)}>
+                    <CheckCircleIcon size={15} /> {copy.checkReceipt}
+                  </button>
+                ) : null}
+              </div>
+            );
+          }
+          return checked ? (
+            <div className="stack-letter-actions">
+              <button type="button" className="btn btn--secondary" onClick={() => onOpenLetter(checked)}>
+                {copy.openCard} <ArrowRightIcon size={15} />
               </button>
-            ) : null}
-          </div>
-        ) : null}
+              {receipt ? (
+                <button type="button" className="btn btn--primary" onClick={() => onCheckReceipt(receipt)}>
+                  <CheckCircleIcon size={15} /> {copy.checkReceipt}
+                </button>
+              ) : null}
+            </div>
+          ) : null;
+        })()}
       </article>
-    </li>
+    </Wrapper>
   );
 }
 
@@ -304,6 +336,8 @@ export function StackView({
   onCancel,
   onOpenLetter,
   onCheckReceipt,
+  openDocId,
+  onOpenDoc,
 }: StackViewProps) {
   const [language, setLanguage] = useState<CardLanguage>('en');
   const copy = STACK_COPY[language];
@@ -321,6 +355,33 @@ export function StackView({
       : pasted
         ? copy.partLabel(formatPageRange(pages), pages.length > 1)
         : copy.pageLabel(formatPageRange(pages), pages.length > 1);
+
+  // The open document, if it still exists and the run has not failed; otherwise the overview.
+  const openLetter = openDocId ? actionable.find((a) => a.group.id === openDocId) ?? null : null;
+  const openGroup = error
+    ? null
+    : openLetter?.group ?? (openDocId ? informational.find((g) => g.id === openDocId) ?? null : null);
+  const shownDocId = openGroup?.id ?? null;
+
+  // Opening a document starts at its heading; Back returns to its row.
+  const lastOpened = useRef<string | null>(null);
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    if (shownDocId) {
+      lastOpened.current = shownDocId;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.querySelector<HTMLElement>('.stack-letter[data-mode="page"] [data-view-heading]')?.focus({ preventScroll: true });
+    } else if (lastOpened.current) {
+      const rowEl = document.getElementById(`doc-${lastOpened.current}`);
+      lastOpened.current = null;
+      if (rowEl) {
+        rowEl.scrollIntoView({ block: 'center', behavior: reduce ? 'instant' : 'smooth' });
+        rowEl.querySelector<HTMLElement>('[data-open-doc]')?.focus({ preventScroll: true });
+      } else {
+        document.querySelector<HTMLElement>('.sv-title')?.focus({ preventScroll: true });
+      }
+    }
+  }, [shownDocId]);
 
   // Likely scams, for the banner at the top.
   const scams = [...actionable.map((a) => a.group), ...informational].filter((g) => {
@@ -360,6 +421,60 @@ export function StackView({
           ),
         )
       : 0;
+
+  if (openGroup) {
+    const otherScams = scams.filter((g) => g.id !== openGroup.id);
+    return (
+      <div className="stack enter" data-stage={stage} data-view="document" lang={language}>
+        <div className="stack-toolbar">
+          <button type="button" className="back-link" onClick={() => onOpenDoc(null)}>
+            <ArrowLeftIcon size={15} /> {copy.backToAll}
+          </button>
+          <div className="stack-toolbar-right">
+            {isRunning ? (
+              <button type="button" className="btn btn--sm btn--ghost" onClick={onCancel}>
+                {copy.cancel}
+              </button>
+            ) : null}
+            <LanguageSwitch language={language} pending={null} label={copy.languageLabel} onSelect={setLanguage} />
+          </div>
+        </div>
+        <p className="stack-source">{snapshot.sourceName}</p>
+        {otherScams.length > 0 ? (
+          <section className="stack-alert" aria-labelledby="stack-alert-title" data-testid="stack-scam-banner">
+            <span className="stack-alert-icon" aria-hidden="true">
+              <ShieldAlertIcon size={20} />
+            </span>
+            <div className="stack-alert-body">
+              <h2 id="stack-alert-title" className="stack-alert-title">{copy.scamBannerTitle(otherScams.length)}</h2>
+              <p>{copy.scamBannerBody}</p>
+              <ul className="stack-alert-list">
+                {otherScams.map((g) => (
+                  <li key={g.id}>
+                    <button type="button" onClick={() => onOpenDoc(g.id)}>
+                      {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
+        <DocumentCard
+          group={openGroup}
+          summary={summaries[openGroup.id]}
+          letter={openLetter ?? snapshot.records.find((r) => r.group.id === openGroup.id) ?? null}
+          copy={copy}
+          language={language}
+          pageName={pageName}
+          rangeName={rangeName}
+          onOpenLetter={onOpenLetter}
+          onCheckReceipt={onCheckReceipt}
+          mode="page"
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="stack enter" data-stage={stage} lang={language}>
@@ -515,6 +630,8 @@ export function StackView({
                 rangeName={rangeName}
                 onOpenLetter={onOpenLetter}
                 onCheckReceipt={onCheckReceipt}
+                mode="row"
+                onOpen={() => onOpenDoc(letter.group.id)}
               />
             ))}
           </ol>
@@ -546,6 +663,8 @@ export function StackView({
                 rangeName={rangeName}
                 onOpenLetter={onOpenLetter}
                 onCheckReceipt={onCheckReceipt}
+                mode="row"
+                onOpen={() => onOpenDoc(group.id)}
               />
             ))}
           </ol>

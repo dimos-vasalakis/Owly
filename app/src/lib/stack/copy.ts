@@ -24,6 +24,9 @@ export interface StackCopy {
   pageLabel: (range: string, multi: boolean) => string;
   kinds: Record<StackPageKind, string>;
   openCard: string;
+  openDocument: string;
+  backToAll: string;
+  receiptUnavailable: string;
   checkReceipt: string;
   checkingCard: string;
   cardFailed: string;
@@ -106,6 +109,9 @@ const EN: StackCopy = {
     irrelevant: 'Filler',
   },
   openCard: 'Open checked card',
+  openDocument: 'Open',
+  backToAll: 'All documents',
+  receiptUnavailable: 'No receipt check: Owly could not confirm one requested amount on the page.',
   checkReceipt: 'Check your receipt',
   checkingCard: 'Checking facts and traps…',
   cardFailed: 'Could not check this document automatically. Check the original page.',
@@ -187,6 +193,9 @@ const ES: StackCopy = {
     irrelevant: 'Relleno',
   },
   openCard: 'Abrir tarjeta verificada',
+  openDocument: 'Abrir',
+  backToAll: 'Todos los documentos',
+  receiptUnavailable: 'Sin revisión de recibo: Owly no pudo confirmar un único importe solicitado en la página.',
   checkReceipt: 'Revisar su recibo',
   checkingCard: 'Comprobando datos y trampas…',
   cardFailed: 'No se pudo comprobar este documento automáticamente. Revise la página original.',
@@ -291,6 +300,9 @@ const EL: StackCopy = {
     irrelevant: 'Περιττό',
   },
   openCard: 'Άνοιγμα κάρτας ελέγχου',
+  openDocument: 'Άνοιγμα',
+  backToAll: 'Όλα τα έγγραφα',
+  receiptUnavailable: 'Χωρίς έλεγχο απόδειξης: το Owly δεν μπόρεσε να επιβεβαιώσει ένα μοναδικό ζητούμενο ποσό στη σελίδα.',
   checkReceipt: 'Έλεγχος απόδειξης',
   checkingCard: 'Έλεγχος στοιχείων και παγίδων…',
   cardFailed: 'Δεν ήταν δυνατός ο αυτόματος έλεγχος. Ελέγξτε την πρωτότυπη σελίδα.',

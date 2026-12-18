@@ -286,6 +286,21 @@
   color: var(--text-2);
 }
 
+/* Overview rows stay short: two lines of summary, the rest is one click away. */
+.stack-letter[data-mode='row'] .stack-letter-why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* A document on its own page. */
+.stack[data-view='document'] .stack-source { margin: 0 0 var(--s-3); }
+.stack-letter[data-mode='page'] .stack-letter-card { gap: var(--s-4); padding: var(--s-6, 2rem); }
+.stack-letter[data-mode='page'] .stack-letter-title { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); line-height: 1.15; }
+.stack-letter[data-mode='page'] .stack-letter-title:focus { outline: none; }
+
 .stack-letter-loading,
 .stack-letter-note {
   margin: 0;
@@ -467,6 +482,16 @@
   text-underline-offset: 3px;
 }
 .stack-alert-list a:hover { text-decoration-color: var(--danger); }
+.stack-alert-list button {
+  all: unset;
+  cursor: pointer;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--danger-border);
+  text-underline-offset: 3px;
+}
+.stack-alert-list button:hover { text-decoration-color: var(--danger); }
+.stack-alert-list button:focus-visible { box-shadow: var(--focus); border-radius: 2px; }
 
 /* Empty no-action state */
 .stack-empty {

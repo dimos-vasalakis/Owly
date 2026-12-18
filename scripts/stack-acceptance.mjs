@@ -349,11 +349,21 @@ try {
     await page.screenshot({ path: join(outDir, `stack-overview-${vp.name}.png`), fullPage: false });
 
     if (vp.name === 'desktop') {
-      // Open checked card and go back to stack
+      // The overview is compact: no key points or page-by-page on a row.
+      assert.equal(await page.locator('.stack-letter[data-mode="row"] .stack-points, .stack-letter[data-mode="row"] .stack-pages').count(), 0);
+      assert.equal(await page.getByRole('button', { name: /Open checked card/ }).count(), 0, 'the checked card lives on the document page');
+      // Open the notice on its own page, then its checked card, and come back to that page.
+      await page.locator('.stack-letter[data-kind="payment_demand"]').getByRole('button', { name: /^Open:/ }).click();
+      const docPage = page.locator('.stack[data-view="document"]');
+      await docPage.waitFor({ timeout: 5_000 });
+      assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'H1', 'focus moves to the document heading');
       await page.getByRole('button', { name: /Open checked card/ }).click();
       await page.getByRole('button', { name: /Back to documents · Page 17/ }).waitFor({ timeout: 5_000 });
       await page.getByRole('button', { name: /Back to documents · Page 17/ }).click();
-      await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 5_000 });
+      await docPage.waitFor({ timeout: 5_000 });
+      await page.getByRole('button', { name: 'All documents' }).click();
+      await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
+      assert.match(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''), /^Open:/, 'focus returns to the row');
 
       // Receipt matching hand-off opens TriageWorkspace pre-filled with the notice
       await page.getByRole('button', { name: /Check your receipt/ }).click();
@@ -462,9 +472,27 @@ try {
     // The tenancy agreement is summarised page by page with facts tied to pages.
     const tenancy = page.locator('.stack-letter', { hasText: 'Pages 2–4' });
     assert.match(await tenancy.innerText(), /For your records/i);
-    assert.match(await tenancy.innerText(), /EUR 1,100\.00/);
-    await tenancy.getByText('Page by page (3)').click();
-    assert.equal(await tenancy.locator('.stack-page-row').count(), 3);
+    assert.equal(await tenancy.locator('.stack-pages').count(), 0, 'page by page lives on the document page');
+    await tenancy.getByRole('button', { name: /^Open:/ }).click();
+    const tenancyPage = page.locator('.stack[data-view="document"]');
+    await tenancyPage.waitFor({ timeout: 5_000 });
+    assert.match(await tenancyPage.innerText(), /EUR 1,100\.00/);
+    await tenancyPage.getByText('Page by page (3)').click();
+    assert.equal(await tenancyPage.locator('.stack-page-row').count(), 3);
+    assert.deepEqual(await axeViolations(page), [], `fixture (d) ${vp.name} document page axe`);
+    await noOverflow(page, `fixture (d) ${vp.name} document page`);
+    if (vp.name === 'desktop') await page.screenshot({ path: join(outDir, 'stack-document-page-desktop.png'), fullPage: true });
+    await page.getByRole('button', { name: 'All documents' }).click();
+    await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
+    // A document's own page still warns about the scam elsewhere in the pile, and opens it.
+    await notice.getByRole('button', { name: /^Open:/ }).click();
+    const noticePage = page.locator('.stack[data-view="document"]');
+    await noticePage.getByTestId('stack-scam-banner').getByRole('button', { name: /Page 16/ }).click();
+    await page.locator('.stack-letter[data-mode="page"][data-risk="scam"]').waitFor({ timeout: 5_000 });
+    assert.match(await page.locator('.stack-letter[data-mode="page"]').innerText(), /Asks for your card number and PIN/);
+    assert.equal(await page.getByTestId('stack-scam-banner').count(), 0, 'no banner about itself');
+    await page.getByRole('button', { name: 'All documents' }).click();
+    await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
     assert.match(await page.locator('.stack-ignored-summary').innerText(), /4 pages of filler/);
 
     await noOverflow(page, `fixture (d) ${vp.name}`);
@@ -554,9 +582,12 @@ try {
     assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 0, 'a receipt never offers a receipt check');
     await page.screenshot({ path: join(outDir, 'one-way-in-receipt.png') });
     await page.getByRole('button', { name: /Summary and pages/ }).click();
-    await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 5_000 });
+    // A lone document comes back to its own page, with everything on it.
+    await page.locator('.stack[data-stage="done"][data-view="document"]').waitFor({ timeout: 5_000 });
     assert.match(await page.locator('.stack-letter').innerText(), /For your records/i);
     assert.equal(await page.getByRole('button', { name: /Open checked card/ }).count(), 1);
+    await page.getByRole('button', { name: 'All documents' }).click();
+    assert.equal(await page.locator('.stack-letter[data-mode="row"]').count(), 1);
     assert.deepEqual(errors, [], 'fixture (e) page errors');
     await page.close();
   }

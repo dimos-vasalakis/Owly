@@ -1145,6 +1145,35 @@ test('payment amount comes from the printed request, not the first fee or one of
   }
 });
 
+test('common printed payment labels offer the receipt check; fees, bare amounts, paid lines and ambiguous totals do not', () => {
+  const result = noticeFixture.result;
+  assert.equal(result.kind, 'card');
+  const due = result.card.amounts[0];
+  const offered = (line: string, others: string[] = []) => canOfferReceiptCheck('payment_demand', {
+    ...result,
+    source: { ...result.source, text: ['Invoice 2026-118', line, ...others, 'Please pay by 15 January 2027.'].join('\n') },
+    card: { ...result.card, amounts: [{ ...due, label: 'Total', value: 'EUR 980.00', evidence: line }] },
+  });
+  for (const label of ['Invoice total', 'Total', 'TOTAL', 'Total amount', 'Balance due', 'Outstanding balance', 'Rent due', 'Please pay', 'Amount now due']) {
+    assert.equal(offered(`${label}: EUR 980.00`), true, label);
+    assert.equal(offered(`${label}: EUR 980.00`, ['Late fee if unpaid: EUR 45.00']), true, `${label} beside a fee`);
+  }
+  for (const label of ['Late fee', 'Amount', 'Amount paid', 'Credit', 'Subtotal', 'Total paid', 'Balance']) {
+    assert.equal(offered(`${label}: EUR 980.00`), false, label);
+  }
+  // A gross total is not the amount owed when the page credits, settles or restates it.
+  for (const others of [
+    ['Credit applied: -EUR 100.00', 'Amount due: EUR 880.00'],
+    ['Balance due: EUR 0.00'],
+    ['Payment received: EUR 980.00'],
+  ]) {
+    for (const label of ['Total', 'Invoice total', 'Total amount']) {
+      assert.equal(offered(`${label}: EUR 980.00`, others), false, `${label} with ${others.join(' / ')}`);
+    }
+  }
+  assert.equal(offered('Amount due: EUR 980.00', ['Subtotal: EUR 1,000.00', 'Discount: EUR 20.00']), true, 'an explicit amount due stands');
+});
+
 test('a ready extraction waits for screening even when the summary finishes last', async () => {
   for (const risk of ['none', 'scam'] as const) {
     const pending = Promise.withResolvers<void>();

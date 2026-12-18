@@ -256,11 +256,29 @@ function verifyStatedDeadline(
 /** A printed money value: `$`, `€`, `£`, or ISO prefix/suffix (`EUR`, `USD`, `GBP`), grouped thousands, optional two decimals. */
 const MONEY = /^(?:([$€£]|usd|eur|gbp) *)?(\d{1,3}(?:([.,])\d{3})+|\d+)(?:([.,])(\d{2}))?(?: *(€|£|eur|euros?|ευρω|usd|gbp))?$/iu;
 const PAYABLE_LABEL = new RegExp(
-  '^(?:(?:(?:total )?(?:amount|balance|payment) (?:due|requested|payable|owed|billed|to pay)|total (?:due|payable|billed|owed)|due|amount owed|amount to pay)' +
+  '^(?:(?:(?:total )?(?:amount|balance|payment) (?:due|requested|payable|owed|billed|to pay)|total (?:due|payable|billed|owed)|due|amount owed|amount to pay' +
+    '|total|invoice total|total amount|outstanding balance|rent due|please pay|amount now due)' +
     '|(?:importe|monto|cantidad|saldo|total) (?:a pagar|solicitad[oa]|adeudad[oa]|pendiente|facturad[oa]|total)|total adeudado' +
     '|ποσο (?:πληρωμης|προς πληρωμη|οφειλης|χρεωσης)|πληρωτεο ποσο|οφειλομενο ποσο|συνολικ(?:ο|η) (?:ποσο|οφειλη|πληρωτεο(?: ποσο)?))$',
   'iu',
 );
+
+const GROSS_TOTAL = /^(?:total|invoice total|total amount)$/iu;
+const SETTLEMENT_WORD = /\b(?:due|owed?|owing|balance|outstanding|payable|requested|credit(?:ed)?|paid|payment|refund(?:ed)?|discount|deposit|to pay|adeudad[oa]|pagad[oa]|saldo|πληρωμ|οφειλ)/iu;
+const MONEY_ON_LINE = /[$€£]\s?-?\d|\d[\d.,]*\s?(?:€|£|eur\b|usd\b|gbp\b|euros?\b)|\b(?:eur|usd|gbp)\s?-?\d/iu;
+
+/** Other lines of the source that carry a money figure. */
+function otherMoneyLines(source: SourceDocument, span: VerifiedSpan): string[] {
+  const lines: string[] = [];
+  let cursor = 0;
+  for (const line of source.text.split('\n')) {
+    const end = cursor + line.length;
+    const overlaps = cursor < span.end && end > span.start;
+    if (!overlaps && MONEY_ON_LINE.test(line)) lines.push(foldAccents(line));
+    cursor = end + 1;
+  }
+  return lines;
+}
 
 function normalizeCurrencyCode(token: string | undefined): 'USD' | 'EUR' | 'GBP' | null {
   if (!token) return null;
@@ -291,6 +309,7 @@ function moneyCents(display: string): { cents: string; currency: 'USD' | 'EUR' |
 /**
  * Photo path: a complete payable line with one explicit, unsigned amount in
  * dollars, euros, or pounds ("Amount due: $1,240.00", "Amount requested: EUR 1,240.00",
+ * "Invoice total: $340.00", "Rent due: €950.00",
  * "Importe a pagar: 1.240,00 €", "Ποσό πληρωμής: 148,60 €").
  */
 export function verifyDemoAmount(amount: ActionCard['amounts'][number], source: SourceDocument): VerifiedSpan | null {
@@ -302,6 +321,9 @@ export function verifyDemoAmount(amount: ActionCard['amounts'][number], source: 
     /^(.+?)(?:: *| is | es | ειναι )((?:[$€£]|usd|eur|gbp)? *\d[\d.,]*?(?: *(?:€|£|eur|euros?|ευρω|usd|gbp))?)\.?$/iu,
   );
   if (!m || !PAYABLE_LABEL.test(m[1])) return null;
+  // A gross total is what is owed only when nothing else on the page talks
+  // about money owed, credited or paid ("Total" vs "Credit applied" + "Amount due").
+  if (GROSS_TOTAL.test(m[1].trim()) && otherMoneyLines(source, span).some((line) => SETTLEMENT_WORD.test(line))) return null;
   const printed = moneyCents(m[2]);
   // The printed line must name its currency; the card may not change it.
   if (!printed || printed.currency === null) return null;
