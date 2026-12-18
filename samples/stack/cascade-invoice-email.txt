@@ -1,0 +1,35 @@
+Subject: Payment Notice — Invoice #88412 Due January 15, 2027
+
+Date: December 18, 2026
+
+Dear Jordan Taylor,
+
+This is a notice that your payment for Cascade Cloud Services is now due. Please submit the balance below by the deadline to avoid late fees or an interruption in your service.
+
+Invoice Number: #88412
+
+Service Period: December 1 – December 31, 2026
+
+Amount Due: $340.00
+
+Payment Deadline: January 15, 2027
+
+How to Pay:
+
+You can submit your payment online at billing.cascadecloud.example using a credit card or bank transfer, or mail a check payable to Cascade Cloud Services to:
+
+410 Pine Street, Suite 200
+
+Portland, OR 97204
+
+If you do not submit payment by January 15, 2027, a 5% late fee ($17.00) will be applied to your account, and your access may be temporarily suspended until the balance is cleared.
+
+If you have already sent this payment, please disregard this notice. For questions about your invoice or to request a payment plan, reply to this email or call us at (555) 014-8820.
+
+Thank you,
+
+Accounts Receivable
+
+Cascade Cloud Services
+
+billing.cascadecloud.example | (555) 014-8820
