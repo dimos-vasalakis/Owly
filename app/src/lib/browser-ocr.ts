@@ -144,6 +144,55 @@ function rotated(source: HTMLCanvasElement, quarterTurns: 1 | 2 | 3): HTMLCanvas
   return canvas;
 }
 
+type ScoredReading = {
+  confidence: number;
+  blocks?: Array<{ paragraphs: Array<{ lines: Array<{ words: Array<{ text: string; confidence: number }> }> }> }> | null;
+};
+
+const REAL_WORD = /^[\p{L}\p{N}][\p{L}\p{N}.,:/€$%-]*$/u;
+
+/**
+ * How much real text a reading holds: the characters in confidently read
+ * words of two or more letters or digits. Tesseract's mean confidence is no
+ * guide to orientation: a sideways or upside-down page often comes back as
+ * confident one-letter noise and symbols that score higher than the true read.
+ */
+export function ocrReadingScore(data: ScoredReading): number {
+  let chars = 0;
+  for (const block of data.blocks ?? []) {
+    for (const paragraph of block.paragraphs) {
+      for (const line of paragraph.lines) {
+        for (const word of line.words) {
+          if (word.confidence >= 75 && word.text.length >= 2 && REAL_WORD.test(word.text)) chars += word.text.length;
+        }
+      }
+    }
+  }
+  return chars;
+}
+
+/** A turned reading replaces the current one only when it holds clearly more real text. */
+function clearlyBetter(candidate: number, current: number): boolean {
+  return candidate > Math.max(current * 1.5, current + 20);
+}
+
+/** Index of the reading to keep, given the readings in the order they were tried (the first is the photo as taken). */
+export function pickOrientation(readings: readonly ScoredReading[]): number {
+  let best = 0;
+  let bestScore = readings.length > 0 ? ocrReadingScore(readings[0]) : 0;
+  for (let i = 1; i < readings.length; i++) {
+    const score = ocrReadingScore(readings[i]);
+    if (clearlyBetter(score, bestScore)) {
+      best = i;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** Enough real text that trying the page upside down is not worth another read. */
+const CLEARLY_READABLE = 120;
+
 const abortIf = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 };
@@ -167,16 +216,20 @@ export async function recognizeCanvasWithWorker(
   // Blank or non-text photos have nothing to turn upright: don't re-read them.
   if (tryRotations && data.confidence < 75 && (data.blocks?.length ?? 0) > 0) {
     const upright = canvas;
+    let bestScore = ocrReadingScore(data);
     for (const turns of [1, 3, 2] as const) {
-      if (turns === 2 && data.confidence >= 60) break; // upside down is rare; only when still weak
+      // Upside down is rare: only when no turn has read the page clearly yet.
+      if (turns === 2 && bestScore >= CLEARLY_READABLE) break;
       const candidate = rotated(upright, turns);
       const attempt = await read(candidate);
       abortIf(signal);
-      if (attempt.confidence > data.confidence + 5) {
+      const score = ocrReadingScore(attempt);
+      if (clearlyBetter(score, bestScore)) {
         data = attempt;
         canvas = candidate;
+        bestScore = score;
       }
-      if (data.confidence >= 80) break;
+      if (data.confidence >= 80 && bestScore >= CLEARLY_READABLE) break;
     }
   }
 

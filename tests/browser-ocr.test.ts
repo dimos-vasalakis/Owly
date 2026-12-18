@@ -233,3 +233,31 @@ test('cleanOcrLine: table border bars at the line edges are dropped, inner bars 
   assert.equal(cleanOcrLine('Plan A | Plan B'), 'Plan A | Plan B');
   assert.equal(cleanOcrLine('  |  '), '');
 });
+
+/** A Tesseract reading with the given words, as `recognize(..., { blocks: true })` returns it. */
+function reading(confidence: number, words: Array<[string, number]>) {
+  return { confidence, blocks: [{ paragraphs: [{ lines: [{ words: words.map(([text, c]) => ({ text, confidence: c })) }] }] }] };
+}
+
+test('photo orientation: the reading with real words wins, not the one with the higher mean confidence', async () => {
+  const { ocrReadingScore, pickOrientation } = await import('../app/src/lib/browser-ocr.ts');
+  // Measured on a sideways phone photo of a wire confirmation (4080x3060, no
+  // rotation tag). Upside down, Tesseract's mean confidence is the highest of
+  // the four, but every "word" is noise; only the upright turn reads the slip.
+  const asTaken = reading(52, [['E', 90], ['aa.', 80], ['ΐ', 85], ['Ξ', 95]]);
+  const quarter = reading(42, [['ee', 70], ['ida', 77], ['ss', 76]]);
+  const upright = reading(56, [
+    ['Crestline', 93], ['Credit', 94], ['Union', 95], ['Transaction', 92], ['ID:', 90], ['CR-774102', 88],
+    ['Payment', 93], ['Ref:', 91], ['047392', 90], ['Amount:', 92], ['EUR', 95], ['685.50', 91], ['Ξ', 40],
+  ]);
+  const upsideDown = reading(61, [['Sse', 62], ['ES', 80], ['Ξ', 96], ['==', 99], ['Elbe', 77]]);
+
+  assert.ok(ocrReadingScore(upright) > 50);
+  assert.ok(ocrReadingScore(upsideDown) < 10, 'symbols and one-letter noise do not count, however confident');
+  // The app tries the photo as taken, then a quarter turn each way, then upside down.
+  assert.equal(pickOrientation([asTaken, quarter, upright, upsideDown]), 2);
+  // A photo already upright and readable is kept, even if a turn scores a hair more.
+  assert.equal(pickOrientation([upright, reading(57, [['Crestline', 93], ['Credit', 94], ['Union', 95], ['Transaction', 92], ['ID:', 90], ['CR-774102', 88], ['Payment', 93], ['Ref:', 91], ['047392', 90], ['Amount:', 92], ['EUR', 95], ['685.50', 91], ['Wire', 90]])]), 0);
+  // Nothing readable anywhere: keep the photo as taken.
+  assert.equal(pickOrientation([asTaken, quarter, upsideDown]), 0);
+});
