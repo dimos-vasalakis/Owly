@@ -302,11 +302,12 @@ export async function recognizeCanvasWithWorker(
 const GLOBAL_OTSU = '0';
 const SAUVOLA = '2';
 
-type OcrWord = { text: string; confidence: number };
+type Box = { x0: number; y0: number; x1: number; y1: number };
+type OcrWord = { text: string; confidence: number; bbox?: Box };
 /** One read line: cleaned text, pixel box, Tesseract's line and word confidences. */
 export type ReadLine = {
   text: string;
-  bbox: { x0: number; y0: number; x1: number; y1: number };
+  bbox: Box;
   confidence: number;
   words: OcrWord[];
 };
@@ -316,15 +317,59 @@ type ReadingWithLines = {
   }> | null;
 };
 
-/** The non-empty lines of a reading, in Tesseract's reading order. */
+/**
+ * Below this, a word at the edge of a line is noise, not print. On phone
+ * photos of the printed demo kit, printed words read at 85-97 and the desk
+ * texture, paper edge and grey table rows read as scraps at 0-60
+ * ("Aon Amount: EUR 1,240.00 seh", "e Status: E", "E NN EU a UC").
+ */
+const NOISE_WORD_CONFIDENCE = 60;
+
+/** A line holds print only if at least one real word of two or more characters was read confidently. */
+function hasConfidentWord(words: readonly OcrWord[]): boolean {
+  return words.some((w) => w.confidence >= 75 && w.text.length >= 2 && REAL_WORD.test(w.text));
+}
+
+/**
+ * A line without the noise around it: weakly read words at either end are
+ * dropped, and the box and confidence are those of the words kept. Words
+ * inside the line are never dropped, so a printed line keeps its meaning.
+ * Returns null when nothing printed is left.
+ */
+function withoutEdgeNoise(line: { text: string; confidence: number; bbox: Box; words?: OcrWord[] }): ReadLine | null {
+  const words = line.words ?? [];
+  let start = 0;
+  let end = words.length;
+  while (start < end && words[start].confidence < NOISE_WORD_CONFIDENCE) start++;
+  while (end > start && words[end - 1].confidence < NOISE_WORD_CONFIDENCE) end--;
+  const kept = words.slice(start, end);
+  if (words.length > 0 && !hasConfidentWord(kept)) return null;
+  if (kept.length === words.length) {
+    const text = cleanOcrLine(line.text);
+    return text ? { text, bbox: line.bbox, confidence: line.confidence, words } : null;
+  }
+  const text = cleanOcrLine(kept.map((w) => w.text).join(' '));
+  if (!text) return null;
+  const boxes = kept.map((w) => w.bbox);
+  const bbox = boxes.every((b): b is Box => Boolean(b))
+    ? {
+        x0: Math.min(...boxes.map((b) => b.x0)),
+        y0: Math.min(...boxes.map((b) => b.y0)),
+        x1: Math.max(...boxes.map((b) => b.x1)),
+        y1: Math.max(...boxes.map((b) => b.y1)),
+      }
+    : line.bbox;
+  return { text, bbox, confidence: averageConfidence(kept) * 100, words: kept };
+}
+
+/** The printed lines of a reading, in Tesseract's reading order, without desk and shading noise. */
 export function readingLines(data: ReadingWithLines): ReadLine[] {
   const out: ReadLine[] = [];
   for (const block of data.blocks ?? []) {
     for (const paragraph of block.paragraphs) {
       for (const line of paragraph.lines) {
-        const text = cleanOcrLine(line.text);
-        if (!text.trim()) continue;
-        out.push({ text, bbox: line.bbox, confidence: line.confidence, words: line.words ?? [] });
+        const clean = withoutEdgeNoise(line);
+        if (clean) out.push(clean);
       }
     }
   }
