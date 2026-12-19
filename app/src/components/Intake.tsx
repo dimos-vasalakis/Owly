@@ -19,8 +19,6 @@ interface IntakeProps {
   onPhoto?: (file: File) => void;
   /** Multi-page PDF (up to 60 pages) or 2–12 photos at once. */
   onStack?: (input: StackInput) => void;
-  /** Isolated V3 bill-and-receipt comparison workspace entry. */
-  onCompareCase?: () => void;
 }
 
 type Fixture = (typeof APP_SAMPLES)[number];
@@ -49,7 +47,7 @@ function outcomeOf(f: Fixture): { label: string; tone: 'success' | 'warning' | '
  * keeps the exact single-photo confirm path; a PDF or 2–12 photos enter the
  * Stack reader.
  */
-export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: IntakeProps) {
+export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
   const [text, setText] = useState('');
   const [drag, setDrag] = useState(false);
   const [fileMessage, setFileMessage] = useState<string | null>(null);
@@ -224,7 +222,6 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
   }
 
   function chooseAnother() {
-    clearPhoto();
     setPhotoProblem(null);
     photoInputRef.current?.click();
   }
@@ -332,6 +329,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
           inbox
         ) : photoMode && photoFile && photoPreviewUrl ? (
           <section className="confirm" aria-labelledby="photo-confirm-title">
+            <input hidden ref={photoInputRef} type="file" multiple accept={STACK_ACCEPT} onChange={onPhotoInput} />
             <div className="confirm-frame">
               <img className="confirm-img" src={photoPreviewUrl} alt="Preview of the page you chose" />
             </div>
@@ -431,18 +429,18 @@ export function Intake({ onText, onFixture, onPhoto, onStack, onCompareCase }: I
         </div>
       ) : null}
 
-      {onCompareCase ? (
+      {photoMode && !photoFile ? (
         <section className="case-entry-card" aria-labelledby="case-entry-heading">
           <div className="case-entry-copy">
             <h2 id="case-entry-heading" className="case-entry-title">
               Already paid? Check the receipts first.
             </h2>
             <p className="case-entry-desc">
-              Add up to five receipts. Owly reads them in parallel and finds the one whose payment reference matches the notice, digit by digit.
+              Start with the payment notice, then compare up to five receipts against its payment reference.
             </p>
           </div>
-          <button type="button" className="btn btn--secondary" onClick={onCompareCase}>
-            Check receipts
+          <button type="button" className="btn btn--secondary" onClick={chooseAnother}>
+            Upload payment notice
             <ArrowRightIcon size={16} />
           </button>
         </section>

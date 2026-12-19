@@ -14,5 +14,5 @@ export async function loadSampleStack(fetchImpl: typeof fetch = fetch): Promise<
   const res = await fetchImpl(STACK_SAMPLE_URL);
   if (!res.ok) throw new Error(`sample_stack_${res.status}`);
   const blob = await res.blob();
-  return { kind: 'pdf', file: new File([blob], STACK_SAMPLE_NAME, { type: 'application/pdf' }) };
+  return { kind: 'pdf', file: new File([blob], STACK_SAMPLE_NAME, { type: 'application/pdf' }), isSample: true };
 }

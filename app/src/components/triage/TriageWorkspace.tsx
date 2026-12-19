@@ -43,7 +43,7 @@ import { sampleImageOf, withSamplePicture, type SampleImage } from '../../lib/sa
 /** Where the notice (the bill side of the comparison) comes from. */
 export type NoticeSource =
   | { kind: 'fixture'; document: CaseDocument }
-  | { kind: 'document'; document: CaseDocument }
+  | { kind: 'document'; document: CaseDocument; isSample: boolean }
   | { kind: 'photo'; file: Blob | File; label: string };
 
 export interface TriagePhase {
@@ -833,6 +833,7 @@ export function TriageWorkspace({
   const billAmount = factOf(billDoc, 'amount');
   const billRef = factOf(billDoc, 'payment_reference');
   const noticePicture = sampleImageOf(billDoc);
+  const showSamples = notice?.kind === 'fixture' || (notice?.kind === 'document' && notice.isSample);
   const dueDate = factOf(billDoc, 'due_date');
   const anyFixture = Boolean(billDoc?.origin.mode === 'fixture' || state.candidates.some((c) => c.slot.document?.origin.mode === 'fixture'));
   const hasB = state.candidates.some((c) => c.candidateId === 'cand-b');
@@ -906,7 +907,7 @@ export function TriageWorkspace({
                 onReplace={(file) => replaceWithFile(c.candidateId, file)}
               />
             ))}
-            {!livePhotoEnabled && state.candidates.length === 0 ? (
+            {showSamples && !livePhotoEnabled && state.candidates.length === 0 ? (
               <li className="rc rc--add">
                 <button type="button" className="rc-drop rc-drop--sample" onClick={loadSampleStack}>
                   <span className="rc-sample-stack" aria-hidden="true">
@@ -919,7 +920,7 @@ export function TriageWorkspace({
                 </button>
               </li>
             ) : null}
-            {livePhotoEnabled && state.candidates.length === 0 ? (
+            {showSamples && livePhotoEnabled && state.candidates.length === 0 ? (
               <li className="rc rc--add">
                 <button
                   type="button"
@@ -1007,7 +1008,7 @@ export function TriageWorkspace({
       </section>
 
       <div className="triage-screen-only">
-        <details className="demo-kit">
+        {showSamples && <details className="demo-kit">
           <summary>
             <span>{ui.demo}</span>
             <ChevronDownIcon size={16} className="chev" />
@@ -1035,7 +1036,7 @@ export function TriageWorkspace({
               </div>
             </details>
           </div>
-        </details>
+        </details>}
 
         {active.draft ? null : (
           <footer className="triage-bottom-line" aria-label="Important reminder">
