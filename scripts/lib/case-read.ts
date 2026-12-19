@@ -40,6 +40,7 @@ import type {
   CaseReadFailureCode,
 } from '../../app/src/lib/case/types.ts';
 import {
+  documentEnvelope,
   interpretSkeptic,
   stripFences,
   sumReportedCost,
@@ -415,7 +416,7 @@ async function runCaseExtractor(
     { role: 'system', content: CASE_EXTRACTOR_SYSTEM_PROMPT },
     {
       role: 'user',
-      content: `The user submitted this photo in the "${role}" slot. Classify what the document actually is in detected_role (do not assume it matches the slot) and extract only explicitly printed facts.\n\n<document>\n${ocrText}\n</document>\n\nReturn JSON only.`,
+      content: `The user submitted this photo in the "${role}" slot. Classify what the document actually is in detected_role (do not assume it matches the slot) and extract only explicitly printed facts.\n\n${documentEnvelope(ocrText)}\n\nReturn JSON only.`,
     },
   ];
   const attempts: LiveAttempt[] = [];
@@ -479,7 +480,7 @@ async function runCaseSkeptic(
   const started = performance.now();
   const messages: { role: 'system' | 'user' | 'assistant'; content: string }[] = [
     { role: 'system', content: CASE_SKEPTIC_SYSTEM_PROMPT },
-    { role: 'user', content: `<document>\n${source.text}\n</document>\n\nReturn your findings as JSON.` },
+    { role: 'user', content: `${documentEnvelope(source.text)}\n\nReturn your findings as JSON.` },
   ];
   const attempts: LiveAttempt[] = [];
   let result: SkepticResult = { status: 'invalid', findings: [], detail: 'not_json' };
