@@ -526,6 +526,9 @@ const EN_PACK: LanguageCopyPack = {
       };
     },
     'field.reference_insufficient': (finding) => {
+      if (!finding.reason.includes('does not show a readable payment reference')) {
+        return { headline: 'Payment reference not verified.', explanation: finding.reason };
+      }
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: 'Cropped or missing reference.',

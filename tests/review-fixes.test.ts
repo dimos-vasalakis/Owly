@@ -97,9 +97,10 @@ test('contact: Greek labels find printed short codes', () => {
   assert.ok(call.some((p) => p.canonical === '1555'));
 });
 
-function stackBill(text: string, value: string, evidence: string) {
+function stackBill(text: string, value: string, evidence: string, sender?: ActionCard['sender']) {
   const base = cleanCard();
   const card: ActionCard = { ...base.card, amounts: [{ label: 'Total due', value, evidence, confidence: 'high' }] };
+  if (sender) card.sender = sender;
   return buildCaseBillFromStackLetter(
     {
       group: {
@@ -121,6 +122,23 @@ function stackBill(text: string, value: string, evidence: string) {
     [],
   );
 }
+
+test('receipt hand-off: a reversed office signature must corroborate the printed organization heading', () => {
+  const heading = ': North Quay Housing ACCOUNTS RECEIVABLE';
+  const issuer = (footer: string, header = heading) => {
+    const text = `${header}\nTotal due: EUR 1,240.00\n${footer}`;
+    return stackBill(text, 'EUR 1,240.00', 'Total due: EUR 1,240.00', {
+      name: 'North Quay Housing - Accounts Office', evidence: header,
+    })?.facts.find(fact => fact.field === 'issuer');
+  };
+  const signature = 'Accounts Office / North Quay Housing';
+  const fact = issuer(signature);
+  assert.equal(fact?.anchor?.valueSpan.excerpt, 'North Quay Housing');
+  assert.equal(fact?.anchor?.contextSpan.excerpt, signature);
+  assert.equal(issuer('Accounts Office / North Quay Housing Ltd')?.status, 'unresolved');
+  assert.equal(issuer(signature, 'North Quay Housing Services')?.status, 'unresolved');
+  assert.equal(issuer('Unrelated Office / North Quay Housing')?.status, 'unresolved');
+});
 
 test('receipt hand-off: an invoice number or year on the amount line never becomes the bill amount', () => {
   const ok = stackBill('Invoice 2026-118\nTotal due: $45.00\nPay by 14 January 2027', '45.00', 'Total due: $45.00');

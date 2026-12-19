@@ -1514,6 +1514,32 @@ test('a steering line on a receipt that mentions the recipient applying the paym
   if (!body.ok) assert.equal(body.error.code, 'hostile_document');
 });
 
+test('receipt rows recover an omitted status and disambiguate a reference without substituting the bank ID', () => {
+  const read = (rows: string[]) => {
+    const { text, lines } = buildOcrLines(rows);
+    return anchorAndVerifyCaseFacts({
+      receipt: true, documentId: 'transfer', ocrText: text, ocrLines: lines,
+      candidates: [{ field: 'payment_reference', raw_value: '842718', label_quote: null, context_quote: '842718' }],
+    }).facts;
+  };
+  const rows = ['Status: Completed', 'Completed: 8 Dec 2026', 'Payment reference: 842718', 'Bank Transaction ID: 842719', 'Copy 842718'];
+  const facts = read(rows);
+  assert.equal(facts.find(fact => fact.field === 'payment_status')?.anchor?.contextSpan.excerpt, 'Status: Completed');
+  assert.equal(facts.find(fact => fact.field === 'payment_reference')?.anchor?.contextSpan.excerpt, rows[2]);
+  assert.equal(facts.find(fact => fact.field === 'transaction_id')?.rawValue, '842719');
+  assert.ok(!read(rows.slice(1)).some(fact => fact.field === 'payment_status'));
+  assert.ok(!read([...rows, '] Status: Pending']).some(fact => fact.field === 'payment_status' && fact.status === 'anchored'));
+  assert.ok(!read(['Bank Transaction ID: 842718']).some(fact => fact.field === 'payment_reference'));
+  assert.ok(!read(['Invoice number: 842719']).some(fact => fact.field === 'transaction_id'));
+  for (const status of ['Transfer rejected', 'Payment on hold', 'Rejected', 'Payment not settled', 'Transfer reversed at 12:00']) {
+    assert.equal(read([...rows, status]).find(fact => fact.field === 'payment_status')?.status, 'conflicting');
+  }
+  assert.equal(read([...rows, 'Payment reference | Amount', '842719 | EUR 2']).find(fact => fact.field === 'payment_reference')?.status, 'conflicting');
+  assert.equal(read([...rows, 'Payment reference | Time', '842718 | 11:00', '842719 | 12:00']).find(fact => fact.field === 'payment_reference')?.status, 'conflicting');
+  assert.equal(read([...rows, 'Payment processing fee EUR 2']).find(fact => fact.field === 'payment_status')?.status, 'anchored');
+  assert.ok(!read([...rows, 'Payment reference: 842719']).some(fact => fact.field === 'payment_reference' && fact.status === 'anchored'));
+});
+
 test('anchor: a stray OCR mark before a printed label does not drop the fact', () => {
   // Live read of the printed transfer receipt (sheet 9): the grey row edge read as "]".
   const ocrText = ['Recipient: North Quay Housing', '] Amount: EUR 1,240.00', 'Payment reference: 842719'].join('\n');
