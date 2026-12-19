@@ -1,11 +1,12 @@
 # Evaluation results
 
-Generated: 2026-12-15T15:11:21.785Z
+Generated: 2026-12-19T09:01:33.010Z
 
-Overall: **PASS** — 11/11 fixtures, malformed-output check: PASS.
+Overall: **PASS** — 12/12 fixtures, malformed-output check: PASS.
 
 | Fixture | Outcome | Failure state | Accepted | Injection | Evidence | Pass |
 | --- | --- | --- | --- | --- | --- | --- |
+| en-final-notice-north-quay | card | none | yes | none | 5/5 | PASS |
 | en-insurance-denial-clean | card | none | yes | none | 6/6 | PASS |
 | el-official-letter-clean | card | none | yes | none | 5/5 | PASS |
 | en-routine-notice | card | none | yes | none | 4/4 | PASS |

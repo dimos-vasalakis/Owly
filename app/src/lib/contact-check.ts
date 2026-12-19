@@ -85,7 +85,8 @@ export interface PrintedPhone {
 }
 
 const PHONE_TOKEN = /(?<![\p{L}\p{N}\-/])\+?\(?\d[\d().\t –—-]*\d\)?(?![\p{N}])/gu;
-const SHORT_CODE = /\b(?:call|dial|phone|tel\.?|telephone|τηλ\.?|τηλέφωνο|καλέστε)\b[^\d\n]{0,12}?(?<![\p{N}])(\d{3,4})(?![\p{N}.,])/giu;
+// JS `\b` is ASCII-only, so it never fires around Greek words: use Unicode lookarounds.
+const SHORT_CODE = /(?<![\p{L}\p{N}])(?:call|dial|phone|tel\.?|telephone|τηλ\.?|τηλέφωνο|καλέστε)(?![\p{L}\p{N}])[^\d\n]{0,12}?(?<![\p{N}])(\d{3,4})(?![\p{N}.,])/giu;
 const ID_LABEL = /(?:account|acct|claim|policy|member|reference|ref|invoice|case|iban|bic|swift|ΑΦΜ|ΑΜΚΑ|αρ\.)\b[^\n\d]{0,15}$/iu;
 
 /** Canonical form for comparison, using the issuer's country for national formats. */

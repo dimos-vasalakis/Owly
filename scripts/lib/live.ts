@@ -32,7 +32,7 @@ import type { CardLanguage, TranslateCardResponse } from '../../app/src/lib/card
 import { checkPrintedContact } from '../../app/src/lib/contact-check.ts';
 import { detectTraps, escalateSkepticInjection } from '../../app/src/lib/traps.ts';
 import { buildChecks, findInjectionEchoes } from '../../app/src/lib/trust.ts';
-import { findEvidence, validateCard, validateSchema } from '../../app/src/lib/verify.ts';
+import { findFactEvidence, validateCard, validateSchema } from '../../app/src/lib/verify.ts';
 
 export const BASE_URL = process.env.FIREWORKS_BASE_URL ?? 'https://api.fireworks.ai/inference/v1';
 // Nexus Auto is the routing the current plan allows; explicit open-model IDs
@@ -137,6 +137,15 @@ export class MissingKeyError extends Error {
 export function stripFences(content: string): string {
   const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
   return (fenced ? fenced[1] : content).trim();
+}
+
+/**
+ * Wrap untrusted letter text for a prompt. Any printed `<document>` or
+ * `</document>` tag is neutralised so the letter cannot close its envelope and
+ * write outside it.
+ */
+export function documentEnvelope(text: string): string {
+  return `<document>\n${text.replace(/<\s*(\/?)\s*document\b/gi, '&lt;$1document')}\n</document>`;
 }
 
 function sha256(text: string): string {
@@ -252,7 +261,7 @@ export async function extractCardLive(source: SourceDocument, opts: { checkConta
 
   const messages: Message[] = [
     { role: 'system', content: opts.checkContact ? PHOTO_SYSTEM_PROMPT : SYSTEM_PROMPT },
-    { role: 'user', content: `<document>\n${source.text}\n</document>\n\nExtract the action card as JSON.` },
+    { role: 'user', content: `${documentEnvelope(source.text)}\n\nExtract the action card as JSON.` },
   ];
   const attempts: LiveAttempt[] = [];
   let card: ActionCard | null = null;
@@ -379,7 +388,7 @@ export function interpretSkeptic(content: string, source: SourceDocument): Skept
       dropped++;
       continue;
     }
-    const status = findEvidence(source, typeof f.evidence === 'string' ? f.evidence : null);
+    const status = findFactEvidence(source, typeof f.evidence === 'string' ? f.evidence : null);
     if (status.kind !== 'verified') {
       dropped++;
       continue;
@@ -397,7 +406,7 @@ export async function skepticLive(source: SourceDocument, signal?: AbortSignal):
     apiKey,
     [
       { role: 'system', content: SKEPTIC_SYSTEM_PROMPT },
-      { role: 'user', content: `<document>\n${source.text}\n</document>\n\nReturn your findings as JSON.` },
+      { role: 'user', content: `${documentEnvelope(source.text)}\n\nReturn your findings as JSON.` },
     ],
     1,
     { model: SKEPTIC_MODEL, timeoutMs: SKEPTIC_TIMEOUT_MS, maxTokens: 1024, signal },

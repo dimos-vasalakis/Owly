@@ -50,6 +50,35 @@ export function findEvidence(
   };
 }
 
+/**
+ * Shortest quote that can show where a skeptic finding comes from, unless it
+ * is a whole printed line.
+ */
+export const MIN_FINDING_EVIDENCE_CHARS = 8;
+/**
+ * Card facts may quote a short printed value ("HMRC", "€45"), but not a lone
+ * character that appears anywhere on the page.
+ */
+export const MIN_CARD_EVIDENCE_CHARS = 3;
+
+/**
+ * Evidence for a card fact or a skeptic finding: like `findEvidence`, but a
+ * tiny quote ("2", "$") found anywhere on the page does not count unless it is
+ * a complete printed line on its own.
+ */
+export function findFactEvidence(
+  source: SourceDocument,
+  excerpt: string | null,
+  minChars: number = MIN_FINDING_EVIDENCE_CHARS,
+): FactStatus {
+  const status = findEvidence(source, excerpt);
+  if (status.kind !== 'verified') return status;
+  if (normalizeWithMap(status.span.excerpt).norm.length >= minChars || hasWholeLine(status.span, source)) {
+    return status;
+  }
+  return { kind: 'unverified', reason: 'The quoted text is too short to show where this fact comes from.' };
+}
+
 const CHAR_EQUIV: Record<string, string> = {
   '‘': "'", '’': "'", '“': '"', '”': '"',
   '–': '-', '—': '-', ' ': ' ',
@@ -341,11 +370,14 @@ export interface VerifiedDeadline {
 export function verifyDeadline(card: ActionCard, source: SourceDocument, today: Date): VerifiedDeadline {
   const status = findEvidence(source, card.deadline.evidence);
   const iso = card.deadline.date;
+  // Compare calendar dates in the reader's own time zone: a deadline printed
+  // for today is still open today, wherever the reader is.
+  const todayIso = localIsoDate(today);
   const valid =
     iso !== null &&
     /^\d{4}-\d{2}-\d{2}$/.test(iso) &&
     !Number.isNaN(Date.parse(iso)) &&
-    Date.parse(iso) >= startOfDay(today).getTime();
+    iso >= todayIso;
   return { iso, status, confidence: card.deadline.confidence, valid };
 }
 
@@ -741,7 +773,7 @@ export function validateCard(
   // Evidence spans.
   const facts: VerificationReport['facts'] = [];
   const checkFact = (field: string, label: string, evidence: string | null) => {
-    const status = findEvidence(source, evidence);
+    const status = findFactEvidence(source, evidence, MIN_CARD_EVIDENCE_CHARS);
     facts.push({ field, label, status: status.kind });
     if (status.kind === 'unverified') {
       add('evidence.missing', 'error', field, `${label}: ${status.reason}`);
@@ -760,7 +792,9 @@ export function validateCard(
       add('date.malformed', 'error', 'deadline.date', `"${card.deadline.date}" is not a valid ISO date.`);
     } else {
       const sourceDates = findDatesInText(source.text);
-      const appears = sourceDates.some((d) => d.iso === card.deadline.date);
+      const isoDate = card.deadline.date;
+      const appears = sourceDates.some((d) => d.iso === isoDate) ||
+        new RegExp(`(?<!\\d)${isoDate}(?!\\d)`).test(source.text);
       if (!appears) {
         add(
           'date.not_in_source',
@@ -843,10 +877,9 @@ export function validateCard(
 /* Display helpers                                                            */
 /* ------------------------------------------------------------------------- */
 
-function startOfDay(d: Date): Date {
-  const copy = new Date(d);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
+/** A date's calendar day in the local time zone, as YYYY-MM-DD. */
+function localIsoDate(d: Date): string {
+  return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
 }
 
 /** Human-readable date for display, e.g. "14 January 2027". */
