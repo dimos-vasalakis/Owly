@@ -1556,6 +1556,31 @@ test('receipt rows recover an omitted status and disambiguate a reference withou
   assert.equal(recovered.find(fact => fact.field === 'payment_status')?.rawValue, 'Completed');
   assert.equal(recovered.find(fact => fact.field === 'payment_reference')?.status, 'anchored');
   assert.equal(recovered.find(fact => fact.field === 'payment_reference')?.rawValue, '842718');
+
+  // Stray trailing OCR punctuation on a printed Status row (e.g. "Completed :" or "Completed >") still parses as completed; "?" stays unknown.
+  const noisyStatusRows = ['Status: Completed :', 'Completed: 8 Dec 2026', 'Payment reference: 842719'];
+  const { text: nText, lines: nLines } = buildOcrLines(noisyStatusRows);
+  const noisyFacts = anchorAndVerifyCaseFacts({
+    receipt: true,
+    documentId: 'transfer-noisy-status',
+    ocrText: nText,
+    ocrLines: nLines,
+    candidates: [{ field: 'payment_status', raw_value: 'Completed :', label_quote: 'Status:', context_quote: 'Status: Completed :' }],
+  }).facts;
+  const noisyStatus = noisyFacts.find(fact => fact.field === 'payment_status');
+  assert.equal(noisyStatus?.status, 'anchored');
+  assert.equal(noisyStatus?.typedValue?.kind === 'payment_status' && noisyStatus.typedValue.state, 'completed');
+
+  const questionRows = ['Status: Completed?', 'Completed: 8 Dec 2026'];
+  const { text: qText, lines: qLines } = buildOcrLines(questionRows);
+  const qStatus = anchorAndVerifyCaseFacts({
+    receipt: true,
+    documentId: 'transfer-question-status',
+    ocrText: qText,
+    ocrLines: qLines,
+    candidates: [{ field: 'payment_status', raw_value: 'Completed?', label_quote: 'Status:', context_quote: 'Status: Completed?' }],
+  }).facts.find(fact => fact.field === 'payment_status');
+  assert.equal(qStatus?.typedValue?.kind === 'payment_status' && qStatus.typedValue.state, 'unknown');
 });
 
 test('anchor: a stray OCR mark before a printed label does not drop the fact', () => {

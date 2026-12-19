@@ -234,12 +234,15 @@ function anchorQuote(
 
 function printedIssuer(source: SourceDocument, name: string, evidence: string | null, lines: PhotoLine[]) {
   const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const stripEdgeNoise = (value: string) =>
+    value.trim().replace(/^[^\p{L}\p{N}]+/u, '').replace(/[^\p{L}\p{N}]+$/u, '').trim();
   const words = (value: string) => value.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}&']+/u).filter(Boolean).join(' ');
   const nameKey = words(name);
   const pageLines = source.text.split(/\r?\n/);
+  const headingLines = pageLines.slice(0, 6);
   const hasHeading = (organization: string) =>
-    pageLines.slice(0, 6).some(line => {
-      const header = normalize(line).replace(/^[:|]+\s*/, '');
+    headingLines.some(line => {
+      const header = normalize(stripEdgeNoise(line));
       return header === organization || (header.startsWith(`${organization} `) && isOwnOfficeOfIssuer(header, organization, line));
     });
 
@@ -247,18 +250,20 @@ function printedIssuer(source: SourceDocument, name: string, evidence: string | 
   // when the model combined the same organization and its own office (with or
   // without a separator) and the organization is corroborated in the page heading.
   for (const line of pageLines) {
-    const fields = line.trim().split(/\s+[-–—·/]\s+/);
+    const fields = line.trim().split(/\s+[-–—·/|]\s+|\s*[–—·/|]\s*/);
     if (fields.length !== 2) continue;
     for (const [orgIdx, officeIdx] of [[0, 1], [1, 0]] as const) {
-      const organization = normalize(fields[orgIdx]);
-      const office = normalize(fields[officeIdx]);
+      const orgRaw = stripEdgeNoise(fields[orgIdx]);
+      const officeRaw = stripEdgeNoise(fields[officeIdx]);
+      const organization = normalize(orgRaw);
+      const office = normalize(officeRaw);
       if (!organization || !office) continue;
       const orgWords = words(organization);
       const officeWords = words(office);
       if (nameKey !== `${orgWords} ${officeWords}` && nameKey !== `${officeWords} ${orgWords}`) continue;
       if (!isOwnOfficeOfIssuer(`${organization} ${office}`, organization, source.text)) continue;
       if (!hasHeading(organization)) continue;
-      return { display: fields[orgIdx], anchor: anchorQuote(source, fields[orgIdx], line.trim(), lines) };
+      return { display: orgRaw, anchor: anchorQuote(source, orgRaw, line.trim(), lines) };
     }
   }
 
