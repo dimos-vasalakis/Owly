@@ -478,7 +478,8 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       imageHeight,
     });
     if (!billDoc) return;
-    openTriage({ kind: 'document', document: billDoc }, returnTo, fromKey);
+    const isSample = stackState.input.kind === 'pdf' && stackState.input.isSample === true;
+    openTriage({ kind: 'document', document: billDoc, isSample }, returnTo, fromKey);
   }
 
   // Deep links are text sample playback, never photo reads. `?stack=sample`
@@ -559,7 +560,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   }
 
   const resultHandoff = view.name === 'result' ? handoffFor(view) : null;
-  const hasStackReceiptHandoff = Boolean(view.name === 'result' && view.fromStack && view.stackLetter?.canCheckReceipt);
+  const hasStackReceiptHandoff = PHOTO_INTAKE && Boolean(view.name === 'result' && view.fromStack && view.stackLetter?.canCheckReceipt);
 
   const onPhaseChange = useCallback((next: TriagePhase) => {
     setPhase((prev) => (prev.replyReady === next.replyReady && prev.approved === next.approved ? prev : next));
@@ -572,7 +573,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     if (view.name === 'result') {
       if (resultHandoff || hasStackReceiptHandoff) reachable.add('receipts');
     } else if (view.name === 'stack') {
-      if (view.snapshot.actionable.some((a) => a.canCheckReceipt)) reachable.add('receipts');
+      if (PHOTO_INTAKE && view.snapshot.actionable.some((a) => a.canCheckReceipt)) reachable.add('receipts');
     } else if (view.name === 'triage') {
       current = phase.replyReady ? 'reply' : 'receipts';
       if (view.from) {
@@ -636,7 +637,6 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
               onFixture={(fixtureId) => void run({ kind: 'fixture', fixtureId })}
               onPhoto={PHOTO_INTAKE ? (file) => void runPhoto(file) : undefined}
               onStack={(input) => void runStack(input)}
-              onCompareCase={() => openTriage(null, null)}
             /> : null}
 
             {view.name === 'processing' ? <Processing step={step} /> : null}
@@ -690,7 +690,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                 }}
                 onSample={() => void run({ kind: 'fixture', fixtureId: NOTICE_FIXTURE_ID })}
                 onAlreadyPaid={
-                  view.fromStack && view.stackLetter?.canCheckReceipt
+                  hasStackReceiptHandoff
                     ? () => void openStackReceiptCheck(view.fromStack!, view.stackLetter!, view)
                     : resultHandoff
                       ? () => openTriage(resultHandoff, view)

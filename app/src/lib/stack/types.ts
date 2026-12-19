@@ -200,7 +200,7 @@ export interface StackTelemetry {
 }
 
 export type StackInput =
-  | { kind: 'pdf'; file: File }
+  | { kind: 'pdf'; file: File; isSample?: boolean }
   | { kind: 'images'; files: File[] }
   | { kind: 'text'; text: string; name?: string };
 

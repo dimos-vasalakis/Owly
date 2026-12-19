@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CardLanguage } from '../lib/card-translation';
+import { PHOTO_INTAKE } from '../lib/browser-ocr';
 import { formatIsoDate } from '../lib/ui-copy';
 import { findEvidence } from '../lib/verify';
 import { STACK_COPY } from '../lib/stack/copy';
@@ -376,7 +377,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
 
         {(() => {
           const checked = doc && !scam && letter?.status === 'ready' && letter.extraction ? letter : null;
-          const receipt = checked?.canCheckReceipt ? checked : null;
+          const receipt = PHOTO_INTAKE && checked?.canCheckReceipt ? checked : null;
           if (row) {
             return (
               <div className="stack-letter-actions">

@@ -408,6 +408,8 @@ try {
       assert.match(noticeBar, /North Quay Housing/);
       assert.match(noticeBar, /842719/);
       assert.match(noticeBar, /1,240\.00/);
+      assert.equal(await page.locator('.rc-drop--sample, .demo-kit').count(), 0, 'no sample receipts for uploaded PDFs');
+      assert.ok(await page.locator('.rc-drop input[multiple]').isEnabled());
     }
 
     assert.deepEqual(errors, [], `fixture (a) ${vp.name} page errors`);
@@ -704,14 +706,22 @@ try {
     await page.getByRole('button', { name: /I already paid/ }).click();
     await page.getByRole('heading', { level: 1, name: 'Which receipt pays this notice?' }).waitFor({ timeout: 5_000 });
     assert.match(await page.locator('.notice-bar').innerText(), /Cascade Cloud Services/);
+    assert.equal(await page.locator('.rc-drop--sample, .demo-kit').count(), 0, 'no sample receipts for pasted notices');
+    assert.ok(await page.locator('.rc-drop input[multiple]').isEnabled());
 
     // A single photo of a notice: no confirm step, straight to the page with the photo.
     await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
-    await page.getByLabel('Upload photo or PDF').setInputFiles(resolve(ROOT, 'samples/stack/photos/02-north-quay-notice.jpg'));
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Upload payment notice' }).click();
+    await (await chooser).setFiles(resolve(ROOT, 'samples/stack/photos/02-north-quay-notice.jpg'));
     await page.locator('#card-title').waitFor({ timeout: 60_000 });
     assert.match(await page.locator('main').innerText(), /North Quay Housing/);
     assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 1);
     assert.ok((await page.locator('main img').count()) > 0, 'the photo is shown beside the facts');
+    await page.getByRole('button', { name: /I already paid/ }).click();
+    await page.locator('.rc-drop input[multiple]').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.rc-drop--sample, .demo-kit').count(), 0, 'no sample receipts for uploaded photos');
+    assert.ok(await page.locator('.rc-drop input[multiple]').isEnabled());
 
     // A single receipt photo: its own page, and never a receipt check.
     await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
