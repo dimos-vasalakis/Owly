@@ -971,6 +971,7 @@ export async function readCasePhotoBuffer(
 
     // 8. Local quote-to-box anchoring, deterministic typed parsing & within-page contradictions.
     const anchored = anchorAndVerifyCaseFacts({
+      receipt: role === 'receipt' && extractorPass.extraction.detected_role === 'receipt',
       documentId,
       ocrText: ocr.text,
       ocrLines: ocr.lines,

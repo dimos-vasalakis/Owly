@@ -96,7 +96,7 @@ function nameWords(raw: string): string[] {
  * prints that office, so the receipt paid the organisation the bill comes from.
  * Never fuzzy: same words in the same order, nothing but the office added.
  */
-function isOwnOfficeOfIssuer(billName: string, receiptName: string, billText: string): boolean {
+export function isOwnOfficeOfIssuer(billName: string, receiptName: string, billText: string): boolean {
   const bill = nameWords(billName);
   const receipt = nameWords(receiptName);
   const [short, long] = bill.length <= receipt.length ? [bill, receipt] : [receipt, bill];

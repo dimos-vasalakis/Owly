@@ -546,6 +546,53 @@ const FIELD_LABELS: Partial<Record<CaseFactField, RegExp>> = {
   completed_date: /^(?:completed(?: on)?|date(?: executed)?|(?:completion|settlement|payment|transfer|posted|value) date)$/i,
 };
 
+function cleanFieldLabel(label: string): string {
+  return label.trim().replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, ' ');
+}
+
+function negativeStatusStatement(text: string): boolean {
+  if (/^(?:bank )?(?:payment|transfer|transaction)\b[^:]*\b(?:not completed|reversed|returned|refunded|cancelled|canceled|failed|declined|pending|voided|rejected)\b/i.test(text.trim())) return true;
+  const statement = text.trim().replace(/^(?:bank )?(?:payment|transfer|transaction)\s+(?:(?:is|was|has been)\s+)?/i, '');
+  if (/^processing (?:fees?|charges?|costs?|time)\b/i.test(statement)) return false;
+  return /^(?:not (?:completed|settled|executed|paid|processed|sent|cleared)|reversed|reversal|cancelled|canceled|returned|refunded|chargeback|recalled|void(?:ed)?|failed|rejected|declined|unsuccessful|bounced|dishonou?red|pending|processing|on hold|in progress|scheduled|queued|awaiting|unpaid|unsettled|incomplete)\b/i.test(statement);
+}
+
+function receiptColumn(value: string): boolean {
+  const label = cleanFieldLabel(value);
+  return Boolean(FIELD_LABELS.payment_reference?.test(label) || FIELD_LABELS.payment_status?.test(label));
+}
+
+function receiptCandidates(text: string, candidates: RawCaseFactCandidate[]): RawCaseFactCandidate[] {
+  const rows = new Map<CaseFactField, RawCaseFactCandidate[]>();
+  const fields: CaseFactField[] = ['payment_status', 'payment_reference', 'transaction_id'];
+  for (const line of text.split(LINE_BREAK)) {
+    const colon = line.indexOf(':');
+    if (colon < 1 || FIELD_SEPARATOR.test(line)) continue;
+    const label = cleanFieldLabel(line.slice(0, colon));
+    const field = fields.find(key => FIELD_LABELS[key]?.test(label));
+    if (!field || (field === 'transaction_id' && !/^(?:(?:bank|sepa) )?(?:transaction|txn|transfer|trace)\b/i.test(label))) continue;
+    const row = { field, raw_value: line.slice(colon + 1).trim(), label_quote: line.slice(0, colon + 1), context_quote: line.trim() };
+    const existing = rows.get(field) ?? [];
+    existing.push(row);
+    rows.set(field, existing);
+  }
+  const result = candidates.map(candidate => {
+    const matches = rows.get(candidate.field);
+    if (matches?.length !== 1) return candidate;
+    const row = matches[0];
+    const sameValue = candidate.field === 'payment_status'
+      ? candidate.raw_value.trim().toLowerCase() === row.raw_value.toLowerCase()
+      : candidate.raw_value.trim() === row.raw_value;
+    return sameValue ? row : candidate;
+  });
+  for (const [field, matches] of rows) {
+    if (matches.length !== 1 || field === 'payment_reference' || candidates.some(candidate => candidate.field === field)) continue;
+    const row = matches[0];
+    if (row.raw_value && parseByField(field, row.raw_value)) result.push(row);
+  }
+  return result;
+}
+
 function printedFieldValue(field: CaseFactField, text: string, span: TextMatch): string | null {
   const expected = FIELD_LABELS[field];
   if (!expected) return span.excerpt;
@@ -573,7 +620,7 @@ function printedFieldValue(field: CaseFactField, text: string, span: TextMatch):
   // label ("] Amount:", "| Payment reference:"). Punctuation in front of a
   // label never changes what it names, so it is ignored; the words must still
   // match the field's label exactly.
-  if (!expected.test(label.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, ' '))) return null;
+  if (!expected.test(cleanFieldLabel(label))) return null;
   if (field === 'amount' && value.replace(CURRENCY_PREFIX_RE, '').replace(CURRENCY_SUFFIX_RE, '').trim() === span.excerpt) return value;
   return value === span.excerpt ? value : null;
 }
@@ -699,12 +746,14 @@ function resolveLabelQuote(contextExcerpt: string, labelQuote: string | null): s
 /* ------------------------------------------------------------------------- */
 
 export function anchorAndVerifyCaseFacts(input: {
+  receipt?: boolean;
   documentId: string;
   ocrText: string;
   ocrLines: PhotoLine[];
   candidates: RawCaseFactCandidate[];
 }): { facts: CaseFact[]; issues: CaseDocumentIssue[] } {
-  const { documentId, ocrText, candidates } = input;
+  const { documentId, ocrText } = input;
+  const candidates = input.receipt ? receiptCandidates(ocrText, input.candidates) : input.candidates;
   const ocrLines = sanitizePhotoLines(ocrText, input.ocrLines);
   const issues: CaseDocumentIssue[] = [];
   const provisional: CaseFact[] = [];
@@ -851,12 +900,23 @@ export function anchorAndVerifyCaseFacts(input: {
   const droppedDuplicateIds = new Set<string>();
   const conflictingFields = new Set<CaseFactField>();
 
+  let headings: string[] = [];
   for (const line of ocrText.split(LINE_BREAK)) {
-    for (const cell of line.split(FIELD_SEPARATOR)) {
-      const colon = cell.indexOf(':');
-      const statusStatement = /^(?:(?:bank )?(?:payment|transfer|transaction)\b.*\b)?(?:not completed|reversed|returned|refunded|cancelled|canceled|failed|declined|pending|voided)\b/i.test(cell.trim());
+    const columns = line.split('|');
+    const cells = line.split(FIELD_SEPARATOR);
+    if (columns.length < 2 || columns.length !== headings.length) headings = [];
+    if (columns.length > 1 && columns.some(receiptColumn)) {
+      headings = columns;
+    } else if (headings.length) {
+      for (const [column, heading] of headings.entries()) {
+        if (receiptColumn(heading)) cells.push(`${heading}: ${columns[column]}`);
+      }
+    }
+    for (const cell of cells) {
+      const statusStatement = negativeStatusStatement(cell);
+      const colon = statusStatement ? -1 : cell.indexOf(':');
       if (colon < 1 && !statusStatement) continue;
-      const label = colon < 0 ? 'status' : cell.slice(0, colon).trim().replace(/\s+/g, ' ');
+      const label = colon < 0 ? 'status' : cleanFieldLabel(cell.slice(0, colon));
       const value = cell.slice(colon + 1).trim();
       for (const [field, list] of anchoredByField) {
         if (!CONTRADICTION_FIELDS.has(field) || !FIELD_LABELS[field]?.test(label)) continue;

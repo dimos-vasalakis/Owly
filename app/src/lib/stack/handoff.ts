@@ -11,6 +11,7 @@ import type { ExtractionResult, SourceDocument } from '../types.ts';
 import { mapSpanToPhotoLines } from '../photo-geometry.ts';
 import type { PhotoLine } from '../photo-geometry.ts';
 import { findEvidence, verifyDemoAmount } from '../verify.ts';
+import { isOwnOfficeOfIssuer } from '../case/compare.ts';
 import type {
   CaseDocument,
   CaseFact,
@@ -191,6 +192,32 @@ function anchorQuote(
   };
 }
 
+function printedIssuer(source: SourceDocument, name: string, evidence: string | null, lines: PhotoLine[]) {
+  const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const direct = anchorQuote(source, name, evidence, lines);
+  if (direct && normalize(direct.valueSpan.excerpt) === normalize(name)) return { display: name.trim(), anchor: direct };
+
+  const parts = name.split(/\s+[-–—·/]\s+/);
+  if (parts.length !== 2) return null;
+  const [organization, office] = parts.map(normalize);
+  if (!isOwnOfficeOfIssuer(name, organization, source.text)) return null;
+  const pageLines = source.text.split(/\r?\n/);
+  const heading = pageLines.slice(0, 6).some(line => {
+    const header = normalize(line).replace(/^[:|]+\s*/, '');
+    return header === organization || (header.startsWith(`${organization} `) && isOwnOfficeOfIssuer(header, organization, line));
+  });
+  if (!heading) return null;
+  for (const line of pageLines) {
+    const fields = line.trim().split(/\s+[-–—·/]\s+/);
+    if (fields.length !== 2) continue;
+    const index = fields.findIndex(field => normalize(field) === organization);
+    if (index >= 0 && normalize(fields[1 - index]) === office) {
+      return { display: fields[index], anchor: anchorQuote(source, fields[index], line.trim(), lines) };
+    }
+  }
+  return null;
+}
+
 function makeFact(
   documentId: string,
   field: CaseFactField,
@@ -255,17 +282,17 @@ export function buildCaseBillFromStackLetter(
 
   // 1. Issuer / sender
   if (card.sender.name) {
-    const anchor = anchorQuote(source, card.sender.name, card.sender.evidence, lines);
-    const normalized = card.sender.name.trim().replace(/\s+/g, ' ').toLowerCase();
-    const printed = anchor?.valueSpan.excerpt.trim().replace(/\s+/g, ' ').toLowerCase();
+    const issuer = printedIssuer(source, card.sender.name, card.sender.evidence, lines);
+    const display = issuer?.display ?? card.sender.name.trim();
+    const normalized = display.replace(/\s+/g, ' ').toLowerCase();
     facts.push(
       makeFact(
         docId,
         'issuer',
-        card.sender.name,
+        display,
         null,
-        { kind: 'party', display: card.sender.name.trim(), normalized },
-        printed === normalized ? anchor : null,
+        { kind: 'party', display, normalized },
+        issuer?.anchor ?? null,
       ),
     );
   }
