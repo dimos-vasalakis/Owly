@@ -47,6 +47,46 @@ export function requestedAmount(result: ExtractionResult | undefined) {
   return found.size === 1 ? [...found.values()][0] : null;
 }
 
+/** True when a document is rated a scam or carries hostile/AI-instruction flags. */
+export function isScamDocument(
+  group: Pick<StackLetterResult['group'], 'injectionDetected'>,
+  state: StackSummaryState | undefined,
+  extraction: ExtractionResult | undefined,
+): boolean {
+  const doc = state?.status === 'ready' ? state.summary ?? null : null;
+  return Boolean(group.injectionDetected || isHostileExtraction(extraction) || doc?.risk.level === 'scam' || doc?.injection_detected);
+}
+
+/** True when a single-page letter has a displayable photo still in the stack snapshot. */
+export function letterHasPhoto(
+  letter: Pick<StackLetterResult, 'group'> | null | undefined,
+  pages: readonly StackReadPage[],
+): boolean {
+  if (!letter || letter.group.pages.length !== 1) return false;
+  const firstPage = pages.find((p) => p.index === letter.group.startPage);
+  return Boolean(firstPage?.imageBlob && firstPage.width > 0 && firstPage.height > 0);
+}
+
+/**
+ * Which letter (if any) opens directly into the evidence view (`ResultView`).
+ * - Non-scam actionable documents: when both the summary and checked extraction are ready.
+ * - Scam / hostile documents: when the extraction is ready AND a photo still is available
+ *   (opens in safe mode, showing traps on the photo with no actionable facts or receipt handoff).
+ * - Records or scams without a photo/extraction: returns null (opens the summary page).
+ */
+export function checkedLetterForOpen(
+  letter: StackLetterResult | null | undefined,
+  state: StackSummaryState | undefined,
+  pages: readonly StackReadPage[],
+): StackLetterResult | null {
+  if (!letter || letter.status !== 'ready' || !letter.extraction) return null;
+  if (isScamDocument(letter.group, state, letter.extraction)) {
+    return letterHasPhoto(letter, pages) ? letter : null;
+  }
+  const doc = state?.status === 'ready' ? state.summary ?? null : null;
+  return doc ? letter : null;
+}
+
 /**
  * The stack summary that may sit under a document's checked card: only a
  * finished one, never for a scam, printed AI instructions, a hostile card or a

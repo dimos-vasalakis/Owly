@@ -5,7 +5,7 @@ import { formatIsoDate } from '../lib/ui-copy';
 import { findEvidence } from '../lib/verify';
 import { STACK_COPY } from '../lib/stack/copy';
 import { formatPageRange } from '../lib/stack/grouping';
-import { hasBlockingTrap, isHostileExtraction, requestedAmount, summaryUnderCard } from '../lib/stack/handoff';
+import { checkedLetterForOpen, hasBlockingTrap, isHostileExtraction, requestedAmount, summaryUnderCard } from '../lib/stack/handoff';
 import { STACK_MAX_ACTIONABLE } from '../lib/stack/types';
 import { STACK_MAX_SUMMARIZED } from '../lib/stack/types';
 import { STACK_SAMPLE_NAME } from '../lib/stack/sample';
@@ -191,7 +191,8 @@ export function stackNamers(snapshot: StackProgressSnapshot, copy: StackCopy) {
 /**
  * The stack's summary of a document, shown under its checked card so one page
  * holds everything: the summary, any caution, its facts by page, key points and
- * the page-by-page lines. Never beside a scam, a flagged or a blocked card.
+ * the page-by-page lines. Never beside a scam (which opens in safe mode with
+ * its own warning reasons and highlighted traps), a flagged or a blocked card.
  */
 export function StackDocumentSection({ letter, summary, snapshot }: {
   letter: StackLetterResult;
@@ -246,6 +247,7 @@ interface DocumentCardProps {
   rangeName: (pages: readonly number[]) => string;
   onOpenLetter: (letter: StackLetterResult) => void;
   onCheckReceipt: (letter: StackLetterResult) => void;
+  pages: StackProgressSnapshot['pages'];
   /** 'row': the compact overview entry. 'page': everything, on the document's own page. */
   mode: 'row' | 'page';
   onOpen?: () => void;
@@ -257,7 +259,7 @@ interface DocumentCardProps {
  * receipt check on a payment notice). Its own page adds the full summary, key
  * points, every warning reason, the page-by-page breakdown and the checked card.
  */
-function DocumentCard({ group, summary, letter, copy, language, pageName, rangeName, onOpenLetter, onCheckReceipt, mode, onOpen }: DocumentCardProps) {
+function DocumentCard({ group, summary, letter, copy, language, pageName, rangeName, onOpenLetter, onCheckReceipt, pages, mode, onOpen }: DocumentCardProps) {
   const row = mode === 'row';
   const doc = summary?.status === 'ready' ? summary.summary ?? null : null;
   const risk = doc?.risk.level ?? 'none';
@@ -376,8 +378,8 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
         {!row && doc ? <KeyPointsAndPages group={group} doc={doc} copy={copy} pageName={pageName} blocked={blocked} withFacts={!scam && !blocked} /> : null}
 
         {(() => {
-          const checked = doc && !scam && letter?.status === 'ready' && letter.extraction ? letter : null;
-          const receipt = PHOTO_INTAKE && checked?.canCheckReceipt ? checked : null;
+          const checked = checkedLetterForOpen(letter, summary, pages);
+          const receipt = !scam && PHOTO_INTAKE && checked?.canCheckReceipt ? checked : null;
           if (row) {
             return (
               <div className="stack-letter-actions">
@@ -528,13 +530,17 @@ export function StackView({
               <h2 id="stack-alert-title" className="stack-alert-title">{copy.scamBannerTitle(otherScams.length)}</h2>
               <p>{copy.scamBannerBody}</p>
               <ul className="stack-alert-list">
-                {otherScams.map((g) => (
-                  <li key={g.id}>
-                    <button type="button" onClick={() => onOpenDoc(g.id)}>
-                      {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
-                    </button>
-                  </li>
-                ))}
+                {otherScams.map((g) => {
+                  const scamLetter = actionable.find((a) => a.group.id === g.id) ?? snapshot.records.find((r) => r.group.id === g.id) ?? null;
+                  const openScam = checkedLetterForOpen(scamLetter, summaries[g.id], snapshot.pages);
+                  return (
+                    <li key={g.id}>
+                      <button type="button" onClick={openScam ? () => onOpenLetter(openScam) : () => onOpenDoc(g.id)}>
+                        {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </section>
@@ -549,6 +555,7 @@ export function StackView({
           rangeName={rangeName}
           onOpenLetter={onOpenLetter}
           onCheckReceipt={onCheckReceipt}
+          pages={snapshot.pages}
           mode="page"
         />
       </div>
@@ -679,13 +686,23 @@ export function StackView({
             <h2 id="stack-alert-title" className="stack-alert-title">{copy.scamBannerTitle(scams.length)}</h2>
             <p>{copy.scamBannerBody}</p>
             <ul className="stack-alert-list">
-              {scams.map((g) => (
-                <li key={g.id}>
-                  <a href={`#doc-${g.id}`}>
-                    {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
-                  </a>
-                </li>
-              ))}
+              {scams.map((g) => {
+                const scamLetter = actionable.find((a) => a.group.id === g.id) ?? snapshot.records.find((r) => r.group.id === g.id) ?? null;
+                const openScam = checkedLetterForOpen(scamLetter, summaries[g.id], snapshot.pages);
+                return (
+                  <li key={g.id}>
+                    {openScam ? (
+                      <button type="button" onClick={() => onOpenLetter(openScam)}>
+                        {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
+                      </button>
+                    ) : (
+                      <a href={`#doc-${g.id}`}>
+                        {summaries[g.id]?.summary?.title ?? g.why} · {rangeName(g.pages)}
+                      </a>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
@@ -718,6 +735,7 @@ export function StackView({
                 rangeName={rangeName}
                 onOpenLetter={onOpenLetter}
                 onCheckReceipt={onCheckReceipt}
+                pages={snapshot.pages}
                 mode="row"
                 onOpen={() => onOpenDoc(letter.group.id)}
               />
@@ -751,6 +769,7 @@ export function StackView({
                 rangeName={rangeName}
                 onOpenLetter={onOpenLetter}
                 onCheckReceipt={onCheckReceipt}
+                pages={snapshot.pages}
                 mode="row"
                 onOpen={() => onOpenDoc(group.id)}
               />

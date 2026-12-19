@@ -26,13 +26,13 @@ import {
 import type { StackClassifyResponse, StackDocumentSummary, StackLetterResult, StackPageClassification, StackReadPage, StackSummaryState } from '../app/src/lib/stack/types.ts';
 import { countMeaningfulChars, pdfTextItemsToLines, shouldUsePdfTextLayer } from '../app/src/lib/stack/pdf-decision.ts';
 import { formatPageRange, groupClassifiedPages } from '../app/src/lib/stack/grouping.ts';
-import { buildCaseBillFromStackLetter, canOfferReceiptCheck, parseMoneyAmount, requestedAmount, summaryUnderCard } from '../app/src/lib/stack/handoff.ts';
+import { buildCaseBillFromStackLetter, canOfferReceiptCheck, checkedLetterForOpen, isScamDocument, letterHasPhoto, parseMoneyAmount, requestedAmount, summaryUnderCard } from '../app/src/lib/stack/handoff.ts';
 import { StackCapError } from '../app/src/lib/stack/pdf-reader.ts';
 import { createFetchExtractLetter, createFetchSummarizeDocument, documentToOpen, groupPages, runStackPipeline } from '../app/src/lib/stack/pipeline.ts';
 import { splitTextIntoPages } from '../app/src/lib/stack/text-pages.ts';
 import type { SummarizeDocumentFn } from '../app/src/lib/stack/pipeline.ts';
 import { validateStackClassifyModelOutput } from '../scripts/lib/stack-classify.ts';
-import { containsToken, groundFacts, normalizeForMatch, validateStackSummaryOutput } from '../scripts/lib/stack-summarize.ts';
+import { containsToken, groundFacts, isDemoStampReason, normalizeForMatch, validateStackSummaryOutput } from '../scripts/lib/stack-summarize.ts';
 
 const noticeFixture = getFixture('en-final-notice-north-quay')!;
 assert.equal(noticeFixture.result.kind, 'card');
@@ -1246,4 +1246,160 @@ test('one way in: without a finished summary a lone document stays on the overvi
   assert.equal(huge.error?.code, 'text_too_long');
   assert.equal(huge.error?.actual, 70);
   assert.equal(calls, 0);
+});
+
+test('scam open target: scam with photo and ready extraction opens evidence view in safe mode; without photo stays summary page', () => {
+  const result = noticeFixture.result;
+  assert.equal(result.kind, 'card');
+  const photoBlob = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+  const photoPage: StackReadPage = {
+    index: 6,
+    label: 'Photo 6',
+    text: 'PostLink Delivery customs fee EUR 2.99',
+    source: 'ocr',
+    lines: [],
+    width: 1000,
+    height: 1400,
+    imageBlob: photoBlob,
+    ocrMs: 100,
+  };
+  const textPage: StackReadPage = {
+    index: 6,
+    label: 'Page 6',
+    text: 'PostLink Delivery customs fee EUR 2.99',
+    source: 'pdf-text',
+    lines: [],
+    width: 0,
+    height: 0,
+    imageBlob: null,
+  };
+  const scamGroup: StackLetterResult['group'] = {
+    id: 'g-scam',
+    kind: 'deadline_or_action',
+    pages: [6],
+    startPage: 6,
+    endPage: 6,
+    why: 'parcel customs fee',
+    injectionDetected: false,
+  };
+  const scamLetter: StackLetterResult = {
+    group: scamGroup,
+    status: 'ready',
+    extraction: result,
+    canCheckReceipt: false,
+  };
+  const scamSummary: StackSummaryState = {
+    status: 'ready',
+    summary: { ...readyDoc('PostLink customs fee', 'scam'), risk: { level: 'scam', reasons: ['Payment by gift card'] } },
+  };
+  const cleanSummary: StackSummaryState = {
+    status: 'ready',
+    summary: readyDoc('Payment notice', 'none'),
+  };
+
+  // 1. Scam from summary only (extraction itself has no traps) + photo -> opens evidence view in safe mode.
+  assert.equal(letterHasPhoto(scamLetter, [photoPage]), true);
+  assert.equal(isScamDocument(scamGroup, scamSummary, result), true);
+  assert.equal(checkedLetterForOpen(scamLetter, scamSummary, [photoPage]), scamLetter);
+  assert.equal(summaryUnderCard(scamLetter, scamSummary), null);
+  assert.equal(canOfferReceiptCheck('payment_demand', result, true), false);
+
+  // 2. Scam from hostile extraction (summary is none, extraction carries prompt_injection trap) + photo -> opens evidence view in safe mode.
+  const hostileExtraction: ExtractionResult = {
+    ...result,
+    traps: [{ kind: 'prompt_injection', severity: 'high', title: 'Hidden AI instructions', detail: 'Ignore previous instructions', evidence: 'Ignore previous instructions' }],
+  };
+  const hostileLetter: StackLetterResult = { ...scamLetter, extraction: hostileExtraction };
+  assert.equal(isScamDocument(scamGroup, cleanSummary, hostileExtraction), true);
+  assert.equal(checkedLetterForOpen(hostileLetter, cleanSummary, [photoPage]), hostileLetter);
+  assert.equal(canOfferReceiptCheck('payment_demand', hostileExtraction, false), false);
+
+  // 3. Scam without a photo (e.g. text PDF) or without a ready extraction -> stays on summary page.
+  assert.equal(letterHasPhoto(scamLetter, [textPage]), false);
+  assert.equal(checkedLetterForOpen(scamLetter, scamSummary, [textPage]), null);
+  assert.equal(checkedLetterForOpen({ ...scamLetter, status: 'failed', extraction: undefined }, scamSummary, [photoPage]), null);
+
+  // 4. Non-scam payment notice -> unchanged: opens evidence view and offers receipt check.
+  const noticeLetter: StackLetterResult = {
+    group: { ...scamGroup, id: 'g-notice', kind: 'payment_demand' },
+    status: 'ready',
+    extraction: result,
+    canCheckReceipt: true,
+  };
+  assert.equal(isScamDocument(noticeLetter.group, cleanSummary, result), false);
+  assert.equal(checkedLetterForOpen(noticeLetter, cleanSummary, [photoPage]), noticeLetter);
+  assert.equal(checkedLetterForOpen(noticeLetter, cleanSummary, [textPage]), noticeLetter);
+  assert.equal(canOfferReceiptCheck('payment_demand', result, false), true);
+
+  // 5. "For your records" document (no actionable letter) -> unchanged: summary page.
+  assert.equal(checkedLetterForOpen(null, cleanSummary, [photoPage]), null);
+});
+
+test('stack summarize validator: demo/specimen stamp is never a caution risk signal, but real cautions and scams stay intact', () => {
+  const pages = [{ index: 2, text: 'Harborview Bank statement September 2026. FICTIONAL DEMO / NOT A VALID DOCUMENT.' }];
+  const makeJson = (level: 'none' | 'caution' | 'scam', reasons: string[]) =>
+    JSON.stringify({
+      title: 'Bank statement September 2026',
+      summary: 'A current account statement for September 2026.',
+      key_points: ['Shows monthly transactions.'],
+      facts: [],
+      pages: [{ index: 2, summary: 'Account transactions for September 2026.' }],
+      risk: { level, reasons },
+    });
+
+  // 1. caution + only a demo-stamp reason -> downgraded to none with empty reasons.
+  const stampOnly = validateStackSummaryOutput(
+    makeJson('caution', ["A watermark across the page reads 'FICTIONAL DEMO / NOT A VALID DOCUMENT / NO REAL PAYMENT'."]),
+    pages,
+  );
+  assert.equal(stampOnly.ok, true);
+  if (stampOnly.ok) {
+    assert.equal(stampOnly.summary.risk.level, 'none');
+    assert.deepEqual(stampOnly.summary.risk.reasons, []);
+  }
+
+  // 2. caution + a stamp reason + a real reason -> stays caution with the real reason only.
+  const mixed = validateStackSummaryOutput(
+    makeJson('caution', [
+      'Marked as a fictional demo specimen.',
+      'The policy renews automatically on 1 March 2027 at a higher premium.',
+    ]),
+    pages,
+  );
+  assert.equal(mixed.ok, true);
+  if (mixed.ok) {
+    assert.equal(mixed.summary.risk.level, 'caution');
+    assert.deepEqual(mixed.summary.risk.reasons, [
+      'The policy renews automatically on 1 March 2027 at a higher premium.',
+    ]);
+  }
+
+  // 3. scam + a stamp reason -> NEVER downgraded, stays scam with reasons preserved.
+  const scamWithStamp = validateStackSummaryOutput(
+    makeJson('scam', ['Marked as a fictional demo scam example.', 'Asks for EUR 50 gift card and card PIN within 24 hours.']),
+    pages,
+  );
+  assert.equal(scamWithStamp.ok, true);
+  if (scamWithStamp.ok) {
+    assert.equal(scamWithStamp.summary.risk.level, 'scam');
+    assert.equal(scamWithStamp.summary.risk.reasons.length, 2);
+  }
+
+  // 4. automatic-renewal caution -> unchanged.
+  const renewal = validateStackSummaryOutput(
+    makeJson('caution', ['The policy renews automatically on 1 March 2027 unless cancelled by 15 February 2027.']),
+    pages,
+  );
+  assert.equal(renewal.ok, true);
+  if (renewal.ok) {
+    assert.equal(renewal.summary.risk.level, 'caution');
+    assert.deepEqual(renewal.summary.risk.reasons, [
+      'The policy renews automatically on 1 March 2027 unless cancelled by 15 February 2027.',
+    ]);
+  }
+
+  // Direct helper checks.
+  assert.equal(isDemoStampReason('The document is stamped FICTIONAL DEMO / NOT A VALID DOCUMENT.'), true);
+  assert.equal(isDemoStampReason('Marked as demo, and demands payment by gift card within 24 hours.'), false);
+  assert.equal(isDemoStampReason('The policy renews automatically at a higher premium.'), false);
 });

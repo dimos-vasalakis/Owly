@@ -10,7 +10,7 @@ import { withSamplePicture } from './lib/sample-images';
 import { AppHeader, type JourneyProgress, type JourneyStep, type OwlStatus } from './components/AppHeader';
 import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
-import { ResultView } from './components/ResultView';
+import { ResultView, type ScamSafeMode } from './components/ResultView';
 import { StackDocumentSection, StackView } from './components/StackView';
 import { AskPapers, useAskPapers } from './components/AskPapers';
 import { CaseWorkspace } from './components/case/CaseWorkspace';
@@ -23,7 +23,7 @@ import { BROWSER_OCR, PHOTO_INTAKE } from './lib/browser-ocr';
 import { documentToOpen, runStackPipeline, stackSourceName } from './lib/stack/pipeline';
 import { loadSampleStack } from './lib/stack/sample';
 import { STACK_COPY } from './lib/stack/copy';
-import { buildCaseBillFromStackLetter } from './lib/stack/handoff';
+import { buildCaseBillFromStackLetter, isHostileExtraction, isScamDocument } from './lib/stack/handoff';
 import { formatPageRange } from './lib/stack/grouping';
 import { renderPdfPageAsJpeg } from './lib/stack/pdf-reader';
 import type { StackInput, StackLetterResult, StackProgressSnapshot } from './lib/stack/types';
@@ -44,6 +44,7 @@ type ResultViewState = {
   fromStack?: StackViewState;
   stackLetter?: StackLetterResult;
   backLabel?: string;
+  scam?: ScamSafeMode;
 };
 
 type TriageReturnView = ResultViewState | StackViewState;
@@ -101,6 +102,7 @@ function owlFor(view: View, phase: TriagePhase): OwlStatus {
     case 'case':
       return { state: 'idle', mood: 'neutral', label: 'Comparing bill & receipt' };
     case 'result':
+      if (view.scam) return { state: 'blocked', mood: 'neutral', label: 'Looks like a scam' };
       if (view.result.kind === 'failure') return { state: 'blocked', mood: 'neutral', label: 'Could not read this one' };
       if (view.result.report && !view.result.report.accepted) return { state: 'waiting', mood: 'neutral', label: 'Needs your eyes' };
       return { state: 'idle', mood: 'happy', label: 'Notice checked' };
@@ -435,6 +437,16 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       currentPhotoRef.current = photo;
     }
 
+    const summaryState = stackState.snapshot.summaries[letter.group.id];
+    const hostileScam = Boolean(letter.group.injectionDetected || isHostileExtraction(letter.extraction) || summaryState?.summary?.injection_detected);
+    const scamSummary = !hostileScam && summaryState?.status === 'ready' && summaryState.summary?.risk.level === 'scam' ? summaryState.summary : null;
+    const scam: ScamSafeMode | undefined = isScamDocument(letter.group, summaryState, letter.extraction)
+      ? {
+          reasons: scamSummary?.risk.reasons ?? [],
+          summary: scamSummary?.summary,
+        }
+      : undefined;
+
     setView({
       name: 'result',
       runId: stackState.runId,
@@ -443,6 +455,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       fromStack: stackState,
       stackLetter: letter,
       backLabel: opts.lone ? STACK_COPY.en.backToAll : STACK_COPY.en.backToStack(pageRange, multi),
+      scam,
     });
   }
 
@@ -559,8 +572,8 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     return null;
   }
 
-  const resultHandoff = view.name === 'result' ? handoffFor(view) : null;
-  const hasStackReceiptHandoff = PHOTO_INTAKE && Boolean(view.name === 'result' && view.fromStack && view.stackLetter?.canCheckReceipt);
+  const resultHandoff = view.name === 'result' && !view.scam ? handoffFor(view) : null;
+  const hasStackReceiptHandoff = PHOTO_INTAKE && Boolean(view.name === 'result' && !view.scam && view.fromStack && view.stackLetter?.canCheckReceipt);
 
   const onPhaseChange = useCallback((next: TriagePhase) => {
     setPhase((prev) => (prev.replyReady === next.replyReady && prev.approved === next.approved ? prev : next));
@@ -667,7 +680,8 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                 photo={view.photo}
                 photoStartedAt={view.photoStartedAt}
                 backLabel={view.backLabel}
-                extra={view.fromStack && view.stackLetter ? (() => {
+                scam={view.scam}
+                extra={view.fromStack && view.stackLetter && !view.scam ? (() => {
                   // One page per document: its summary and pages sit under the checked card.
                   const latest = latestStackRef.current;
                   const snap = (latest && latest.runId === view.fromStack.runId ? latest : view.fromStack).snapshot;
