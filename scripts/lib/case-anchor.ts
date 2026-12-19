@@ -562,27 +562,40 @@ function receiptColumn(value: string): boolean {
   return Boolean(FIELD_LABELS.payment_reference?.test(label) || FIELD_LABELS.payment_status?.test(label));
 }
 
-function receiptCandidates(text: string, candidates: RawCaseFactCandidate[]): RawCaseFactCandidate[] {
+function printedReceiptRows(text: string): Map<CaseFactField, RawCaseFactCandidate[]> {
   const rows = new Map<CaseFactField, RawCaseFactCandidate[]>();
   const fields: CaseFactField[] = ['payment_status', 'payment_reference', 'transaction_id'];
   for (const line of text.split(LINE_BREAK)) {
-    const colon = line.indexOf(':');
-    if (colon < 1 || FIELD_SEPARATOR.test(line)) continue;
-    const label = cleanFieldLabel(line.slice(0, colon));
+    const trimmed = line.trim().replace(/^\|+\s*/, '').replace(/\s*\|+$/, '');
+    const colon = trimmed.indexOf(':');
+    if (colon < 1 || FIELD_SEPARATOR.test(trimmed)) continue;
+    const label = cleanFieldLabel(trimmed.slice(0, colon));
     const field = fields.find(key => FIELD_LABELS[key]?.test(label));
     if (!field || (field === 'transaction_id' && !/^(?:(?:bank|sepa) )?(?:transaction|txn|transfer|trace)\b/i.test(label))) continue;
-    const row = { field, raw_value: line.slice(colon + 1).trim(), label_quote: line.slice(0, colon + 1), context_quote: line.trim() };
+    const row = { field, raw_value: trimmed.slice(colon + 1).trim(), label_quote: trimmed.slice(0, colon + 1), context_quote: trimmed };
     const existing = rows.get(field) ?? [];
     existing.push(row);
     rows.set(field, existing);
   }
+  return rows;
+}
+
+function receiptCandidates(text: string, candidates: RawCaseFactCandidate[]): RawCaseFactCandidate[] {
+  const rows = printedReceiptRows(text);
   const result = candidates.map(candidate => {
     const matches = rows.get(candidate.field);
     if (matches?.length !== 1) return candidate;
     const row = matches[0];
-    const sameValue = candidate.field === 'payment_status'
-      ? candidate.raw_value.trim().toLowerCase() === row.raw_value.toLowerCase()
-      : candidate.raw_value.trim() === row.raw_value;
+    let sameValue: boolean;
+    if (candidate.field === 'payment_status') {
+      const candState = parseCasePaymentStatus(candidate.raw_value)?.state;
+      const rowState = parseCasePaymentStatus(row.raw_value)?.state;
+      sameValue =
+        candidate.raw_value.trim().toLowerCase() === row.raw_value.toLowerCase() ||
+        Boolean(candState && rowState && candState !== 'unknown' && candState === rowState);
+    } else {
+      sameValue = candidate.raw_value.trim() === row.raw_value;
+    }
     return sameValue ? row : candidate;
   });
   for (const [field, matches] of rows) {
@@ -883,6 +896,33 @@ export function anchorAndVerifyCaseFacts(input: {
       typedValue,
       anchor: lookup.anchor,
     });
+  }
+
+  // If a receipt prints a unique Status: row and the model's payment_status
+  // candidate was dropped as ungrounded (e.g. paraphrased), recover the exact
+  // printed row before contradiction checks run.
+  if (input.receipt && !provisional.some(fact => fact.field === 'payment_status')) {
+    const statusRows = printedReceiptRows(ocrText).get('payment_status');
+    if (statusRows?.length === 1) {
+      const row = statusRows[0];
+      const lookup = anchorQuoteInOcr(ocrText, ocrLines, row.context_quote, row.raw_value, 'payment_status');
+      if (lookup.kind === 'anchored') {
+        const printed = printedFieldValue('payment_status', ocrText, lookup.anchor.valueSpan);
+        const typedValue = printed !== null ? parseByField('payment_status', printed) : null;
+        if (typedValue) {
+          provisional.push({
+            id: nextId('payment_status'),
+            documentId,
+            field: 'payment_status',
+            status: 'anchored',
+            rawValue: lookup.valueExcerpt,
+            labelQuote: resolveLabelQuote(lookup.contextExcerpt, row.label_quote),
+            typedValue,
+            anchor: lookup.anchor,
+          });
+        }
+      }
+    }
   }
 
   // Deduplicate identical anchored typed values for the same field, and detect

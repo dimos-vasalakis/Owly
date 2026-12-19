@@ -125,16 +125,21 @@ function stackBill(text: string, value: string, evidence: string, sender?: Actio
 
 test('receipt hand-off: a reversed office signature must corroborate the printed organization heading', () => {
   const heading = ': North Quay Housing ACCOUNTS RECEIVABLE';
-  const issuer = (footer: string, header = heading) => {
+  const issuer = (footer: string, header = heading, senderName = 'North Quay Housing - Accounts Office') => {
     const text = `${header}\nTotal due: EUR 1,240.00\n${footer}`;
     return stackBill(text, 'EUR 1,240.00', 'Total due: EUR 1,240.00', {
-      name: 'North Quay Housing - Accounts Office', evidence: header,
+      name: senderName, evidence: header,
     })?.facts.find(fact => fact.field === 'issuer');
   };
   const signature = 'Accounts Office / North Quay Housing';
   const fact = issuer(signature);
   assert.equal(fact?.anchor?.valueSpan.excerpt, 'North Quay Housing');
   assert.equal(fact?.anchor?.contextSpan.excerpt, signature);
+  // Verbatim reversed footer signature ("Accounts Office / North Quay Housing") also normalizes to the corroborated heading organization.
+  const verbatimReversed = issuer(signature, heading, signature);
+  assert.equal(verbatimReversed?.rawValue, 'North Quay Housing');
+  assert.equal(verbatimReversed?.anchor?.valueSpan.excerpt, 'North Quay Housing');
+  assert.equal(verbatimReversed?.anchor?.contextSpan.excerpt, signature);
   assert.equal(issuer('Accounts Office / North Quay Housing Ltd')?.status, 'unresolved');
   assert.equal(issuer(signature, 'North Quay Housing Services')?.status, 'unresolved');
   assert.equal(issuer('Unrelated Office / North Quay Housing')?.status, 'unresolved');

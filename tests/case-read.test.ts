@@ -1538,6 +1538,24 @@ test('receipt rows recover an omitted status and disambiguate a reference withou
   assert.equal(read([...rows, 'Payment reference | Time', '842718 | 11:00', '842719 | 12:00']).find(fact => fact.field === 'payment_reference')?.status, 'conflicting');
   assert.equal(read([...rows, 'Payment processing fee EUR 2']).find(fact => fact.field === 'payment_status')?.status, 'anchored');
   assert.ok(!read([...rows, 'Payment reference: 842719']).some(fact => fact.field === 'payment_reference' && fact.status === 'anchored'));
+
+  // Paraphrased/ungrounded payment_status candidate and leading/trailing table border pipes still recover unique printed rows.
+  const borderedRows = ['| Status: Completed |', 'Completed: 8 Dec 2026', '| Payment reference: 842718', 'Bank Transaction ID: 842719'];
+  const { text: bText, lines: bLines } = buildOcrLines(borderedRows);
+  const recovered = anchorAndVerifyCaseFacts({
+    receipt: true,
+    documentId: 'transfer-border',
+    ocrText: bText,
+    ocrLines: bLines,
+    candidates: [
+      { field: 'payment_status', raw_value: 'Transfer completed', label_quote: 'Status:', context_quote: 'Transfer completed' },
+      { field: 'payment_reference', raw_value: '842718', label_quote: null, context_quote: '842718' },
+    ],
+  }).facts;
+  assert.equal(recovered.find(fact => fact.field === 'payment_status')?.status, 'anchored');
+  assert.equal(recovered.find(fact => fact.field === 'payment_status')?.rawValue, 'Completed');
+  assert.equal(recovered.find(fact => fact.field === 'payment_reference')?.status, 'anchored');
+  assert.equal(recovered.find(fact => fact.field === 'payment_reference')?.rawValue, '842718');
 });
 
 test('anchor: a stray OCR mark before a printed label does not drop the fact', () => {
