@@ -884,6 +884,19 @@ test('skeptic failure (error, timeout, invalid JSON) fails closed with skeptic_r
   }
 });
 
+test('pinned receipt extractor and skeptic retry exhausted output without replaying empty messages', async () => {
+  const fw = createFireworksStub(({ isSkeptic, attempt, messages }) => {
+    if (attempt === 1) return { content: '', finish_reason: 'length' };
+    assert.equal(messages.length, 2);
+    assert.match(messages[1].content, /compact, complete JSON/);
+    return { content: isSkeptic ? '{"findings":[]}' : '{"detected_role":"receipt","facts":[]}' };
+  });
+  const { status } = await readCasePhotoBuffer(makePng(1000, 1400, 34), 'image/png', 'receipt', {
+    ocr: makeOcrStub(SHEET_B_LINES), apiKey: 'stub', model: 'pinned', fetchImpl: fw.fetchImpl, log: () => {},
+  });
+  assert.equal(status, 200);
+});
+
 test('skeptic performs at most 1 repair retry on invalid JSON and counts retries and cost', async () => {
   let skepticCalls = 0;
   const fw = createFireworksStub(({ isSkeptic }) => {
@@ -1512,6 +1525,20 @@ test('a steering line on a receipt that mentions the recipient applying the paym
   });
   assert.equal(body.ok, false);
   if (!body.ok) assert.equal(body.error.code, 'hostile_document');
+});
+
+test('recover only a unique explicit completion date with an exact receipt anchor', () => {
+  const read = (...rows: string[]) => {
+    const { text, lines } = buildOcrLines(rows);
+    return anchorAndVerifyCaseFacts({ receipt: true, documentId: 'bank', ocrText: text, ocrLines: lines, candidates: [] }).facts;
+  };
+  const date = 'Completed on: 3 May 2025';
+  assert.equal(read(date)[0]?.anchor?.contextSpan.excerpt, date);
+  assert.equal(read('Date: 6 May 2025', date)[0]?.status, 'anchored');
+  assert.equal(read('Payment date: 6 May 2025', date)[0]?.status, 'conflicting');
+  assert.deepEqual(read(date, 'Completed: 4 May 2025'), []);
+  assert.deepEqual(read('Date: 3 May 2025', 'Completed: 03/05/25'), []);
+  assert.deepEqual(read('Settlement date: 3 May 2025'), []);
 });
 
 test('receipt rows recover an omitted status and disambiguate a reference without substituting the bank ID', () => {

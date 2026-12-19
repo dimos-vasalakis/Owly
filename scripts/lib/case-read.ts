@@ -43,6 +43,7 @@ import type {
 import {
   documentEnvelope,
   interpretSkeptic,
+  prepareJsonRetry,
   stripFences,
   sumReportedCost,
 } from './live.ts';
@@ -322,6 +323,7 @@ interface ChatResponse {
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
 interface ModelCallConfig {
+  directAnswer?: boolean;
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -353,6 +355,7 @@ async function callModelOnce(
         model: cfg.model,
         temperature: 0,
         max_tokens: cfg.maxTokens,
+        ...(cfg.directAnswer && cfg.model === 'auto' ? { reasoning_effort: 'none' } : {}),
         response_format: { type: 'json_object' },
         messages,
       }),
@@ -429,7 +432,7 @@ function interpretCaseExtraction(
   content: string,
   finishReason: string | null,
 ): { outcome: LiveAttempt['outcome']; extraction: RawCaseExtraction | null; detail?: string } {
-  if (content.trim() === '') return { outcome: 'empty', extraction: null };
+  if (content.trim() === '') return { outcome: finishReason === 'length' ? 'truncated' : 'empty', extraction: null };
   let raw: unknown;
   try {
     raw = JSON.parse(stripFences(content));
@@ -467,7 +470,9 @@ async function runCaseExtractor(
   let extraction: RawCaseExtraction | null = null;
 
   for (let attempt = 1; attempt <= 2 && !extraction; attempt++) {
-    const { a, content } = await callModelOnce(messages, attempt, { ...cfg, maxTokens: 2048 });
+    const { a, content } = await callModelOnce(messages, attempt, {
+      ...cfg, maxTokens: 4096, directAnswer: attempts.at(-1)?.finish_reason === 'length',
+    });
     if (a.outcome === 'ok') {
       const parsed = interpretCaseExtraction(content, a.finish_reason);
       a.outcome = parsed.outcome;
@@ -477,14 +482,8 @@ async function runCaseExtractor(
     attempts.push(a);
     if (extraction || a.outcome === 'http_error' || a.outcome === 'timeout') break;
 
-    // At most 1 repair retry on empty, truncated, non-JSON, or schema-invalid output.
-    messages.push(
-      { role: 'assistant', content: content.slice(0, 4000) },
-      {
-        role: 'user',
-        content:
-          'That output was not valid JSON matching the required schema. Return the complete JSON object only, with detected_role and facts[], no prose and no code fences.',
-      },
+    prepareJsonRetry(messages, content, a.finish_reason,
+      'That output was not valid JSON matching the required schema. Return the complete JSON object only, with detected_role and facts[], no prose and no code fences.',
     );
   }
 
@@ -530,7 +529,9 @@ async function runCaseSkeptic(
   let result: SkepticResult = { status: 'invalid', findings: [], detail: 'not_json' };
 
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const { a, content } = await callModelOnce(messages, attempt, { ...cfg, maxTokens: 1024 });
+    const { a, content } = await callModelOnce(messages, attempt, {
+      ...cfg, maxTokens: 4096, directAnswer: attempts.at(-1)?.finish_reason === 'length',
+    });
     attempts.push(a);
     if (a.outcome === 'timeout') {
       result = { status: 'timeout', findings: [], detail: 'Skeptic pass timed out.' };
@@ -548,14 +549,8 @@ async function runCaseSkeptic(
     a.outcome = interpreted.detail === 'not_json' ? 'not_json' : 'schema_invalid';
     result = interpreted;
     if (attempt === 1) {
-      // At most 1 repair retry on empty, truncated, non-JSON, or schema-invalid skeptic output.
-      messages.push(
-        { role: 'assistant', content: content.slice(0, 4000) },
-        {
-          role: 'user',
-          content:
-            'That output was not valid JSON matching {"findings": [...]}. Return the complete JSON object only, no prose and no code fences.',
-        },
+      prepareJsonRetry(messages, content, a.finish_reason,
+        'That output was not valid JSON matching {"findings": [...]}. Return the complete JSON object only, no prose and no code fences.',
       );
     }
   }

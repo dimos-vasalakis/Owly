@@ -37,6 +37,7 @@ test('evidence: committed live response is accepted by current validators', () =
 
 let replies: { status: number; body: unknown }[] = [];
 let calls = 0;
+let lastRequest: { messages: unknown[]; max_tokens: number; reasoning_effort?: string };
 let skepticCalls = 0;
 type Reply = { status: number; body: unknown };
 const skepticDefault: Reply = {
@@ -59,6 +60,7 @@ const server = createServer((req, res) => {
       return;
     }
     calls++;
+    lastRequest = JSON.parse(body);
     const reply = replies.shift() ?? { status: 500, body: { error: 'no reply queued' } };
     res.writeHead(reply.status, { 'content-type': 'application/json' });
     res.end(JSON.stringify(reply.body));
@@ -99,6 +101,16 @@ test('live: malformed first response gets exactly one repair retry', async () =>
   assert.equal(r.ok, true);
   assert.equal(calls, 2);
   assert.equal(r.attempts[0].outcome, 'truncated');
+});
+
+test('live: reasoning exhaustion retries the original request without an empty assistant turn', async () => {
+  replies = [chat('', 'length'), chat(JSON.stringify(goodCard))];
+  const result = await live.extractLive(clean.source);
+  assert.equal(result.attempts[0].outcome, 'truncated');
+  assert.equal(lastRequest.messages.length, 2);
+  assert.ok(lastRequest.max_tokens > 4096);
+  assert.equal(lastRequest.reasoning_effort, live.DEFAULT_MODEL === 'auto' ? 'none' : undefined);
+  assert.equal(result.report?.accepted, true);
 });
 
 test('live: two bad responses become a safe failure, never a card', async () => {
