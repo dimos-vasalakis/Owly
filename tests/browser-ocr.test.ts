@@ -7,7 +7,7 @@ import { getFixture } from '../app/src/lib/fixtures.ts';
 import type { ExtractionResult } from '../app/src/lib/types.ts';
 import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
 import { readPhoto } from '../app/src/lib/photo.ts';
-import { BROWSER_OCR_MIME as CLIENT_MIME, averageConfidence, mergeShadedRows } from '../app/src/lib/browser-ocr.ts';
+import { BROWSER_OCR_MIME as CLIENT_MIME, averageConfidence, mergeShadedRows, readingLines } from '../app/src/lib/browser-ocr.ts';
 import type { ReadLine } from '../app/src/lib/browser-ocr.ts';
 import { BROWSER_OCR_MIME, isBrowserOcrRequest, parseBrowserOcrPayload } from '../scripts/lib/browser-ocr-intake.ts';
 
@@ -319,4 +319,62 @@ test('OCR confidence: desk scraps do not sink a clearly read page; a blurry page
   const blurry = printed.map(([text]) => ({ text, confidence: 55 }));
   assert.ok(averageConfidence([...blurry, ...scraps.map(([text, confidence]) => ({ text, confidence }))]) < 0.6);
   assert.equal(averageConfidence([]), 0);
+});
+
+/** A Tesseract line as read, from `[word, confidence]` pairs (each word 40 px wide). */
+function tessLine(y: number, words: ReadonlyArray<readonly [string, number]>) {
+  const ws = words.map(([text, confidence], i) => ({ text, confidence, bbox: { x0: 50 + i * 50, y0: y, x1: 90 + i * 50, y1: y + 30 } }));
+  const confidence = ws.length ? ws.reduce((s, w) => s + w.confidence, 0) / ws.length : 0;
+  return { text: words.map(([t]) => t).join(' '), confidence, bbox: { x0: 50, y0: y, x1: 40 + ws.length * 50, y1: y + 30 }, words: ws };
+}
+
+test('desk and grey-row noise: printed lines come out clean, noise-only lines are dropped', () => {
+  // Word confidences from Tesseract on a phone photo of the printed transfer receipt (sheet 10).
+  const data = {
+    blocks: [{
+      paragraphs: [{
+        lines: [
+          tessLine(100, [['E', 37], ['NN', 30], ['EU', 22], ['a', 13], ['UC', 25], ['UA', 34], ['o', 31]]),
+          tessLine(200, [['e', 33], ['Status:', 96], ['E', 40]]),
+          tessLine(250, [['EE', 36], ['Completed', 96], ['πε.', 15]]),
+          tessLine(300, [['o', 22], ['Recipient:', 92], ['North', 96], ['Quay', 96], ['Housing', 96], ['o', 17]]),
+          tessLine(350, [['Aon', 24], ['Amount:', 94], ['EUR', 96], ['1,240.00', 96], ['seh', 29]]),
+          tessLine(400, [['A', 3], ['Payment', 96], ['reference:', 95], ['842718', 96], ['uu', 9]]),
+          tessLine(450, [['Z', 71], ['Ve:', 49], ['USES', 22], ['CO', 37]]),
+          tessLine(500, [[':', 69], ['|', 96], ['e', 20]]),
+          tessLine(550, [['1208', 63]]),
+          // A printed line keeps a weakly read word inside it: only the edges are trimmed.
+          tessLine(600, [['It', 96], ['does', 96], ['nt', 41], ['confirm', 96]]),
+        ],
+      }],
+    }],
+  };
+  const lines = readingLines(data);
+  assert.deepEqual(lines.map((l) => l.text), [
+    'Status:',
+    'Completed',
+    'Recipient: North Quay Housing',
+    'Amount: EUR 1,240.00',
+    'Payment reference: 842718',
+    'It does nt confirm',
+  ]);
+  // The box and confidence describe the words kept, not the noise around them.
+  const amount = lines[3];
+  assert.equal(amount.bbox.x0, 100);
+  assert.equal(amount.bbox.x1, 240);
+  assert.ok(amount.confidence > 90, `kept words decide the line confidence (${amount.confidence})`);
+  // A clean line is untouched.
+  const clean = tessLine(700, [['Transfer', 96], ['information', 96]]);
+  assert.deepEqual(readingLines({ blocks: [{ paragraphs: [{ lines: [clean] }] }] }), [
+    { text: 'Transfer information', bbox: clean.bbox, confidence: clean.confidence, words: clean.words },
+  ]);
+});
+
+test('desk and grey-row noise: a blurry page is not cleaned into a confident one', () => {
+  const blurry = [
+    tessLine(100, [['Payment', 55], ['reference:', 52], ['842718', 50]]),
+    tessLine(150, [['Amount:', 54], ['EUR', 50], ['1,240.00', 48]]),
+  ];
+  const lines = readingLines({ blocks: [{ paragraphs: [{ lines: blurry }] }] });
+  assert.ok(averageConfidence(lines) < 0.75 || lines.length === 0, 'nothing confident is invented');
 });
