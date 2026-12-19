@@ -273,6 +273,26 @@ function row(text: string, y: number, confidence: number, x0 = 50, x1 = 800): Re
   };
 }
 
+test('two readings distinguish detached margin scraps from printed digits', () => {
+  for (const leading of [true, false]) {
+    const clean = row(leading ? 'Completed: 3 May 2025' : 'Recipient: Pine Hall', 100, 96, 160, 800);
+    const noisy = row(leading ? `1 ${clean.text}` : `${clean.text} 5`, 100, 96, 40, 960);
+    const extra = noisy.words[leading ? 0 : noisy.words.length - 1];
+    extra.confidence = 72;
+    extra.bbox = { x0: leading ? 40 : 950, x1: leading ? 45 : 960, y0: 100, y1: 115 };
+    assert.deepEqual(mergeShadedRows([noisy], [clean], 1000), [clean]);
+    assert.deepEqual(mergeShadedRows([noisy], [noisy], 1000), [noisy]);
+    const column = row('Item quantity 5', 100, 96, 160, 960);
+    column.words[2] = { ...extra, text: '5' };
+    assert.deepEqual(mergeShadedRows([column], [row('Item quantity', 100, 96, 160, 800)], 1000), [column]);
+    extra.confidence = 96;
+    assert.deepEqual(mergeShadedRows([noisy], [clean], 1000), [noisy]);
+    extra.confidence = 72;
+    extra.bbox = { x0: 810, x1: 820, y0: 100, y1: 115 };
+    assert.deepEqual(mergeShadedRows([noisy], [clean], 1000), [noisy]);
+  }
+});
+
 test('shaded rows: a page the first reading got right comes out exactly as it was', () => {
   const base = [row('HARBORVIEW BANK', 100, 96), row('Status Completed', 200, 94), row('Payment reference 842719', 300, 94)];
   const shaded = [row('Status Completed', 202, 95), row('Payment reference 842719', 299, 95)];

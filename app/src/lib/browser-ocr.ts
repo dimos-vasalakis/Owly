@@ -296,7 +296,7 @@ export async function recognizeCanvasWithWorker(
     await worker.setParameters({ thresholding_method: GLOBAL_OTSU });
   }
   abortIf(signal);
-  return toCanvasOcrResult(mergeShadedRows(readingLines(data), readingLines(shaded)), canvas);
+  return toCanvasOcrResult(mergeShadedRows(readingLines(data), readingLines(shaded), canvas.width), canvas);
 }
 
 const GLOBAL_OTSU = '0';
@@ -392,6 +392,21 @@ function sameRow(a: ReadLine['bbox'], b: ReadLine['bbox']): boolean {
   return shared > shorter / 2 && Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0);
 }
 
+function hasMarginArtifact(longer: ReadLine, shorter: ReadLine, width: number): boolean {
+  if (!width || shorter.words.length < 2 || longer.words.length !== shorter.words.length + 1) return false;
+  const height = shorter.bbox.y1 - shorter.bbox.y0;
+  return [true, false].some(leading => {
+    if (leading ? !/^(?:completed(?: on)?|completion date):/i.test(shorter.text)
+      : !/^(?:recipient(?: name)?|payee|beneficiary|creditor):/i.test(shorter.text)) return false;
+    const extra = longer.words[leading ? 0 : longer.words.length - 1];
+    if (!extra.bbox || extra.text.length !== 1 || extra.confidence >= 85) return false;
+    const inMargin = leading ? extra.bbox.x1 < width * 0.08 : extra.bbox.x0 > width * 0.92;
+    const gap = leading ? shorter.bbox.x0 - extra.bbox.x1 : extra.bbox.x0 - shorter.bbox.x1;
+    return inMargin && gap > 3 * height && shorter.words.every((word, index) =>
+      word.text === longer.words[index + Number(leading)].text);
+  });
+}
+
 /**
  * The first reading, with each row the second reading read clearly better
  * put in: a row the first reading missed is added in its place on the page,
@@ -399,7 +414,7 @@ function sameRow(a: ReadLine['bbox'], b: ReadLine['bbox']): boolean {
  * readings agree nothing changes, so a page the first reading got right comes
  * out exactly as it was.
  */
-export function mergeShadedRows(base: readonly ReadLine[], shaded: readonly ReadLine[]): ReadLine[] {
+export function mergeShadedRows(base: readonly ReadLine[], shaded: readonly ReadLine[], width = 0): ReadLine[] {
   const out = [...base];
   for (const line of shaded) {
     const score = lineScore(line);
@@ -410,7 +425,9 @@ export function mergeShadedRows(base: readonly ReadLine[], shaded: readonly Read
       out.splice(at === -1 ? out.length : at, 0, line);
       continue;
     }
-    if (score <= overlapping.reduce((sum, o) => sum + lineScore(o), 0)) continue;
+    if (overlapping.length === 1 && hasMarginArtifact(line, overlapping[0], width)) continue;
+    const cleaner = overlapping.length === 1 && hasMarginArtifact(overlapping[0], line, width);
+    if (!cleaner && score <= overlapping.reduce((sum, o) => sum + lineScore(o), 0)) continue;
     const at = out.indexOf(overlapping[0]);
     const kept = out.filter((o) => !overlapping.includes(o));
     kept.splice(Math.min(at, kept.length), 0, line);

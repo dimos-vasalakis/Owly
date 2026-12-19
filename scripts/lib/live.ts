@@ -154,7 +154,17 @@ function sha256(text: string): string {
 
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
+export function prepareJsonRetry(messages: Message[], content: string, finishReason: string | null, repair: string) {
+  if (finishReason === 'length' || !content.trim()) {
+    const request = messages[messages.length - 1];
+    request.content += '\nAnswer directly with compact, complete JSON. Keep all required fields and exact evidence. Do not explain your reasoning.';
+    return;
+  }
+  messages.push({ role: 'assistant', content: content.slice(0, 4000) }, { role: 'user', content: repair });
+}
+
 interface CallOptions {
+  directAnswer?: boolean;
   signal?: AbortSignal;
   model?: string;
   timeoutMs?: number;
@@ -180,7 +190,8 @@ async function callOnce(
       body: JSON.stringify({
         model: opts.model ?? DEFAULT_MODEL,
         temperature: 0,
-        max_tokens: opts.maxTokens ?? 4096,
+        max_tokens: opts.maxTokens ?? 8192,
+        ...(opts.directAnswer && (opts.model ?? DEFAULT_MODEL) === 'auto' ? { reasoning_effort: 'none' } : {}),
         response_format: { type: 'json_object' },
         messages,
       }),
@@ -231,7 +242,7 @@ async function callOnce(
 
 /** Classify a response; returns a card when it parses and passes the schema. */
 export function interpret(content: string, finishReason: string | null): { outcome: LiveAttempt['outcome']; card: ActionCard | null; contactProposal?: unknown; detail?: string } {
-  if (content.trim() === '') return { outcome: 'empty', card: null };
+  if (content.trim() === '') return { outcome: finishReason === 'length' ? 'truncated' : 'empty', card: null };
   let raw: unknown;
   try {
     raw = JSON.parse(stripFences(content));
@@ -269,7 +280,9 @@ export async function extractCardLive(source: SourceDocument, opts: { checkConta
   let lastContent: string | null = null;
 
   for (let attempt = 1; attempt <= 2 && !card; attempt++) {
-    const { a, content } = await callOnce(apiKey, messages, attempt);
+    const { a, content } = await callOnce(apiKey, messages, attempt, {
+      directAnswer: attempts.at(-1)?.finish_reason === 'length',
+    });
     lastContent = content || lastContent;
     if (a.outcome === 'ok') {
       const parsed = interpret(content, a.finish_reason);
@@ -280,13 +293,8 @@ export async function extractCardLive(source: SourceDocument, opts: { checkConta
     }
     attempts.push(a);
     if (card || a.outcome === 'http_error' || a.outcome === 'timeout') break;
-    // One repair retry: show the model its output and ask for valid JSON only.
-    messages.push(
-      { role: 'assistant', content: content.slice(0, 6000) },
-      {
-        role: 'user',
-        content: 'That was not valid JSON in the required shape. Return the complete JSON object only, no prose, no code fences. Keep evidence spans short and exact.',
-      },
+    prepareJsonRetry(messages, content, a.finish_reason,
+      'That was not valid JSON in the required shape. Return the complete JSON object only, no prose, no code fences. Keep evidence spans short and exact.',
     );
   }
 
@@ -409,7 +417,7 @@ export async function skepticLive(source: SourceDocument, signal?: AbortSignal):
       { role: 'user', content: `${documentEnvelope(source.text)}\n\nReturn your findings as JSON.` },
     ],
     1,
-    { model: SKEPTIC_MODEL, timeoutMs: SKEPTIC_TIMEOUT_MS, maxTokens: 1024, signal },
+    { model: SKEPTIC_MODEL, timeoutMs: SKEPTIC_TIMEOUT_MS, maxTokens: 4096, signal },
   );
   if (a.outcome === 'timeout') return { result: { status: 'timeout', findings: [] }, attempt: a };
   if (a.outcome !== 'ok') return { result: { status: 'error', findings: [], detail: a.outcome }, attempt: a };

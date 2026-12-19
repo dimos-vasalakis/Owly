@@ -566,9 +566,11 @@ function receiptColumn(value: string): boolean {
   return Boolean(FIELD_LABELS.payment_reference?.test(label) || FIELD_LABELS.payment_status?.test(label));
 }
 
+const COMPLETION_LABEL = /^(?:completed(?: on)?|completion date)$/i;
+
 function printedReceiptRows(text: string): Map<CaseFactField, RawCaseFactCandidate[]> {
   const rows = new Map<CaseFactField, RawCaseFactCandidate[]>();
-  const fields: CaseFactField[] = ['payment_status', 'payment_reference', 'transaction_id'];
+  const fields: CaseFactField[] = ['payment_status', 'payment_reference', 'transaction_id', 'completed_date'];
   for (const line of text.split(LINE_BREAK)) {
     const trimmed = line.trim().replace(/^\|+\s*/, '').replace(/\s*\|+$/, '');
     const colon = trimmed.indexOf(':');
@@ -576,6 +578,7 @@ function printedReceiptRows(text: string): Map<CaseFactField, RawCaseFactCandida
     const label = cleanFieldLabel(trimmed.slice(0, colon));
     const field = fields.find(key => FIELD_LABELS[key]?.test(label));
     if (!field || (field === 'transaction_id' && !/^(?:(?:bank|sepa) )?(?:transaction|txn|transfer|trace)\b/i.test(label))) continue;
+    if (field === 'completed_date' && !COMPLETION_LABEL.test(label)) continue;
     const row = { field, raw_value: trimmed.slice(colon + 1).trim(), label_quote: trimmed.slice(0, colon + 1), context_quote: trimmed };
     const existing = rows.get(field) ?? [];
     existing.push(row);
@@ -584,8 +587,7 @@ function printedReceiptRows(text: string): Map<CaseFactField, RawCaseFactCandida
   return rows;
 }
 
-function receiptCandidates(text: string, candidates: RawCaseFactCandidate[]): RawCaseFactCandidate[] {
-  const rows = printedReceiptRows(text);
+function receiptCandidates(rows: Map<CaseFactField, RawCaseFactCandidate[]>, candidates: RawCaseFactCandidate[]): RawCaseFactCandidate[] {
   const result = candidates.map(candidate => {
     const matches = rows.get(candidate.field);
     if (matches?.length !== 1) return candidate;
@@ -603,14 +605,15 @@ function receiptCandidates(text: string, candidates: RawCaseFactCandidate[]): Ra
     return sameValue ? row : candidate;
   });
   for (const [field, matches] of rows) {
-    if (matches.length !== 1 || field === 'payment_reference' || candidates.some(candidate => candidate.field === field)) continue;
+    if (matches.length !== 1 || field === 'payment_reference') continue;
     const row = matches[0];
+    if (result.some(candidate => candidate === row || (field !== 'completed_date' && candidate.field === field))) continue;
     if (row.raw_value && parseByField(field, row.raw_value)) result.push(row);
   }
   return result;
 }
 
-function printedFieldValue(field: CaseFactField, text: string, span: TextMatch): string | null {
+function printedFieldValue(field: CaseFactField, text: string, span: TextMatch, explicitCompletion = false): string | null {
   const expected = FIELD_LABELS[field];
   if (!expected) return span.excerpt;
   if (LINE_BREAK.test(span.excerpt)) return null;
@@ -638,6 +641,7 @@ function printedFieldValue(field: CaseFactField, text: string, span: TextMatch):
   // label never changes what it names, so it is ignored; the words must still
   // match the field's label exactly.
   if (!expected.test(cleanFieldLabel(label))) return null;
+  if (explicitCompletion && field === 'completed_date' && /^date$/i.test(cleanFieldLabel(label))) return null;
   if (field === 'amount' && value.replace(CURRENCY_PREFIX_RE, '').replace(CURRENCY_SUFFIX_RE, '').trim() === span.excerpt) return value;
   return value === span.excerpt ? value : null;
 }
@@ -770,7 +774,9 @@ export function anchorAndVerifyCaseFacts(input: {
   candidates: RawCaseFactCandidate[];
 }): { facts: CaseFact[]; issues: CaseDocumentIssue[] } {
   const { documentId, ocrText } = input;
-  const candidates = input.receipt ? receiptCandidates(ocrText, input.candidates) : input.candidates;
+  const rows = input.receipt ? printedReceiptRows(ocrText) : null;
+  const explicitCompletion = rows?.has('completed_date');
+  const candidates = rows ? receiptCandidates(rows, input.candidates) : input.candidates;
   const ocrLines = sanitizePhotoLines(ocrText, input.ocrLines);
   const issues: CaseDocumentIssue[] = [];
   const provisional: CaseFact[] = [];
@@ -817,7 +823,7 @@ export function anchorAndVerifyCaseFacts(input: {
       continue;
     }
 
-    const printed = printedFieldValue(field, ocrText, lookup.anchor.valueSpan);
+    const printed = printedFieldValue(field, ocrText, lookup.anchor.valueSpan, explicitCompletion);
     if (printed === null) continue;
 
     const spanKey = `${field}:${lookup.anchor.valueSpan.start}:${lookup.anchor.valueSpan.end}`;
@@ -906,7 +912,7 @@ export function anchorAndVerifyCaseFacts(input: {
   // candidate was dropped as ungrounded (e.g. paraphrased), recover the exact
   // printed row before contradiction checks run.
   if (input.receipt && !provisional.some(fact => fact.field === 'payment_status')) {
-    const statusRows = printedReceiptRows(ocrText).get('payment_status');
+    const statusRows = rows?.get('payment_status');
     if (statusRows?.length === 1) {
       const row = statusRows[0];
       const lookup = anchorQuoteInOcr(ocrText, ocrLines, row.context_quote, row.raw_value, 'payment_status');
@@ -961,6 +967,7 @@ export function anchorAndVerifyCaseFacts(input: {
       const colon = statusStatement ? -1 : cell.indexOf(':');
       if (colon < 1 && !statusStatement) continue;
       const label = colon < 0 ? 'status' : cleanFieldLabel(cell.slice(0, colon));
+      if (explicitCompletion && /^date$/i.test(label)) continue;
       const value = cell.slice(colon + 1).trim();
       for (const [field, list] of anchoredByField) {
         if (!CONTRADICTION_FIELDS.has(field) || !FIELD_LABELS[field]?.test(label)) continue;
