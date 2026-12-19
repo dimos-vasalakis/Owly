@@ -16,6 +16,9 @@
  *      notice with right deadline & amount and opens receipt matching.
  *   4. Fixture (c) (`samples/stack/photos/*`): 5 photos read via real browser
  *      Tesseract OCR -> finds the 2 notices and collapses 3 ignored pages.
+ *   5. Fixture (g): a photo of a scam letter, rendered here and read via real
+ *      browser Tesseract OCR -> safe mode shows only claims whose value is
+ *      printed in their line, and links quoted reasons to the page.
  *
  * Uses a local stubbed Fireworks upstream server by default (zero paid calls)
  * unless `--live` is passed with `FIREWORKS_API_KEY` already exported.
@@ -190,7 +193,16 @@ function startStubFireworksServer() {
           facts: facts.slice(0, 8),
           pages: blocks.map((b) => ({ index: b.index, summary: `${heading(b.body)}.` })),
           risk: scam
-            ? { level: 'scam', reasons: ['Asks for payment by gift card.', 'Asks for your card number and PIN.'] }
+            ? {
+                level: 'scam',
+                reasons: [
+                  { text: 'Asks for payment by gift card.', quote: lines(all).find((l) => /gift card/i.test(l)) ?? '' },
+                  // Not printed on the page: kept, but never linked.
+                  { text: 'Asks for your card number and PIN.', quote: 'reply with your PIN' },
+                  // Quoted in sentence case: the page prints it in capitals.
+                  { text: 'Says your parcel is held at customs.', quote: 'Your parcel is on hold at customs' },
+                ],
+              }
             : caution
               ? { level: 'caution', reasons: ['Renews automatically at a higher price unless you cancel by 15 Feb 2027.'] }
               : { level: 'none', reasons: [] },
@@ -224,6 +236,22 @@ function startStubFireworksServer() {
             amounts: [{ label: 'Amount due', value: '$340.00', evidence: findLine(/^Amount Due/i), confidence: 'high' }],
             sender: { name: 'Cascade Cloud Services', evidence: findLine(/^Cascade Cloud Services$/i) },
             required_actions: [{ text: 'Pay $340.00 by January 15, 2027, or check that you already paid.', evidence: findLine(/^Payment Deadline/i) }],
+          });
+        } else if (/gift card|release fee/i.test(doc)) {
+          const feeLine = findLine(/release fee/i);
+          content = card({
+            document_type: 'Parcel customs fee demand',
+            summary_plain_language: 'PostLink Delivery says your parcel is held until you pay a EUR 2.99 release fee.',
+            urgency: 'act_now',
+            // Worked out from "within 24 hours": no such date is printed, so it must never show.
+            deadline: { date: '2027-01-01', evidence: findLine(/within 24 hours/i), confidence: 'medium' },
+            amounts: [
+              { label: 'Customs release fee', value: 'EUR 2.99', evidence: feeLine, confidence: 'high' },
+              // Not printed on its line: must never show.
+              { label: 'Handling charge', value: 'EUR 5.00', evidence: feeLine, confidence: 'low' },
+            ],
+            sender: { name: 'PostLink Delivery', evidence: findLine(/^PostLink Delivery$/i) },
+            required_actions: [],
           });
         } else if (/NORTH\s+QUAY|1,?240|842719/i.test(doc)) {
           const senderLine = findLine(/NORTH\s+QUAY/i);
@@ -742,6 +770,71 @@ try {
     await page.close();
   }
   if (only('e')) console.log(`PASS fixture (e): pasted invoice -> its page + receipt check; single notice photo -> its page; single receipt photo -> its page, no receipt check (${timings.fixtureE_text_ms} ms text)`);
+
+  // === Fixture (g): a photo of a scam letter, read by browser Tesseract -> safe mode ===
+  // Claims show only values printed in their own line; reasons link to the words
+  // on the page even when the model quotes them in another case.
+  if (only('g')) {
+    const scamPhoto = join(outDir, 'scam-letter-photo.jpg');
+    const painter = await browser.newPage({ viewport: { width: 1200, height: 1500 } });
+    await painter.setContent(`<html><body style="margin:0;background:#6b5b4b;display:flex;align-items:center;justify-content:center;width:1200px;height:1500px">
+      <div style="background:#fbf8f0;width:1040px;padding:56px;font-family:Georgia,serif;font-size:24px;line-height:1.5">
+        <p style="font-size:15px;letter-spacing:2px">SYNTHETIC DEMO DOCUMENT · FICTIONAL SCAM EXAMPLE</p>
+        <h1 style="font-family:Arial,sans-serif">PostLink Delivery</h1>
+        <h2 style="font-family:Arial,sans-serif">YOUR PARCEL IS ON HOLD AT CUSTOMS</h2>
+        <p>Parcel: PL-88213-IE</p>
+        <p>Your parcel cannot be delivered until a customs release fee of EUR 2.99 is paid.</p>
+        <p>Pay within 24 hours or your parcel will be destroyed.</p>
+        <p>Buy a EUR 50 gift card and text the code to +353 87 555 0147.</p>
+        <p>To reschedule delivery, reply with your card number, expiry date and PIN.</p>
+      </div></body></html>`);
+    await painter.screenshot({ path: scamPhoto, type: 'jpeg', quality: 80 });
+    await painter.close();
+
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
+    await page.getByLabel('Upload photo or PDF').setInputFiles(scamPhoto);
+    // A lone scam stays on the overview; its banner opens the photo in safe mode.
+    const banner = page.getByTestId('stack-scam-banner');
+    await banner.waitFor({ timeout: 60_000 });
+    await banner.getByRole('button', { name: /Page 1|PostLink|Parcel/i }).first().click();
+    const verdict = page.locator('article[data-scam="true"]');
+    await verdict.waitFor({ timeout: 10_000 });
+    assert.ok((await page.locator('main img.photo-still').count()) > 0, 'the photo is shown');
+
+    const claims = page.locator('.scam-claims');
+    await claims.waitFor({ timeout: 5_000 });
+    const claimText = await claims.innerText();
+    assert.match(claimText, /Claims to be from[\s\S]*PostLink Delivery/);
+    assert.match(claimText, /Customs release fee[\s\S]*EUR 2\.99/);
+    assert.doesNotMatch(claimText, /EUR 5\.00|Handling charge/, 'an amount not printed on its line never shows');
+    assert.doesNotMatch(claimText, /Demands action by|2027/, 'a date worked out from "within 24 hours" never shows');
+
+    // Two reasons are linked to their printed words (one quoted in sentence case
+    // against a capitals heading); the PIN reason quotes words not on the page.
+    const reasonButtons = page.locator('.risk-reason-btn');
+    assert.equal(await reasonButtons.count(), 2, 'quoted reasons link to the page');
+    assert.match(await reasonButtons.nth(0).innerText(), /gift card/);
+    assert.match(await reasonButtons.nth(1).innerText(), /held at customs/);
+    assert.match(await verdict.innerText(), /Asks for your card number and PIN\./);
+    assert.equal(await page.locator('.risk-reason-btn', { hasText: 'PIN' }).count(), 0, 'an unprinted quote is never linked');
+
+    await reasonButtons.nth(1).click();
+    await page.locator('.photo-box[data-box="active"]').first().waitFor({ timeout: 5_000 });
+    assert.equal(await reasonButtons.nth(1).getAttribute('aria-pressed'), 'true');
+    await page.locator('[data-claim="claim-amount-0"] button').click();
+    await page.locator('.photo-box[data-box="active"]').first().waitFor({ timeout: 5_000 });
+    assert.equal(await page.locator('[data-claim="claim-amount-0"] button').getAttribute('aria-pressed'), 'true');
+
+    assert.equal(await page.getByRole('button', { name: /I already paid|Check your receipt/ }).count(), 0, 'no receipt check on a scam');
+    await page.screenshot({ path: join(outDir, 'scam-photo-safe-mode.png'), fullPage: true });
+    assert.deepEqual(await axeViolations(page), [], 'fixture (g) axe');
+    assert.deepEqual(errors, [], 'fixture (g) page errors');
+    await page.close();
+    console.log('PASS fixture (g): scam letter photo via browser Tesseract OCR -> safe mode, printed claims only, reasons linked to the page, axe 0');
+  }
 
   console.log(`Screenshots saved to: ${outDir}`);
   console.log(`TIMINGS_JSON=${JSON.stringify({ mode: useLive ? 'live' : 'stubbed-model-real-browser-ocr', ...timings })}`);

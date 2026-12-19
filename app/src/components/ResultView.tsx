@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ExtractionResult, Trap, VerifiedSpan } from '../lib/types';
 import type { PhotoEvidence } from '../lib/photo';
-import { MIN_FINDING_EVIDENCE_CHARS, findEvidence, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify';
+import { findEvidence, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify';
+import { scamClaims, scamClaimsAllowed, scamReasonSpans } from '../lib/scam-claims';
 import { photoGate } from '../lib/photo-gate';
 import { checkPrintedContact, compareDemoContact } from '../lib/contact-check';
 import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
@@ -48,37 +49,17 @@ export interface ScamSafeMode {
   hostile?: boolean;
 }
 
-type ScamClaim = { id: string; label: string; value: string; sr: string };
-
-/**
- * What a likely scam asks for (who it claims to be from, the money, the
- * deadline), each shown only when its line is printed on the page so it can
- * be highlighted there. Claims, not checked facts: nothing here is offered as
- * something to act on.
- */
-function scamClaims(card: CardResult['card'], source: CardResult['source'], copy: UiCopy, language: CardLanguage) {
-  const claims: ScamClaim[] = [];
-  const evidence: EvidenceItem[] = [];
-  const add = (id: string, label: string, value: string | null, quote: string | null, sr: string) => {
-    if (!value) return;
-    const status = findEvidence(source, quote);
-    if (status.kind !== 'verified') return;
-    claims.push({ id, label, value, sr });
-    evidence.push({ id, label: sr, span: status.span });
-  };
-  add('claim-sender', copy.scamClaims.from, card.sender.name, card.sender.evidence, 'the claimed sender');
-  card.amounts.forEach((amount, i) => add(`claim-amount-${i}`, amount.label, amount.value, amount.evidence, amount.label.toLowerCase()));
-  add('claim-deadline', copy.scamClaims.deadline, formatIsoDate(card.deadline.date, language), card.deadline.evidence, 'the deadline it demands');
+/** What a likely scam asks for, each linked to the printed line it was read from. */
+function claimItems(card: CardResult['card'], source: CardResult['source'], copy: UiCopy, language: CardLanguage) {
+  const found = scamClaims(card, source);
+  const claims = found.map((c) => ({
+    id: c.id,
+    label: c.kind === 'sender' ? copy.scamClaims.from : c.kind === 'deadline' ? copy.scamClaims.deadline : c.label ?? copy.scamClaims.amount,
+    value: c.kind === 'deadline' ? formatIsoDate(c.value, language) ?? c.value : c.value,
+    sr: c.sr,
+  }));
+  const evidence: EvidenceItem[] = found.map((c) => ({ id: c.id, label: c.sr, span: c.span }));
   return { claims, evidence };
-}
-
-/** Each reason linked to its printed words, when they are on the page. */
-function reasonEvidence(reasons: ScamSafeMode['reasons'], source: CardResult['source']): EvidenceItem[] {
-  return reasons.flatMap((r, i) => {
-    if (!r.quote || r.quote.trim().length < MIN_FINDING_EVIDENCE_CHARS) return [];
-    const status = findEvidence(source, r.quote);
-    return status.kind === 'verified' ? [{ id: `reason-${i}`, label: r.text, span: status.span, tone: 'trap' as const }] : [];
-  });
 }
 
 interface ResultProps {
@@ -324,13 +305,17 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
   const t = usePhotoTranslation(card, traps);
   const copy = UI_COPY[t.language];
   const verdict = trapVerdict(traps, Boolean(result.report?.injection.detected));
-  // A hostile page's extraction is not trusted: show none of it.
-  const showClaims = Boolean(scam && !scam.hostile && !verdict.injection);
+  // A hostile page's extraction is not trusted, and a page the model could not
+  // read cleanly or that contradicts itself is not either: show none of it.
+  const showClaims = Boolean(scam && !scam.hostile && !verdict.injection && scamClaimsAllowed(card, result.report));
   const claims = useMemo(
-    () => (showClaims ? scamClaims(card, source, copy, t.language) : { claims: [], evidence: [] }),
+    () => (showClaims ? claimItems(card, source, copy, t.language) : { claims: [], evidence: [] }),
     [showClaims, card, source, copy, t.language],
   );
-  const reasonLinks = useMemo(() => (scam ? reasonEvidence(scam.reasons, source) : []), [scam, source]);
+  const reasonLinks = useMemo<EvidenceItem[]>(
+    () => (scam ? scamReasonSpans(scam.reasons, source).map(({ index, span }) => ({ id: `reason-${index}`, label: scam.reasons[index].text, span, tone: 'trap' as const })) : []),
+    [scam, source],
+  );
   const evidence = useMemo(
     () => [...trapEvidence(traps), ...claims.evidence, ...reasonLinks],
     [traps, claims.evidence, reasonLinks],
