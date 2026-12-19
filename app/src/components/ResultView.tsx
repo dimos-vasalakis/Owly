@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ExtractionResult, Trap, VerifiedSpan } from '../lib/types';
 import type { PhotoEvidence } from '../lib/photo';
-import { findEvidence, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify';
+import { MIN_FINDING_EVIDENCE_CHARS, findEvidence, resolveUniqueSpan, verifyDemoAmount } from '../lib/verify';
 import { photoGate } from '../lib/photo-gate';
 import { checkPrintedContact, compareDemoContact } from '../lib/contact-check';
 import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
@@ -31,6 +31,7 @@ import {
   ClockIcon,
   EyeIcon,
   HelpCircleIcon,
+  HighlighterIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
 } from './icons';
@@ -40,8 +41,44 @@ type CardResult = Extract<ExtractionResult, { kind: 'card' }>;
 type Refusal = Extract<ExtractionResult, { kind: 'failure' }>;
 
 export interface ScamSafeMode {
-  reasons: string[];
+  /** Why Owly is wary, each with the words printed on the page that show it (or null). */
+  reasons: Array<{ text: string; quote: string | null }>;
   summary?: string;
+  /** Instructions aimed at AI tools: nothing extracted from the page is shown. */
+  hostile?: boolean;
+}
+
+type ScamClaim = { id: string; label: string; value: string; sr: string };
+
+/**
+ * What a likely scam asks for (who it claims to be from, the money, the
+ * deadline), each shown only when its line is printed on the page so it can
+ * be highlighted there. Claims, not checked facts: nothing here is offered as
+ * something to act on.
+ */
+function scamClaims(card: CardResult['card'], source: CardResult['source'], copy: UiCopy, language: CardLanguage) {
+  const claims: ScamClaim[] = [];
+  const evidence: EvidenceItem[] = [];
+  const add = (id: string, label: string, value: string | null, quote: string | null, sr: string) => {
+    if (!value) return;
+    const status = findEvidence(source, quote);
+    if (status.kind !== 'verified') return;
+    claims.push({ id, label, value, sr });
+    evidence.push({ id, label: sr, span: status.span });
+  };
+  add('claim-sender', copy.scamClaims.from, card.sender.name, card.sender.evidence, 'the claimed sender');
+  card.amounts.forEach((amount, i) => add(`claim-amount-${i}`, amount.label, amount.value, amount.evidence, amount.label.toLowerCase()));
+  add('claim-deadline', copy.scamClaims.deadline, formatIsoDate(card.deadline.date, language), card.deadline.evidence, 'the deadline it demands');
+  return { claims, evidence };
+}
+
+/** Each reason linked to its printed words, when they are on the page. */
+function reasonEvidence(reasons: ScamSafeMode['reasons'], source: CardResult['source']): EvidenceItem[] {
+  return reasons.flatMap((r, i) => {
+    if (!r.quote || r.quote.trim().length < MIN_FINDING_EVIDENCE_CHARS) return [];
+    const status = findEvidence(source, r.quote);
+    return status.kind === 'verified' ? [{ id: `reason-${i}`, label: r.text, span: status.span, tone: 'trap' as const }] : [];
+  });
 }
 
 interface ResultProps {
@@ -286,9 +323,20 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
   }, [source, result.traps]);
   const t = usePhotoTranslation(card, traps);
   const copy = UI_COPY[t.language];
-  const evidence = useMemo(() => trapEvidence(traps), [traps]);
-  const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);
   const verdict = trapVerdict(traps, Boolean(result.report?.injection.detected));
+  // A hostile page's extraction is not trusted: show none of it.
+  const showClaims = Boolean(scam && !scam.hostile && !verdict.injection);
+  const claims = useMemo(
+    () => (showClaims ? scamClaims(card, source, copy, t.language) : { claims: [], evidence: [] }),
+    [showClaims, card, source, copy, t.language],
+  );
+  const reasonLinks = useMemo(() => (scam ? reasonEvidence(scam.reasons, source) : []), [scam, source]);
+  const evidence = useMemo(
+    () => [...trapEvidence(traps), ...claims.evidence, ...reasonLinks],
+    [traps, claims.evidence, reasonLinks],
+  );
+  const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);
+  const linked = new Set(reasonLinks.map((e) => e.id));
   const baseHead = blockedHead(verdict, copy);
   const head = scam
     ? {
@@ -319,11 +367,32 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
             <div className="stack-risk" data-tone="danger">
               <p className="stack-risk-title">Why Owly is wary</p>
               <ul>
-                {scam.reasons.map((r) => (
-                  <li key={r}>{r}</li>
+                {scam.reasons.map((r, i) => (
+                  <li key={r.text}>
+                    {linked.has(`reason-${i}`) ? (
+                      <button type="button" className="risk-reason-btn" aria-pressed={activeId === `reason-${i}`}
+                        onClick={() => onEvidence(`reason-${i}`)}>
+                        {r.text}
+                        <HighlighterIcon size={14} className="risk-reason-go" />
+                        <span className="sr-only"> — {activeId === `reason-${i}` ? 'Showing on the page' : 'Show on the page'}</span>
+                      </button>
+                    ) : r.text}
+                  </li>
                 ))}
               </ul>
             </div>
+          ) : null}
+          {claims.claims.length > 0 ? (
+            <section className="stack-risk scam-claims" data-tone="danger" aria-labelledby="scam-claims-title">
+              <h2 id="scam-claims-title" className="stack-risk-title">{copy.scamClaims.title}</h2>
+              <p className="scam-claims-note">{copy.scamClaims.note}</p>
+              <ul className="facts">
+                {claims.claims.map((c) => (
+                  <FactChip key={c.id} label={c.label} value={c.value} srTarget={c.sr} verified
+                    active={activeId === c.id} onSelect={() => onEvidence(c.id)} copy={copy} extra={{ 'data-claim': c.id }} />
+                ))}
+              </ul>
+            </section>
           ) : null}
           <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle} steps={head.steps} />

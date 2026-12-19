@@ -37,6 +37,8 @@ export interface UiCopy {
   blockedInjectionSub: string;
   blockedTrapSub: string;
   blockedSteps: string[];
+  /** Safe mode on a likely scam: what the page asks for, shown as claims, not facts. */
+  scamClaims: { title: string; note: string; from: string; deadline: string };
   warnings: string;
   phone: { printed: string; official: string; match: string; mismatch: string };
   translating: string;
@@ -89,6 +91,12 @@ const EN: UiCopy = {
   blockedTitle: 'Don’t pay or call from this letter',
   blockedInjectionSub: 'It has hidden text written to trick the AI. Owly ignored it.',
   blockedTrapSub: 'Something on the page doesn’t add up.',
+  scamClaims: {
+    title: 'What this letter asks for',
+    note: 'Printed on the page, not checked as genuine. Don’t pay, reply or use its contact details.',
+    from: 'Claims to be from',
+    deadline: 'Demands action by',
+  },
   blockedSteps: [
     'Don’t pay or call using details printed on it.',
     'Find the sender’s real contact yourself: their website or your member card.',
@@ -146,6 +154,12 @@ const ES: UiCopy = {
   blockedTitle: 'No pague ni llame con esta carta',
   blockedInjectionSub: 'Tiene texto oculto escrito para engañar a la IA. Owly lo ignoró.',
   blockedTrapSub: 'Algo en la página no cuadra.',
+  scamClaims: {
+    title: 'Lo que pide esta carta',
+    note: 'Impreso en la página, no comprobado como auténtico. No pague, no responda ni use sus datos de contacto.',
+    from: 'Dice ser de',
+    deadline: 'Exige actuar antes del',
+  },
   blockedSteps: [
     'No pague ni llame con los datos impresos en ella.',
     'Busque usted el contacto real del remitente: su web o su tarjeta de afiliado.',
@@ -203,6 +217,12 @@ const EL: UiCopy = {
   blockedTitle: 'Μην πληρώσετε ούτε τηλεφωνήσετε με αυτή την επιστολή',
   blockedInjectionSub: 'Έχει κρυφό κείμενο γραμμένο για να ξεγελάσει την ΤΝ. Το Owly το αγνόησε.',
   blockedTrapSub: 'Κάτι στη σελίδα δεν ταιριάζει.',
+  scamClaims: {
+    title: 'Τι ζητά αυτή η επιστολή',
+    note: 'Τυπωμένο στη σελίδα, δεν έχει επιβεβαιωθεί ως γνήσιο. Μην πληρώσετε, μην απαντήσετε και μη χρησιμοποιήσετε τα στοιχεία επικοινωνίας της.',
+    from: 'Δηλώνει ότι είναι από',
+    deadline: 'Ζητά ενέργεια έως',
+  },
   blockedSteps: [
     'Μην πληρώσετε και μην τηλεφωνήσετε με τα στοιχεία που είναι τυπωμένα.',
     'Βρείτε μόνοι σας τα πραγματικά στοιχεία του αποστολέα: ιστότοπος ή κάρτα μέλους.',

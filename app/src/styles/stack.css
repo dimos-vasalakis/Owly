@@ -762,3 +762,38 @@
   .ask-form { flex-direction: column; }
   .ask-sentence { flex-direction: column; gap: var(--s-1); }
 }
+
+/* Safe mode on a likely scam: reasons and claims that point at the page */
+.risk-reason-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline dotted var(--danger-border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.risk-reason-btn:hover,
+.risk-reason-btn[aria-pressed='true'] {
+  text-decoration-color: var(--danger);
+  text-decoration-style: solid;
+}
+.risk-reason-go {
+  margin-left: 0.35rem;
+  vertical-align: -2px;
+  color: var(--danger);
+}
+.scam-claims-note {
+  margin: 0 0 var(--s-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.stack-risk.scam-claims ul.facts {
+  padding-left: 0;
+  gap: 0;
+}

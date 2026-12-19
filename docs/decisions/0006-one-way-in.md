@@ -31,8 +31,12 @@ and one path:
   on a document with a checked card goes straight to the card, with its
   summary, key points and a line per page underneath; records open a summary
   page. Likely scams with a photo and ready extraction open the evidence view in
-  safe mode (zoomable photo with highlighted traps and warning reasons, no
-  actionable payment facts, no reply draft and no receipt check); scams without
+  safe mode: zoomable photo with highlighted traps; warning reasons, each
+  linked to the words on the page that show it when those words are printed
+  there; and what the letter asks for (claimed sender, amounts, deadline) as
+  claims under a danger heading, each highlighted on the page, never as
+  checked facts. No reply draft and no receipt check. A page with instructions
+  aimed at AI tools shows none of its extracted values; scams without
   a photo or extraction keep the summary page. Checked cards are made only for
   the first 5 documents
   that need the reader: a card for every record would add a model call each
