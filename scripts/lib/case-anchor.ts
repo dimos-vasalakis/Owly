@@ -569,7 +569,11 @@ function printedFieldValue(field: CaseFactField, text: string, span: TextMatch):
     if (field === 'issuer' && !prefix.trim()) return cell;
     if (field === 'payment_status' && /^(?:payment|transfer) /i.test(cell)) return cell;
   }
-  if (!expected.test(label.replace(/\s+/g, ' '))) return null;
+  // A phone photo's table edge or shadow often reads as a stray mark before the
+  // label ("] Amount:", "| Payment reference:"). Punctuation in front of a
+  // label never changes what it names, so it is ignored; the words must still
+  // match the field's label exactly.
+  if (!expected.test(label.replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s+/g, ' '))) return null;
   if (field === 'amount' && value.replace(CURRENCY_PREFIX_RE, '').replace(CURRENCY_SUFFIX_RE, '').trim() === span.excerpt) return value;
   return value === span.excerpt ? value : null;
 }
