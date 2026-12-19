@@ -35,7 +35,9 @@ and one path:
   linked to the words on the page that show it when those words are printed
   there; and what the letter asks for (claimed sender, amounts, deadline) as
   claims under a danger heading, each highlighted on the page, never as
-  checked facts. No reply draft and no receipt check. A page with instructions
+  checked facts. A claim shows only when its value is printed inside the line
+  it is linked to (a date worked out from "within 24 hours" never shows), and
+  only from a page the model read cleanly and that does not contradict itself. No reply draft and no receipt check. A page with instructions
   aimed at AI tools shows none of its extracted values; scams without
   a photo or extraction keep the summary page. Checked cards are made only for
   the first 5 documents

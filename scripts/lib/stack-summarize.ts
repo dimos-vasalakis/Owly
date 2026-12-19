@@ -21,6 +21,7 @@ import type {
   StackSummarizeResponse,
   StackSummaryFact,
 } from '../../app/src/lib/stack/types.ts';
+import { MIN_FINDING_EVIDENCE_CHARS, findPrintedQuote } from '../../app/src/lib/verify.ts';
 import { stripFences } from './live.ts';
 import { callStackModel, escapePageBody, hasStackInjection } from './stack-classify.ts';
 import type { Message, StackClassifyFetcher } from './stack-classify.ts';
@@ -99,29 +100,38 @@ function cleanList(raw: unknown, maxItems: number, maxChars: number): string[] {
   return out;
 }
 
-/** Shortest quote that can show where a risk reason comes from (as for skeptic findings). */
-const MIN_REASON_QUOTE_CHARS = 8;
+/** Longest quote kept for a risk reason. */
+const MAX_REASON_QUOTE_CHARS = 200;
 
 /**
  * Risk reasons, each with the words on the page that show it. A reason may
  * come as plain text or as { text, quote }; a quote is kept only when it is
  * printed on one of the pages, so a reason never points at invented text.
+ * The kept quote is the text as printed (OCR case and spacing), found with
+ * the same rule the app uses to mark it on the page (`findPrintedQuote`).
  */
 export function groundReasons(
   raw: unknown,
   pages: readonly StackClassifyPageInput[],
 ): Array<{ text: string; quote: string | null }> {
   if (!Array.isArray(raw)) return [];
-  const normalized = pages.map((p) => normalizeForMatch(p.text));
   const out: Array<{ text: string; quote: string | null }> = [];
   for (const item of raw) {
     const rec = item && typeof item === 'object' && !Array.isArray(item) ? (item as Record<string, unknown>) : null;
     const text = cleanLine(rec ? rec.text : item, 180);
     if (!text || out.some((r) => r.text === text)) continue;
-    const quote = rec && typeof rec.quote === 'string' ? rec.quote.replace(/\s+/g, ' ').trim() : '';
-    const needle = normalizeForMatch(quote);
-    const printed = quote.length >= MIN_REASON_QUOTE_CHARS && quote.length <= 200 && normalized.some((page) => page.includes(needle));
-    out.push({ text, quote: printed ? quote : null });
+    const quote = rec && typeof rec.quote === 'string' ? rec.quote.trim() : '';
+    let printed: string | null = null;
+    if (quote.length <= MAX_REASON_QUOTE_CHARS) {
+      for (const page of pages) {
+        const span = findPrintedQuote(page.text, quote, MIN_FINDING_EVIDENCE_CHARS);
+        if (span) {
+          printed = span.excerpt;
+          break;
+        }
+      }
+    }
+    out.push({ text, quote: printed });
     if (out.length >= MAX_REASONS) break;
   }
   return out;

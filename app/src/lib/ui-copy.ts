@@ -38,7 +38,7 @@ export interface UiCopy {
   blockedTrapSub: string;
   blockedSteps: string[];
   /** Safe mode on a likely scam: what the page asks for, shown as claims, not facts. */
-  scamClaims: { title: string; note: string; from: string; deadline: string };
+  scamClaims: { title: string; note: string; from: string; amount: string; deadline: string };
   warnings: string;
   phone: { printed: string; official: string; match: string; mismatch: string };
   translating: string;
@@ -95,6 +95,7 @@ const EN: UiCopy = {
     title: 'What this letter asks for',
     note: 'Printed on the page, not checked as genuine. Don’t pay, reply or use its contact details.',
     from: 'Claims to be from',
+    amount: 'Asks you to pay',
     deadline: 'Demands action by',
   },
   blockedSteps: [
@@ -158,6 +159,7 @@ const ES: UiCopy = {
     title: 'Lo que pide esta carta',
     note: 'Impreso en la página, no comprobado como auténtico. No pague, no responda ni use sus datos de contacto.',
     from: 'Dice ser de',
+    amount: 'Le pide pagar',
     deadline: 'Exige actuar antes del',
   },
   blockedSteps: [
@@ -221,6 +223,7 @@ const EL: UiCopy = {
     title: 'Τι ζητά αυτή η επιστολή',
     note: 'Τυπωμένο στη σελίδα, δεν έχει επιβεβαιωθεί ως γνήσιο. Μην πληρώσετε, μην απαντήσετε και μη χρησιμοποιήσετε τα στοιχεία επικοινωνίας της.',
     from: 'Δηλώνει ότι είναι από',
+    amount: 'Ζητά να πληρώσετε',
     deadline: 'Ζητά ενέργεια έως',
   },
   blockedSteps: [

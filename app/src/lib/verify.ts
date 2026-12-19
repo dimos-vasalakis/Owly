@@ -79,6 +79,102 @@ export function findFactEvidence(
   return { kind: 'unverified', reason: 'The quoted text is too short to show where this fact comes from.' };
 }
 
+/**
+ * One character folded for a loose "is this printed here" match: compatibility
+ * forms (ligatures, full-width), accents, case (Greek final sigma included),
+ * dashes and typographic quotes.
+ */
+function looseFold(ch: string): string {
+  return ch
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/ς/g, 'σ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u2018\u2019\u201a\u201b]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u201f]/g, '"')
+    .replace(/\s+/g, ' ');
+}
+
+/** Loosely folded text with whitespace runs collapsed, and for each folded unit the original span it came from. */
+function looseWithMap(text: string): { norm: string; starts: number[]; ends: number[] } {
+  let norm = '';
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let at = 0;
+  for (const ch of text) {
+    const from = at;
+    at += ch.length;
+    const folded = looseFold(ch);
+    // One map entry per UTF-16 unit, so offsets in `norm` index the maps.
+    for (let k = 0; k < folded.length; k++) {
+      const unit = folded[k];
+      if (unit === ' ' && (norm.length === 0 || norm.endsWith(' '))) continue;
+      norm += unit;
+      starts.push(from);
+      ends.push(at);
+    }
+  }
+  if (norm.endsWith(' ')) {
+    norm = norm.slice(0, -1);
+    starts.pop();
+    ends.pop();
+  }
+  return { norm, starts, ends };
+}
+
+/**
+ * Where a quote is printed in `text`, ignoring case, accents, whitespace runs,
+ * ligatures and typographic punctuation (OCR reads "YOUR PARCEL IS ON HOLD"
+ * where a model quotes "Your parcel is on hold"). The span holds the printed
+ * text itself, so an exact search for `span.excerpt` finds it again. Null when
+ * the quote is not there or is shorter than `minChars` once folded.
+ */
+export function findPrintedQuote(
+  text: string,
+  quote: string | null,
+  minChars: number = MIN_FINDING_EVIDENCE_CHARS,
+): VerifiedSpan | null {
+  // Quotes arrive from the network: anything but a string finds nothing.
+  if (typeof quote !== 'string' || !quote) return null;
+  const needle = looseWithMap(quote).norm;
+  if (needle.length === 0 || needle.length < minChars) return null;
+  const { norm, starts, ends } = looseWithMap(text);
+  const at = norm.indexOf(needle);
+  if (at === -1) return null;
+  const start = starts[at];
+  let end = ends[at + needle.length - 1];
+  // Keep combining accents that follow the last letter (decomposed "é").
+  while (end < text.length && /\p{M}/u.test(text[end])) end++;
+  return { excerpt: text.slice(start, end), start, end };
+}
+
+/** A money figure as printed: optional currency before or after the number. */
+const PRINTED_MONEY = /(?<![\p{L}\d.,])(?:(?:[$€£]|usd|eur|gbp) *)?\d(?:[\d.,]*\d)?(?: *(?:€|£|euros?|eur|ευρω|usd|gbp)(?![\p{L}]))?/giu;
+
+/**
+ * True when `value` is a money figure printed in `text` with its currency
+ * ("EUR 2.99" in "a customs release fee of EUR 2.99 is paid"). The text must
+ * name the currency; the value may leave it out but may not change it.
+ */
+export function moneyPrintedIn(value: string | null, text: string): boolean {
+  if (!value) return false;
+  const claimed = moneyCents(value);
+  if (!claimed) return false;
+  for (const m of foldAccents(text).matchAll(PRINTED_MONEY)) {
+    const printed = moneyCents(m[0]);
+    if (!printed || printed.currency === null) continue;
+    if (printed.cents === claimed.cents && (claimed.currency === null || claimed.currency === printed.currency)) return true;
+  }
+  return false;
+}
+
+/** True when the ISO date is printed in `text`, written out ("20 December 2026") or as ISO. */
+export function datePrintedIn(iso: string | null, text: string): boolean {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  return findDatesInText(text).some((d) => d.iso === iso) || new RegExp(`(?<!\\d)${iso}(?!\\d)`).test(text);
+}
+
 const CHAR_EQUIV: Record<string, string> = {
   '‘': "'", '’': "'", '“': '"', '”': '"',
   '–': '-', '—': '-', ' ': ' ',
