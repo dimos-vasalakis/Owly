@@ -23,7 +23,7 @@ for (const l of ['eng', 'ell', 'spa']) copyFileSync(`${ROOT}app/node_modules/@te
 const { CASE_BENCHMARK_PAIRS } = await import(ROOT + 'evaluation/cases/manifest.ts');
 const { ocrPhotoBuffer } = await import(ROOT + 'scripts/lib/photo-ocr.ts');
 // The hosted site's own orientation rule: the reading with the most real words wins.
-const { ocrReadingScore, pickOrientation, CLEARLY_READABLE } = await import(ROOT + 'app/src/lib/browser-ocr.ts');
+const { ocrReadingScore, pickOrientation, CLEARLY_READABLE, CLEARLY_UPRIGHT } = await import(ROOT + 'app/src/lib/browser-ocr.ts');
 // The phone photos are kept out of git; point OWLY_PHOTOS_ROOT at a checkout that has them.
 const PHOTOS_ROOT = process.env.OWLY_PHOTOS_ROOT ? process.env.OWLY_PHOTOS_ROOT.replace(/\/?$/, '/') : ROOT;
 const { createWorker } = createRequire(ROOT + 'app/package.json')('tesseract.js');
@@ -46,7 +46,7 @@ const tessRun = Promise.all([0, 1, 2].map(async () => {
     const tried = [{ data: await read(d.path), rot: 0 }];
     const best = () => tried[pickOrientation(tried.map((t) => t.data))];
     const settled = () => best().data.confidence >= 80 && ocrReadingScore(best().data) >= CLEARLY_READABLE;
-    if (tried[0].data.confidence < 75 && (tried[0].data.blocks?.length ?? 0) > 0) {
+    if (tried[0].data.confidence < 75 && (tried[0].data.blocks?.length ?? 0) > 0 && ocrReadingScore(tried[0].data) < CLEARLY_UPRIGHT) {
       for (const r of [Math.PI / 2, -Math.PI / 2]) {
         if (settled()) break;
         tried.push({ data: await read(d.path, r), rot: r });

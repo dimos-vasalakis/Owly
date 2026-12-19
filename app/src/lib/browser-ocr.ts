@@ -193,6 +193,13 @@ export function pickOrientation(readings: readonly ScoredReading[]): number {
 /** Enough real text that trying the page upside down is not worth another read. */
 export const CLEARLY_READABLE = 120;
 
+/**
+ * Enough real text that the first reading is the page the right way up, so no
+ * turn is tried at all. Measured on the printed demo kit (phone photos, 8
+ * pages): upright 613-1151, sideways 22-46, upside down 124-167.
+ */
+export const CLEARLY_UPRIGHT = 400;
+
 const abortIf = (signal?: AbortSignal) => {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 };
@@ -253,7 +260,10 @@ async function readUpright(
   await wave(sidewaysLikely ? [0, 1, 3] : [0]);
   const first = tried[0].data;
   // Blank or non-text photos have nothing to turn upright: don't re-read them.
-  if (tryRotations && first.confidence < 75 && (first.blocks?.length ?? 0) > 0) {
+  // Neither do pages already read upright: shaded table rows pull Tesseract's
+  // confidence under 75 on plain upright photos, and re-reading them sideways
+  // tripled the OCR time of a photo stack for nothing.
+  if (tryRotations && first.confidence < 75 && (first.blocks?.length ?? 0) > 0 && ocrReadingScore(first) < CLEARLY_UPRIGHT) {
     if (!sidewaysLikely && !settled()) await wave([1, 3]);
     // Upside down is rare: only when no turn has read the page clearly yet.
     if (ocrReadingScore(best().data) < CLEARLY_READABLE) await wave([2]);

@@ -56,6 +56,12 @@ import type { BrowserStackReadOptions } from './pdf-reader.ts';
 
 export const STACK_DEFAULT_OCR_CONCURRENCY = 2;
 export const STACK_MAX_OCR_CONCURRENCY = 3;
+
+/** OCR is CPU-bound: devices with 8+ cores read three pages at once. */
+function deviceOcrConcurrency(): number {
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : undefined;
+  return cores && cores >= 8 ? STACK_MAX_OCR_CONCURRENCY : STACK_DEFAULT_OCR_CONCURRENCY;
+}
 export const STACK_DEFAULT_MODEL_CONCURRENCY = 6;
 export const STACK_MAX_MODEL_CONCURRENCY = 8;
 
@@ -326,7 +332,7 @@ export async function runStackPipeline(
   options: StackPipelineOptions = {},
 ): Promise<StackProgressSnapshot> {
   const now = options.now ?? defaultNow;
-  const ocrConcurrency = clamp(options.ocrConcurrency, STACK_DEFAULT_OCR_CONCURRENCY, 1, STACK_MAX_OCR_CONCURRENCY);
+  const ocrConcurrency = clamp(options.ocrConcurrency, deviceOcrConcurrency(), 1, STACK_MAX_OCR_CONCURRENCY);
   const modelConcurrency = clamp(options.modelConcurrency, STACK_DEFAULT_MODEL_CONCURRENCY, 1, STACK_MAX_MODEL_CONCURRENCY);
   // One slot is kept for the previous page, sent as context (see makeBatch).
   const batchSize = clamp(options.batchSize, STACK_CLASSIFY_BATCH_SIZE, 1, STACK_MAX_BATCH_PAGES - 1);
