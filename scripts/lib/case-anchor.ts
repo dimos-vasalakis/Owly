@@ -500,7 +500,11 @@ export function parseCaseDate(
 export function parseCasePaymentStatus(
   raw: string,
 ): Extract<CaseFactTypedValue, { kind: 'payment_status' }> | null {
-  const norm = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  const norm = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^[.,:;>|\]\[\s\-–—]+|[.,:;>|\]\[\s\-–—]+$/g, '')
+    .replace(/\s+/g, ' ');
   if (!norm) return null;
 
   let state: CasePaymentStatusValue = 'unknown';
