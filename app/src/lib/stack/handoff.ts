@@ -234,28 +234,34 @@ function anchorQuote(
 
 function printedIssuer(source: SourceDocument, name: string, evidence: string | null, lines: PhotoLine[]) {
   const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
-  const parts = name.split(/\s+[-–—·/]\s+/);
-  if (parts.length === 2) {
-    const pageLines = source.text.split(/\r?\n/);
+  const words = (value: string) => value.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}&']+/u).filter(Boolean).join(' ');
+  const nameKey = words(name);
+  const pageLines = source.text.split(/\r?\n/);
+  const hasHeading = (organization: string) =>
+    pageLines.slice(0, 6).some(line => {
+      const header = normalize(line).replace(/^[:|]+\s*/, '');
+      return header === organization || (header.startsWith(`${organization} `) && isOwnOfficeOfIssuer(header, organization, line));
+    });
+
+  // Match any printed "Organization / Office" or "Office / Organization" line
+  // when the model combined the same organization and its own office (with or
+  // without a separator) and the organization is corroborated in the page heading.
+  for (const line of pageLines) {
+    const fields = line.trim().split(/\s+[-–—·/]\s+/);
+    if (fields.length !== 2) continue;
     for (const [orgIdx, officeIdx] of [[0, 1], [1, 0]] as const) {
-      const organization = normalize(parts[orgIdx]);
-      const office = normalize(parts[officeIdx]);
+      const organization = normalize(fields[orgIdx]);
+      const office = normalize(fields[officeIdx]);
+      if (!organization || !office) continue;
+      const orgWords = words(organization);
+      const officeWords = words(office);
+      if (nameKey !== `${orgWords} ${officeWords}` && nameKey !== `${officeWords} ${orgWords}`) continue;
       if (!isOwnOfficeOfIssuer(`${organization} ${office}`, organization, source.text)) continue;
-      const heading = pageLines.slice(0, 6).some(line => {
-        const header = normalize(line).replace(/^[:|]+\s*/, '');
-        return header === organization || (header.startsWith(`${organization} `) && isOwnOfficeOfIssuer(header, organization, line));
-      });
-      if (!heading) continue;
-      for (const line of pageLines) {
-        const fields = line.trim().split(/\s+[-–—·/]\s+/);
-        if (fields.length !== 2) continue;
-        const index = fields.findIndex(field => normalize(field) === organization);
-        if (index >= 0 && normalize(fields[1 - index]) === office) {
-          return { display: fields[index], anchor: anchorQuote(source, fields[index], line.trim(), lines) };
-        }
-      }
+      if (!hasHeading(organization)) continue;
+      return { display: fields[orgIdx], anchor: anchorQuote(source, fields[orgIdx], line.trim(), lines) };
     }
   }
+
   const direct = anchorQuote(source, name, evidence, lines);
   if (direct && normalize(direct.valueSpan.excerpt) === normalize(name)) return { display: name.trim(), anchor: direct };
   return null;

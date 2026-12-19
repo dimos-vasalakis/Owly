@@ -135,11 +135,13 @@ test('receipt hand-off: a reversed office signature must corroborate the printed
   const fact = issuer(signature);
   assert.equal(fact?.anchor?.valueSpan.excerpt, 'North Quay Housing');
   assert.equal(fact?.anchor?.contextSpan.excerpt, signature);
-  // Verbatim reversed footer signature ("Accounts Office / North Quay Housing") also normalizes to the corroborated heading organization.
-  const verbatimReversed = issuer(signature, heading, signature);
-  assert.equal(verbatimReversed?.rawValue, 'North Quay Housing');
-  assert.equal(verbatimReversed?.anchor?.valueSpan.excerpt, 'North Quay Housing');
-  assert.equal(verbatimReversed?.anchor?.contextSpan.excerpt, signature);
+  // Verbatim reversed footer signature ("Accounts Office / North Quay Housing") and unseparated ("North Quay Housing Accounts Office") also normalize to the corroborated heading organization.
+  for (const senderName of [signature, 'North Quay Housing Accounts Office', 'North Quay Housing, Accounts Office']) {
+    const normalized = issuer(signature, heading, senderName);
+    assert.equal(normalized?.rawValue, 'North Quay Housing', senderName);
+    assert.equal(normalized?.anchor?.valueSpan.excerpt, 'North Quay Housing', senderName);
+    assert.equal(normalized?.anchor?.contextSpan.excerpt, signature, senderName);
+  }
   assert.equal(issuer('Accounts Office / North Quay Housing Ltd')?.status, 'unresolved');
   assert.equal(issuer(signature, 'North Quay Housing Services')?.status, 'unresolved');
   assert.equal(issuer('Unrelated Office / North Quay Housing')?.status, 'unresolved');
