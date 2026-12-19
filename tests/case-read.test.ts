@@ -1513,3 +1513,19 @@ test('a steering line on a receipt that mentions the recipient applying the paym
   assert.equal(body.ok, false);
   if (!body.ok) assert.equal(body.error.code, 'hostile_document');
 });
+
+test('anchor: a stray OCR mark before a printed label does not drop the fact', () => {
+  // Live read of the printed transfer receipt (sheet 9): the grey row edge read as "]".
+  const ocrText = ['Recipient: North Quay Housing', '] Amount: EUR 1,240.00', 'Payment reference: 842719'].join('\n');
+  const read = (raw: string, context: string, field: 'amount' | 'payment_reference' = 'amount') =>
+    anchorAndVerifyCaseFacts({ documentId: 'd', ocrText, ocrLines: [], candidates: [{ field, raw_value: raw, label_quote: null, context_quote: context }] }).facts;
+  for (const context of ['Amount: EUR 1,240.00', '] Amount: EUR 1,240.00']) {
+    const [fact] = read('EUR 1,240.00', context);
+    assert.equal(fact?.status, 'anchored', context);
+    assert.equal(fact?.typedValue?.kind === 'money' && fact.typedValue.minorUnits, 124000);
+  }
+  // The label words still have to name the field: a different label behind noise stays out.
+  const other = ['] Bank fee: EUR 1,240.00'].join('\n');
+  const facts = anchorAndVerifyCaseFacts({ documentId: 'd', ocrText: other, ocrLines: [], candidates: [{ field: 'amount', raw_value: 'EUR 1,240.00', label_quote: null, context_quote: 'Bank fee: EUR 1,240.00' }] }).facts;
+  assert.equal(facts.filter((f) => f.status === 'anchored').length, 0);
+});
