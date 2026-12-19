@@ -87,6 +87,7 @@ export default defineConfig(({ command, isPreview }) => {
         '/api/translate-card': localProxy,
         '/api/stack/classify': localProxy,
         '/api/stack/summarize': localProxy,
+        '/api/stack/ask': localProxy,
         ...(judgePhoto || browserOcr ? { '/api/photo': localProxy, '/api/case/read': localProxy } : {}),
       },
     },

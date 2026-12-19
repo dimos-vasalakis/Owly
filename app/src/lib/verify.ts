@@ -579,7 +579,8 @@ export function findDayMonths(text: string): string[] {
   return out;
 }
 
-function monthNumber(name: string): number | undefined {
+/** Month number for a month name or abbreviation (en, es, el; accents folded), if it is one. */
+export function monthNumber(name: string): number | undefined {
   return DATE_MONTHS[foldAccents(name).toLowerCase()];
 }
 

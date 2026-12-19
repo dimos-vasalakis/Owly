@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { InkRect, SourceDocument as SourceDoc, VerifiedSpan } from '../lib/types';
 import type { PhotoEvidence, PhotoRect } from '../lib/photo';
@@ -116,6 +116,7 @@ export function SourceDocument({
   compact = false,
   photo,
   onReset,
+  title = 'Original letter',
 }: {
   source: SourceDoc;
   evidence: EvidenceItem[];
@@ -126,7 +127,11 @@ export function SourceDocument({
   photo?: PhotoEvidence;
   /** Clears the selection ("Whole page"). */
   onReset?: () => void;
+  /** Heading above the source, e.g. "Where this comes from · Page 17". */
+  title?: string;
 }) {
+  // Unique per instance: a page can show two sources (the letter and an Ask answer's page).
+  const titleId = useId();
   const activeRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -217,9 +222,9 @@ export function SourceDocument({
   let activeAssigned = false;
 
   return (
-    <section className="letter" aria-labelledby="source-title" data-view-mode={effectiveMode}>
+    <section className="letter" aria-labelledby={titleId} data-view-mode={effectiveMode}>
       <header className="letter-head">
-        <h2 id="source-title" className="letter-title">Original letter</h2>
+        <h2 id={titleId} className="letter-title">{title}</h2>
         <div className="letter-tools">
           {onReset && activeId ? (
             <button type="button" className="btn btn--ghost btn--sm" onClick={onReset}>

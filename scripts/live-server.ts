@@ -64,6 +64,8 @@ import type { OcrPhotoOptions, PhotoOcrFailure, PhotoOcrFn } from './lib/photo-o
 import { MAX_BROWSER_OCR_BYTES, isBrowserOcrRequest, parseBrowserOcrPayload } from './lib/browser-ocr-intake.ts';
 import type { BrowserOcrIntake } from './lib/browser-ocr-intake.ts';
 import {
+  STACK_ASK_ENDPOINT,
+  STACK_ASK_MAX_BODY_BYTES,
   STACK_CLASSIFY_ENDPOINT,
   STACK_MAX_CLASSIFY_BODY_BYTES,
   STACK_MAX_SUMMARIZE_BODY_BYTES,
@@ -72,8 +74,9 @@ import {
 import { handleStackClassify } from './lib/stack-classify.ts';
 import type { StackClassifyFetcher } from './lib/stack-classify.ts';
 import { handleStackSummarize } from './lib/stack-summarize.ts';
+import { handleStackAsk } from './lib/stack-ask.ts';
 
-export { handleStackClassify, handleStackSummarize };
+export { handleStackAsk, handleStackClassify, handleStackSummarize };
 
 const PORT = Number(process.env.PORT ?? 8787);
 export const LIVE_HOST = '127.0.0.1';
@@ -397,6 +400,8 @@ export interface LiveServerOptions {
   stackClassifyModel?: StackClassifyFetcher;
   /** Test seam for POST /api/stack/summarize model calls. */
   stackSummarizeModel?: StackClassifyFetcher;
+  /** Test seam for POST /api/stack/ask model calls. */
+  stackAskModel?: StackClassifyFetcher;
 }
 
 function logEarlyCaseReject(
@@ -522,6 +527,27 @@ export function createLiveServer(opts: LiveServerOptions = {}) {
         const { status, body } = summarize
           ? await handleStackSummarize(parsed, opts.stackSummarizeModel ? { callModel: opts.stackSummarizeModel } : {})
           : await handleStackClassify(parsed, opts.stackClassifyModel ? { callModel: opts.stackClassifyModel } : {});
+        send(res, status, body);
+        return;
+      }
+      if (req.method === 'POST' && req.url === STACK_ASK_ENDPOINT) {
+        const contentLength = Number(req.headers['content-length']);
+        if (Number.isFinite(contentLength) && contentLength > STACK_ASK_MAX_BODY_BYTES) {
+          sendAndClose(res, 413, { error: 'too_large' });
+          return;
+        }
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse((await readBuffer(req, STACK_ASK_MAX_BODY_BYTES)).toString('utf8'));
+        } catch (error) {
+          if (error instanceof RequestTooLargeError) {
+            sendAndClose(res, 413, { error: 'too_large' });
+            return;
+          }
+          send(res, 400, { error: 'bad_json' });
+          return;
+        }
+        const { status, body } = await handleStackAsk(parsed, opts.stackAskModel ? { callModel: opts.stackAskModel } : {});
         send(res, status, body);
         return;
       }

@@ -12,6 +12,7 @@ import { Intake } from './components/Intake';
 import { Processing } from './components/Processing';
 import { ResultView } from './components/ResultView';
 import { StackDocumentSection, StackView } from './components/StackView';
+import { AskPapers, useAskPapers } from './components/AskPapers';
 import { CaseWorkspace } from './components/case/CaseWorkspace';
 import { TriageWorkspace, type NoticeSource, type TriagePhase } from './components/triage/TriageWorkspace';
 import { readPhoto, releasePhoto, type PhotoEvidence } from './lib/photo';
@@ -229,6 +230,11 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
   const stackRequest = useRef<AbortController | null>(null);
   const latestStackRef = useRef<StackViewState | null>(null);
   const receiptHandoffSeq = useRef(0);
+  // Ask your papers: one answer per pile, shared by the overview and a
+  // document's checked page, so it survives opening a document and coming back.
+  // latestStackRef changes together with setView, so this render sees it.
+  const askStack = latestStackRef.current;
+  const ask = useAskPapers(askStack?.snapshot ?? null, askStack?.input ?? null);
 
   function clearPhoto() {
     photoRequest.current?.abort();
@@ -638,6 +644,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
             {view.name === 'stack' ? (
               <StackView
                 snapshot={view.snapshot}
+                ask={ask}
                 onRestart={home}
                 onCancel={cancelStack}
                 onOpenLetter={(letter) => {
@@ -665,7 +672,12 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                   const latest = latestStackRef.current;
                   const snap = (latest && latest.runId === view.fromStack.runId ? latest : view.fromStack).snapshot;
                   const letter = view.stackLetter;
-                  return <StackDocumentSection letter={letter} summary={snap.summaries[letter.group.id]} snapshot={snap} />;
+                  return (
+                    <>
+                      <AskPapers state={ask} snapshot={snap} copy={STACK_COPY.en.ask} suggestions={[]} />
+                      <StackDocumentSection letter={letter} summary={snap.summaries[letter.group.id]} snapshot={snap} />
+                    </>
+                  );
                 })() : undefined}
                 onRestart={() => {
                   if (view.fromStack) {
