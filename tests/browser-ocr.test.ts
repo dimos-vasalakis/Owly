@@ -7,7 +7,7 @@ import { getFixture } from '../app/src/lib/fixtures.ts';
 import type { ExtractionResult } from '../app/src/lib/types.ts';
 import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
 import { readPhoto } from '../app/src/lib/photo.ts';
-import { BROWSER_OCR_MIME as CLIENT_MIME, mergeShadedRows } from '../app/src/lib/browser-ocr.ts';
+import { BROWSER_OCR_MIME as CLIENT_MIME, averageConfidence, mergeShadedRows } from '../app/src/lib/browser-ocr.ts';
 import type { ReadLine } from '../app/src/lib/browser-ocr.ts';
 import { BROWSER_OCR_MIME, isBrowserOcrRequest, parseBrowserOcrPayload } from '../scripts/lib/browser-ocr-intake.ts';
 
@@ -299,4 +299,24 @@ test('shaded rows: a garbled row is replaced only by a clearly better reading, a
   // A row read as confidently the first time is kept, even when the second reading differs.
   const kept = mergeShadedRows([row('Payment reference 842719', 300, 94)], [row('Payment reference 842718', 300, 94)]);
   assert.deepEqual(kept.map((l) => l.text), ['Payment reference 842719']);
+});
+
+test('OCR confidence: desk scraps do not sink a clearly read page; a blurry page still scores low', () => {
+  // Line confidences from the live read of the printed transfer receipt (sheet 9):
+  // the printed lines are read well, eight short scraps from the photo edge are not.
+  const printed = [
+    ['Harborview Bank ELECTRONIC PAYMENTS', 93], ['Transfer receipt', 95], ['Status: Completed', 94],
+    ['Completed: 8 Dec 2026', 92], ['Recipient: North Quay Housing', 93], ['Amount: EUR 1,240.00', 91],
+    ['Payment reference: 842719', 94], ['Bank Transaction ID: TXN-55820419', 90],
+    ['This record confirms that the bank completed the transfer instruction shown above.', 92],
+  ] as const;
+  const scraps = [['Beis', 16], ['=', 51], ['Ss sa', 18], ['AE A A A E ERC A', 36], ['lb', 51], ['e', 0], ['e: NM', 31], ['Ao a E', 37]] as const;
+  const lines = [...printed, ...scraps].map(([text, confidence]) => ({ text, confidence }));
+  const perLine = lines.reduce((s, l) => s + l.confidence, 0) / lines.length / 100;
+  assert.ok(perLine < 0.75, 'a plain per-line mean falls under the retake threshold');
+  assert.ok(averageConfidence(lines) >= 0.8, `weighted by text it is a clear page (${averageConfidence(lines)})`);
+
+  const blurry = printed.map(([text]) => ({ text, confidence: 55 }));
+  assert.ok(averageConfidence([...blurry, ...scraps.map(([text, confidence]) => ({ text, confidence }))]) < 0.6);
+  assert.equal(averageConfidence([]), 0);
 });

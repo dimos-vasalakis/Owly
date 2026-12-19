@@ -364,11 +364,29 @@ export function mergeShadedRows(base: readonly ReadLine[], shaded: readonly Read
   return out;
 }
 
+/**
+ * How confidently the page's text was read (0–1), weighted by each line's
+ * length. A phone photo picks up a few one- or two-character scraps from the
+ * desk or a shadow; counted line by line they outweigh the printed lines and
+ * pull a clear page under the retake threshold. Weighted by characters, the
+ * printed text decides, and a genuinely blurry page still scores low because
+ * its long lines do.
+ */
+export function averageConfidence(lines: readonly Pick<ReadLine, 'text' | 'confidence'>[]): number {
+  let chars = 0;
+  let sum = 0;
+  for (const line of lines) {
+    const n = line.text.trim().length;
+    chars += n;
+    sum += line.confidence * n;
+  }
+  return chars > 0 ? sum / chars / 100 : 0;
+}
+
 function toCanvasOcrResult(readLines: readonly ReadLine[], canvas: HTMLCanvasElement): CanvasOcrResult {
   const lines: PhotoLine[] = [];
   const parts: string[] = [];
   let cursor = 0;
-  let confidenceSum = 0;
   for (const line of readLines) {
     const { text } = line;
     if (parts.length > 0) cursor += 1; // the '\n' between lines
@@ -385,7 +403,6 @@ function toCanvasOcrResult(readLines: readonly ReadLine[], canvas: HTMLCanvasEle
     });
     parts.push(text);
     cursor += text.length;
-    confidenceSum += line.confidence;
   }
 
   return {
@@ -393,7 +410,7 @@ function toCanvasOcrResult(readLines: readonly ReadLine[], canvas: HTMLCanvasEle
     width: canvas.width,
     height: canvas.height,
     lines,
-    average_confidence: lines.length ? confidenceSum / lines.length / 100 : 0,
+    average_confidence: averageConfidence(readLines),
     canvas,
   };
 }
