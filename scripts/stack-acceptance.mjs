@@ -88,6 +88,38 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
 };
 
+// Set when an Ask prompt ever carries the scam page's text (it must not).
+let askSawScamPage = false;
+
+function stubAskAnswer(usr) {
+  const blocks = [...usr.matchAll(/<page index="(\d+)">\n([\s\S]*?)\n<\/page>/g)].map((m) => ({ index: Number(m[1]), body: m[2] }));
+  if (blocks.some((b) => /gift card/i.test(b.body))) askSawScamPage = true;
+  const question = usr.match(/<question>\n([\s\S]*?)\n<\/question>/)?.[1] ?? '';
+  const find = (re) => {
+    for (const b of blocks) {
+      const line = b.body.split('\n').map((l) => l.trim()).find((l) => re.test(l));
+      if (line) return { page: b.index, quote: line };
+    }
+    return null;
+  };
+  const say = (text, hit) => (hit ? [{ text, ...hit }] : []);
+  if (/insurance|renew/i.test(question)) {
+    const premium = find(/annual premium/);
+    return [
+      ...say('Your home insurance renews automatically on 1 Mar 2027.', find(/renews automatically/)),
+      ...say('Contents are covered up to EUR 40,000.00, with an excess of EUR 250.00 per claim.', find(/^Contents cover/)),
+      // A computed figure: must be dropped by the grounding gate.
+      ...(premium ? [{ text: 'The premium went up by EUR 74.40.', ...premium }] : []),
+    ];
+  }
+  if (/rent/i.test(question)) return say('Rent is EUR 1,100.00 a month, paid in advance on the 1st.', find(/^Monthly rent/));
+  if (/pay before|end of January/i.test(question)) {
+    return say('Pay North Quay Housing EUR 1,240.00 by 18 Jan 2027, using reference 842719.', find(/^Please pay EUR/));
+  }
+  if (/invoice/i.test(question)) return say('The invoice is due by January 15, 2027.', find(/^Payment Deadline/));
+  return [];
+}
+
 function startStubFireworksServer() {
   return createServer((req, res) => {
     let raw = '';
@@ -98,7 +130,9 @@ function startStubFireworksServer() {
       const usr = parsed.messages?.[1]?.content ?? '';
 
       let content = '{}';
-      if (sys.includes('RED-TEAM SKEPTIC')) {
+      if (sys.includes('You answer one question about')) {
+        content = JSON.stringify({ sentences: stubAskAnswer(usr) });
+      } else if (sys.includes('RED-TEAM SKEPTIC')) {
         content = JSON.stringify({ findings: [] });
       } else if (sys.includes('single photographed bill/payment notice')) {
         const fields = new Map([
@@ -282,6 +316,9 @@ if (!useLive) {
   await new Promise((r) => stubUpstream.listen(0, '127.0.0.1', r));
   process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${stubUpstream.address().port}`;
   process.env.FIREWORKS_API_KEY = 'stub-e2e-key';
+  // Every fixture runs from one address within a minute; the hosted per-visitor
+  // limit (120/min) is for real visitors, not this stubbed run.
+  process.env.OWLY_RATE_PER_MIN ??= '100000';
 }
 
 // Load the ACTUAL esbuild-bundled Vercel function!
@@ -546,6 +583,92 @@ try {
     await page.close();
   }
   if (only('d')) console.log(`PASS fixture (d): 24-page bundle -> 8 documents, scam flagged with no receipt check, notice offers receipt check, page by page, axe 0; ?stack=sample deep link (${timings.fixtureD_ms} ms)`);
+  // === Fixture (f): Ask your papers on the 24-page bundle (stubbed model, real PDF pages) ===
+  if (only('f') && !useLive) for (const vp of [
+    { name: 'desktop', width: 1280, height: 800 },
+    { name: 'mobile', width: 390, height: 844 },
+  ]) {
+    const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${baseUrl}/app`, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Try a 24-page bundle/ }).click();
+    await page.locator('.stack[data-stage="done"]').waitFor({ timeout: 30_000 });
+    const ask = page.getByTestId('ask-papers');
+    assert.equal(await ask.locator('.ask-suggestion').count(), 3, 'three suggested questions for the sample');
+
+    // 1. A suggestion: two grounded sentences, one computed figure dropped, the scam page never sent.
+    await ask.getByRole('button', { name: /When does my home insurance renew/ }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.ask-sentence').length > 0, null, { timeout: 15_000 });
+    const sentences = await ask.locator('.ask-sentence-text').allInnerTexts();
+    assert.deepEqual(sentences, [
+      'Your home insurance renews automatically on 1 Mar 2027.',
+      'Contents are covered up to EUR 40,000.00, with an excess of EUR 250.00 per claim.',
+    ]);
+    const meta = await ask.locator('.ask-meta').innerText();
+    assert.match(meta, /Answered in \d+\.\d s/);
+    assert.match(meta, /1 sentence was dropped/);
+    assert.match(meta, /1 page from a likely scam/);
+    assert.equal(askSawScamPage, false, 'the scam page was never sent');
+    // The first sentence's page shows at once, with the quoted line boxed on the page picture.
+    assert.equal(await ask.getByRole('button', { name: 'Show where this comes from: page 17' }).getAttribute('aria-pressed'), 'true');
+    const source = page.getByTestId('ask-source');
+    await source.locator('.photo-box[data-box="active"]').first().waitFor({ timeout: 15_000 });
+    assert.match(await source.locator('.letter-title').innerText(), /Where this comes from · Page 17/);
+    if (vp.name === 'desktop') await page.screenshot({ path: join(outDir, 'ask-insurance-desktop.png'), fullPage: true });
+    // 2. Another sentence's chip switches the page.
+    await ask.getByRole('button', { name: 'Show where this comes from: page 18' }).click();
+    await page.waitForFunction(() => /Page 18/.test(document.querySelector('.ask-source .letter-title')?.textContent ?? ''), null, { timeout: 15_000 });
+    await source.locator('.photo-box[data-box="active"]').first().waitFor({ timeout: 15_000 });
+    assert.equal(await ask.getByRole('button', { name: 'Show where this comes from: page 18' }).getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(await axeViolations(page), [], `fixture (f) ${vp.name} answer axe`);
+    await noOverflow(page, `fixture (f) ${vp.name} answer`);
+    await page.getByRole('button', { name: 'Display' }).click();
+    await page.getByRole('switch', { name: /Larger text/ }).click();
+    await page.getByRole('switch', { name: /High contrast/ }).click();
+    await page.keyboard.press('Escape');
+    await noOverflow(page, `fixture (f) ${vp.name} large + high contrast`);
+    assert.deepEqual(await axeViolations(page), [], `fixture (f) ${vp.name} axe large + high contrast`);
+    await page.getByRole('button', { name: 'Display' }).click();
+    await page.getByRole('switch', { name: /Larger text/ }).click();
+    await page.getByRole('switch', { name: /High contrast/ }).click();
+    await page.keyboard.press('Escape');
+    // 3. A typed question, submitted with Enter.
+    await ask.getByRole('textbox', { name: 'Your question' }).fill('How much is my rent?');
+    await ask.getByRole('textbox', { name: 'Your question' }).press('Enter');
+    await page.waitForFunction(() => /1,100\.00/.test(document.querySelector('.ask-sentences')?.textContent ?? ''), null, { timeout: 15_000 });
+    assert.equal(await ask.locator('.ask-sentence').count(), 1);
+    await page.waitForFunction(() => /Page 3/.test(document.querySelector('.ask-source .letter-title')?.textContent ?? ''), null, { timeout: 15_000 });
+    // 4. A question the papers do not answer.
+    await ask.getByRole('textbox', { name: 'Your question' }).fill('What is the name of my dog?');
+    await ask.getByRole('button', { name: 'Ask', exact: true }).click();
+    await page.getByText('I couldn’t find that in your papers. Nothing was guessed.').waitFor({ timeout: 15_000 });
+    assert.equal(await page.getByTestId('ask-source').count(), 0);
+    // 5. The answer survives opening a document and coming back.
+    await ask.getByRole('button', { name: /What do I need to pay before the end of January/ }).click();
+    await page.waitForFunction(() => /1,240\.00/.test(document.querySelector('.ask-sentences')?.textContent ?? ''), null, { timeout: 15_000 });
+    await page.locator('.stack-letter', { hasText: 'Pages 2–4' }).getByRole('button', { name: /^Open:/ }).click();
+    await page.locator('.stack[data-view="document"]').waitFor({ timeout: 5_000 });
+    await page.getByRole('button', { name: 'All documents' }).click();
+    await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
+    assert.match(await page.locator('.ask-sentences').innerText(), /1,240\.00/);
+    // ...and a round trip through a checked card: the same answer and question on the card page and back.
+    const askedJan = 'What do I need to pay before the end of January?';
+    await page.locator('.stack-letter[data-kind="payment_demand"]:not([data-risk="scam"])').getByRole('button', { name: /^Open:/ }).click();
+    await page.locator('#card-title').waitFor({ timeout: 5_000 });
+    assert.match(await page.getByTestId('ask-papers').locator('.ask-sentences').innerText(), /1,240\.00/, 'answer shown on the card page');
+    assert.equal(await page.getByTestId('ask-papers').getByRole('textbox', { name: 'Your question' }).inputValue(), askedJan);
+    assert.equal(await page.locator('[id="source-title"]').count(), 0, 'no hard-coded duplicate heading id');
+    await page.getByRole('button', { name: /Back to documents · Page 9/ }).click();
+    await page.locator('.stack[data-stage="done"]:not([data-view])').waitFor({ timeout: 5_000 });
+    assert.match(await page.locator('.ask-sentences').innerText(), /1,240\.00/, 'answer kept after the card round trip');
+    assert.equal(await ask.getByRole('textbox', { name: 'Your question' }).inputValue(), askedJan);
+    assert.deepEqual(await axeViolations(page), [], `fixture (f) ${vp.name} axe`);
+    await noOverflow(page, `fixture (f) ${vp.name}`);
+    assert.deepEqual(errors, [], `fixture (f) ${vp.name} page errors`);
+    await page.close();
+  }
+  if (only('f') && !useLive) console.log('PASS fixture (f): Ask your papers -> grounded sentences with page chips, quote boxed on the page picture, computed figure dropped, scam page never sent, not-found answer, axe 0 default + large text + high contrast, desktop + mobile');
   // === Fixture (e): one way in. Pasted text and a single photo open straight onto their document ===
   if (only('e')) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
@@ -566,6 +689,16 @@ try {
     assert.equal(await page.getByRole('button', { name: /I already paid/ }).count(), 1, 'payment request offers the receipt check');
     assert.equal(await page.getByRole('button', { name: 'All documents' }).count(), 1);
     assert.equal(await page.getByRole('region', { name: 'Summary and pages' }).count(), 1, 'the summary sits under the checked card');
+    // Ask works on a lone document's own page too: the quote is marked in the pasted text.
+    const askHere = page.getByTestId('ask-papers');
+    assert.equal(await askHere.count(), 1, 'Ask sits on the lone document page');
+    await askHere.getByRole('textbox', { name: 'Your question' }).fill('When is the invoice due?');
+    await askHere.getByRole('textbox', { name: 'Your question' }).press('Enter');
+    await page.waitForFunction(() => /January 15, 2027/.test(document.querySelector('.ask-sentences')?.textContent ?? ''), null, { timeout: 15_000 });
+    await page.locator('.ask-source mark[data-active="true"]').first().waitFor({ timeout: 10_000 });
+    assert.match(await page.locator('.ask-source mark[data-active="true"]').first().innerText(), /Payment Deadline: January 15, 2027/);
+    await askHere.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(outDir, 'ask-lone-page.png') });
     assert.deepEqual(await axeViolations(page), [], 'fixture (e) pasted text axe');
     await page.screenshot({ path: join(outDir, 'one-way-in-text.png') });
     await page.getByRole('button', { name: /I already paid/ }).click();

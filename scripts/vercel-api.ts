@@ -29,6 +29,7 @@ export const ROUTES = new Set([
   '/api/case/read',
   '/api/stack/classify',
   '/api/stack/summarize',
+  '/api/stack/ask',
 ]);
 const PER_MIN = positive(process.env.OWLY_RATE_PER_MIN, DEFAULT_RATE_PER_MIN);
 const PER_DAY = positive(process.env.OWLY_RATE_PER_DAY, DEFAULT_RATE_PER_DAY);

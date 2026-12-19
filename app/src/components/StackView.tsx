@@ -7,6 +7,9 @@ import { formatPageRange } from '../lib/stack/grouping';
 import { hasBlockingTrap, isHostileExtraction, requestedAmount, summaryUnderCard } from '../lib/stack/handoff';
 import { STACK_MAX_ACTIONABLE } from '../lib/stack/types';
 import { STACK_MAX_SUMMARIZED } from '../lib/stack/types';
+import { STACK_SAMPLE_NAME } from '../lib/stack/sample';
+import { AskPapers } from './AskPapers';
+import type { AskPapersState } from './AskPapers';
 import type {
   StackDocumentSummary,
   StackLetterGroup,
@@ -33,6 +36,8 @@ import type { ExtractionResult } from '../lib/types';
 
 interface StackViewProps {
   snapshot: StackProgressSnapshot;
+  /** Ask state for this pile, kept by the app so it outlives this view. */
+  ask: AskPapersState;
   onRestart: () => void;
   onCancel: () => void;
   onOpenLetter: (letter: StackLetterResult) => void;
@@ -412,6 +417,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
  */
 export function StackView({
   snapshot,
+  ask,
   onRestart,
   onCancel,
   onOpenLetter,
@@ -682,6 +688,15 @@ export function StackView({
             </ul>
           </div>
         </section>
+      ) : null}
+
+      {!error && stage === 'done' && snapshot.pages.length > 0 ? (
+        <AskPapers
+          state={ask}
+          copy={copy.ask}
+          snapshot={snapshot}
+          suggestions={snapshot.sourceName === STACK_SAMPLE_NAME ? copy.ask.sampleSuggestions : []}
+        />
       ) : null}
 
       {!error && actionable.length > 0 ? (

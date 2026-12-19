@@ -350,3 +350,68 @@ export function budgetPagesForSummary(pages: readonly StackClassifyPageInput[]):
   const perPage = share * pages.length > STACK_MAX_SUMMARY_DOC_CHARS ? Math.floor(STACK_MAX_SUMMARY_DOC_CHARS / pages.length) : share;
   return pages.map((p) => ({ index: p.index, text: truncatePageForClassify(p.text, perPage) }));
 }
+
+/* ------------------------------------------------------------------------- */
+/* Ask your papers                                                           */
+/* ------------------------------------------------------------------------- */
+
+export const STACK_ASK_ENDPOINT = '/api/stack/ask' as const;
+/** Total page text one question may send. */
+export const STACK_ASK_MAX_CHARS = 40_000;
+export const STACK_ASK_MAX_BODY_BYTES = 192 * 1024;
+export const STACK_ASK_MAX_SENTENCES = 4;
+export const STACK_ASK_MIN_QUESTION = 3;
+export const STACK_ASK_MAX_QUESTION = 300;
+
+export interface StackAskRequest {
+  question: string;
+  pages: StackClassifyPageInput[];
+}
+
+/** One answer sentence, tied to the page that prints its quote. */
+export interface StackAskSentence {
+  text: string;
+  page: number;
+  /** Copied from the page text, character for character. */
+  quote: string;
+}
+
+export interface StackAskResponse {
+  sentences: StackAskSentence[];
+  /** Model sentences dropped because their quote or figures were not printed. */
+  dropped: number;
+  /** Pages left out on the server because they print instructions to the AI. */
+  skipped_pages: number;
+  meta: StackClassifyMeta;
+}
+
+/** Strict validation for POST /api/stack/ask request payloads. */
+export function validateStackAskRequest(
+  raw: unknown,
+): { ok: true; value: StackAskRequest } | { ok: false; code: string; status: 400 | 413 } {
+  if (!isRecord(raw)) return { ok: false, code: 'bad_request', status: 400 };
+  if (typeof raw.question !== 'string') return { ok: false, code: 'question_required', status: 400 };
+  const question = raw.question.replace(/\s+/g, ' ').trim();
+  if (question.length < STACK_ASK_MIN_QUESTION || question.length > STACK_ASK_MAX_QUESTION) {
+    return { ok: false, code: 'question_length', status: 400 };
+  }
+  if (!Array.isArray(raw.pages) || raw.pages.length === 0) return { ok: false, code: 'pages_required', status: 400 };
+  if (raw.pages.length > STACK_MAX_PDF_PAGES) return { ok: false, code: 'too_many_pages', status: 400 };
+  const seen = new Set<number>();
+  const pages: StackClassifyPageInput[] = [];
+  let total = 0;
+  for (const item of raw.pages) {
+    if (!isRecord(item)) return { ok: false, code: 'invalid_page_entry', status: 400 };
+    if (typeof item.index !== 'number' || !Number.isInteger(item.index) || item.index < 1 || item.index > STACK_MAX_PDF_PAGES) {
+      return { ok: false, code: 'invalid_page_index', status: 400 };
+    }
+    if (seen.has(item.index)) return { ok: false, code: 'duplicate_page_index', status: 400 };
+    seen.add(item.index);
+    if (typeof item.text !== 'string') return { ok: false, code: 'invalid_page_text', status: 400 };
+    if (item.text.length > STACK_MAX_PAGE_CHARS) return { ok: false, code: 'page_text_too_long', status: 413 };
+    total += item.text.length;
+    pages.push({ index: item.index, text: item.text });
+  }
+  if (total > STACK_ASK_MAX_CHARS) return { ok: false, code: 'pages_text_too_long', status: 413 };
+  return { ok: true, value: { question, pages } };
+}

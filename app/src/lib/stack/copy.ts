@@ -6,7 +6,33 @@
 import type { CardLanguage } from '../card-translation.ts';
 import type { StackError, StackPageKind } from './types.ts';
 
+/** Copy for "Ask your papers" on the stack overview. */
+export interface AskCopy {
+  title: string;
+  intro: string;
+  inputLabel: string;
+  placeholder: string;
+  submit: string;
+  asking: string;
+  suggestionsLabel: string;
+  /** Questions the 24-page sample bundle can answer. */
+  sampleSuggestions: string[];
+  showPage: (page: number) => string;
+  pageChip: (page: number) => string;
+  answeredIn: (seconds: string) => string;
+  checkedNote: string;
+  notFound: string;
+  leftOut: (n: number) => string;
+  dropped: (n: number) => string;
+  liveDisabled: string;
+  rateLimited: string;
+  failed: string;
+  sourceTitle: (page: number) => string;
+  loadingPage: string;
+}
+
 export interface StackCopy {
+  ask: AskCopy;
   backHome: string;
   summaryAndPages: string;
   backToStack: (pageRange: string, multi: boolean) => string;
@@ -71,6 +97,32 @@ export interface StackCopy {
 }
 
 const EN: StackCopy = {
+  ask: {
+    title: 'Ask your papers',
+    intro: 'Ask a question. Every answer shows the page and the line it comes from.',
+    inputLabel: 'Your question',
+    placeholder: 'e.g. When does my insurance renew?',
+    submit: 'Ask',
+    asking: 'Reading your pages…',
+    suggestionsLabel: 'Try',
+    sampleSuggestions: [
+      'When does my home insurance renew, and what will it cost?',
+      'How much is my rent, and when is it due?',
+      'What do I need to pay before the end of January?',
+    ],
+    showPage: (page) => `Show where this comes from: page ${page}`,
+    pageChip: (page) => `Page ${page}`,
+    answeredIn: (seconds) => `Answered in ${seconds}`,
+    checkedNote: 'Every sentence was checked against the printed page.',
+    notFound: 'I couldn’t find that in your papers. Nothing was guessed.',
+    leftOut: (n) => `${n} ${n === 1 ? 'page' : 'pages'} from a likely scam or with instructions to the AI ${n === 1 ? 'was' : 'were'} left out.`,
+    dropped: (n) => `${n} ${n === 1 ? 'sentence was' : 'sentences were'} dropped: not printed on the page.`,
+    liveDisabled: 'Asking needs live reading, which is off right now.',
+    rateLimited: 'Too many questions at once. Wait a minute, then ask again.',
+    failed: 'Owly couldn’t answer just now. Try again.',
+    sourceTitle: (page) => `Where this comes from · Page ${page}`,
+    loadingPage: 'Loading the page…',
+  },
   backHome: 'New check',
   summaryAndPages: 'Summary and pages',
   backToStack: (range, multi) => (multi ? `Back to documents · Pages ${range}` : `Back to documents · Page ${range}`),
@@ -155,6 +207,32 @@ const EN: StackCopy = {
 };
 
 const ES: StackCopy = {
+  ask: {
+    title: 'Pregunta a tus papeles',
+    intro: 'Haz una pregunta. Cada respuesta muestra la página y la línea de donde sale.',
+    inputLabel: 'Tu pregunta',
+    placeholder: 'p. ej. ¿Cuándo se renueva mi seguro?',
+    submit: 'Preguntar',
+    asking: 'Leyendo tus páginas…',
+    suggestionsLabel: 'Prueba',
+    sampleSuggestions: [
+      '¿Cuándo se renueva mi seguro de hogar y cuánto costará?',
+      '¿Cuánto es el alquiler y cuándo se paga?',
+      '¿Qué tengo que pagar antes de finales de enero?',
+    ],
+    showPage: (page) => `Mostrar de dónde sale: página ${page}`,
+    pageChip: (page) => `Página ${page}`,
+    answeredIn: (seconds) => `Respondido en ${seconds}`,
+    checkedNote: 'Cada frase se comprobó con la página impresa.',
+    notFound: 'No encontré eso en tus papeles. No se ha adivinado nada.',
+    leftOut: (n) => `Se ${n === 1 ? 'dejó fuera 1 página' : `dejaron fuera ${n} páginas`} de una posible estafa o con instrucciones para la IA.`,
+    dropped: (n) => (n === 1 ? 'Se descartó 1 frase: no estaba impresa en la página.' : `Se descartaron ${n} frases: no estaban impresas en la página.`),
+    liveDisabled: 'Para preguntar hace falta la lectura en vivo, que ahora está desactivada.',
+    rateLimited: 'Demasiadas preguntas a la vez. Espera un minuto y vuelve a preguntar.',
+    failed: 'Owly no ha podido responder ahora. Inténtalo de nuevo.',
+    sourceTitle: (page) => `De dónde sale · Página ${page}`,
+    loadingPage: 'Cargando la página…',
+  },
   backHome: 'Nueva revisión',
   summaryAndPages: 'Resumen y páginas',
   backToStack: (range, multi) => (multi ? `Volver a los documentos · Págs. ${range}` : `Volver a los documentos · Pág. ${range}`),
@@ -262,6 +340,32 @@ const ES: StackCopy = {
 };
 
 const EL: StackCopy = {
+  ask: {
+    title: 'Ρωτήστε τα χαρτιά σας',
+    intro: 'Κάντε μια ερώτηση. Κάθε απάντηση δείχνει τη σελίδα και τη γραμμή από όπου προέρχεται.',
+    inputLabel: 'Η ερώτησή σας',
+    placeholder: 'π.χ. Πότε ανανεώνεται η ασφάλειά μου;',
+    submit: 'Ρωτήστε',
+    asking: 'Διαβάζω τις σελίδες σας…',
+    suggestionsLabel: 'Δοκιμάστε',
+    sampleSuggestions: [
+      'Πότε ανανεώνεται η ασφάλεια του σπιτιού μου και πόσο θα κοστίσει;',
+      'Πόσο είναι το ενοίκιο και πότε πληρώνεται;',
+      'Τι πρέπει να πληρώσω πριν από το τέλος Ιανουαρίου;',
+    ],
+    showPage: (page) => `Δείξε από πού προέρχεται: σελίδα ${page}`,
+    pageChip: (page) => `Σελίδα ${page}`,
+    answeredIn: (seconds) => `Απαντήθηκε σε ${seconds}`,
+    checkedNote: 'Κάθε πρόταση ελέγχθηκε με την τυπωμένη σελίδα.',
+    notFound: 'Δεν το βρήκα στα χαρτιά σας. Δεν μαντέψαμε τίποτα.',
+    leftOut: (n) => `${n === 1 ? 'Παραλείφθηκε 1 σελίδα' : `Παραλείφθηκαν ${n} σελίδες`} από πιθανή απάτη ή με οδηγίες προς την ΤΝ.`,
+    dropped: (n) => (n === 1 ? 'Απορρίφθηκε 1 πρόταση: δεν ήταν τυπωμένη στη σελίδα.' : `Απορρίφθηκαν ${n} προτάσεις: δεν ήταν τυπωμένες στη σελίδα.`),
+    liveDisabled: 'Για ερωτήσεις χρειάζεται ζωντανή ανάγνωση, που είναι κλειστή αυτή τη στιγμή.',
+    rateLimited: 'Πολλές ερωτήσεις μαζί. Περιμένετε ένα λεπτό και ρωτήστε ξανά.',
+    failed: 'Το Owly δεν μπόρεσε να απαντήσει τώρα. Δοκιμάστε ξανά.',
+    sourceTitle: (page) => `Από πού προέρχεται · Σελίδα ${page}`,
+    loadingPage: 'Φόρτωση της σελίδας…',
+  },
   backHome: 'Νέος έλεγχος',
   summaryAndPages: 'Σύνοψη και σελίδες',
   backToStack: (range, multi) => (multi ? `Πίσω στα έγγραφα · Σελ. ${range}` : `Πίσω στα έγγραφα · Σελ. ${range}`),
