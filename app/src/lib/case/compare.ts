@@ -71,6 +71,42 @@ function normalizePartyName(raw: string): string {
   return raw.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+/** Words that name an organisation's own office or department, never a different payee. */
+const OFFICE_WORDS: ReadonlySet<string> = new Set([
+  'accounts',
+  'account',
+  'office',
+  'department',
+  'dept',
+  'billing',
+  'receivable',
+  'receivables',
+  'finance',
+  'collections',
+  'division',
+]);
+
+function nameWords(raw: string): string[] {
+  return raw.normalize('NFKC').toLowerCase().split(/[^\p{L}\p{N}&']+/u).filter(Boolean);
+}
+
+/**
+ * True when one name is the other followed only by office words ("North Quay
+ * Housing" and "North Quay Housing · Accounts Office") and the bill itself
+ * prints that office, so the receipt paid the organisation the bill comes from.
+ * Never fuzzy: same words in the same order, nothing but the office added.
+ */
+function isOwnOfficeOfIssuer(billName: string, receiptName: string, billText: string): boolean {
+  const bill = nameWords(billName);
+  const receipt = nameWords(receiptName);
+  const [short, long] = bill.length <= receipt.length ? [bill, receipt] : [receipt, bill];
+  if (short.length === 0 || long.length === short.length) return false;
+  if (!short.every((word, i) => long[i] === word)) return false;
+  const office = long.slice(short.length);
+  if (!office.every((word) => OFFICE_WORDS.has(word))) return false;
+  return ` ${nameWords(billText).join(' ')} `.includes(` ${office.join(' ')} `);
+}
+
 /** Validate an unambiguous YYYY-MM-DD ISO calendar date (rejects e.g. 2026-02-30). */
 function isValidIsoCalendarDate(iso: string): boolean {
   if (!ISO_DATE_RE.test(iso)) {
@@ -472,14 +508,17 @@ function compareParty(bill: CaseDocument, receipt: CaseDocument): CaseFinding {
   const billDisplay = billIssuer.value.display || billIssuer.fact.rawValue;
   const receiptDisplay = receiptRecipient.value.display || receiptRecipient.fact.rawValue;
 
-  if (billNorm === receiptNorm) {
+  const sameName = billNorm === receiptNorm;
+  if (sameName || isOwnOfficeOfIssuer(billNorm, receiptNorm, bill.ocr.text)) {
     return {
       ruleId: 'field.party_match',
       outcome: 'match',
       priority: 5,
       field: 'party',
       headline: 'Issuer and recipient match.',
-      reason: `The bill issuer (${billDisplay}) matches the receipt recipient (${receiptDisplay}).`,
+      reason: sameName
+        ? `The bill issuer (${billDisplay}) matches the receipt recipient (${receiptDisplay}).`
+        : `The bill issuer (${billDisplay}) matches the receipt recipient (${receiptDisplay}): the only difference is the organisation's own office, which the bill prints.`,
       supportingFactIds: [billIssuer.fact.id, receiptRecipient.fact.id],
       conflictingFactIds: [],
       diff: null,

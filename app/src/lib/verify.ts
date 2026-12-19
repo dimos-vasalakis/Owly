@@ -685,6 +685,9 @@ export function findAmountsInText(text: string): string[] {
     // Currency code first, as banks and utilities print it: "EUR 1,240.00".
     new RegExp(String.raw`(?<![\p{L}])(?:${CODES})\s?${NUM}`, 'giu'),
   ];
+  // Statements print the figures in a currency column bare ("Amount (EUR)"
+  // over "0.00"): with such a header, a figure with two decimals is money too.
+  if (CURRENCY_COLUMN_HEADER.test(text)) patterns.push(new RegExp(BARE_COLUMN_FIGURE, 'g'));
   for (const re of patterns) {
     for (const m of text.matchAll(re)) {
       const normalized = normalizeAmountValue(m[1]);
@@ -693,6 +696,11 @@ export function findAmountsInText(text: string): string[] {
   }
   return [...out];
 }
+
+/** A column header that names the currency of the figures under it: "Amount (EUR)", "Balance (€)". */
+const CURRENCY_COLUMN_HEADER = new RegExp(String.raw`\p{L}\s*\(\s*(?:${CODES}|€|\$|£)\s*\)`, 'iu');
+/** A bare figure with exactly two decimals, never part of a longer number or a date. */
+const BARE_COLUMN_FIGURE = String.raw`(?<![\d.,])(\d{1,3}(?:[.,]\d{3})*[.,]\d{2}|\d+[.,]\d{2})(?![.,]?\d)`;
 
 const MONEY_TOKEN = new RegExp(
   String.raw`(?:[$€£]\s?|(?<![\p{L}])(?:${CODES})\s?)${NUM}|${NUM}\s?(?:euros?|${CODES}|€|ευρώ)(?![\p{L}])`,
