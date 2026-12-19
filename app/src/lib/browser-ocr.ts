@@ -269,40 +269,123 @@ export async function recognizeCanvasWithWorker(
   worker: TesseractWorker,
   initialCanvas: HTMLCanvasElement,
   signal?: AbortSignal,
-  opts: { tryRotations?: boolean } = {},
+  opts: { tryRotations?: boolean; shadedRows?: boolean } = {},
 ): Promise<CanvasOcrResult> {
   const read: CanvasReader = async (c) => (await worker.recognize(c, {}, { blocks: true, text: false })).data;
   const { data, canvas } = await readUpright(read, initialCanvas, signal, opts);
-  return toCanvasOcrResult(data, canvas);
+  if (!opts.shadedRows) return toCanvasOcrResult(readingLines(data), canvas);
+  // Tesseract's default global threshold turns a grey table row on a phone
+  // photo black, and the row's text is lost or garbled. A second reading with
+  // local (Sauvola) thresholding gets those rows back but loses light text on
+  // dark bands, so it only fills in what the first reading missed.
+  let shaded: OcrReading;
+  try {
+    await worker.setParameters({ thresholding_method: SAUVOLA });
+    shaded = await read(canvas);
+  } finally {
+    await worker.setParameters({ thresholding_method: GLOBAL_OTSU });
+  }
+  abortIf(signal);
+  return toCanvasOcrResult(mergeShadedRows(readingLines(data), readingLines(shaded)), canvas);
 }
 
-function toCanvasOcrResult(data: OcrReading, canvas: HTMLCanvasElement): CanvasOcrResult {
-  const lines: PhotoLine[] = [];
-  const parts: string[] = [];
-  let cursor = 0;
-  let confidenceSum = 0;
+const GLOBAL_OTSU = '0';
+const SAUVOLA = '2';
+
+type OcrWord = { text: string; confidence: number };
+/** One read line: cleaned text, pixel box, Tesseract's line and word confidences. */
+export type ReadLine = {
+  text: string;
+  bbox: { x0: number; y0: number; x1: number; y1: number };
+  confidence: number;
+  words: OcrWord[];
+};
+type ReadingWithLines = {
+  blocks?: Array<{
+    paragraphs: Array<{ lines: Array<{ text: string; confidence: number; bbox: ReadLine['bbox']; words: OcrWord[] }> }>;
+  }> | null;
+};
+
+/** The non-empty lines of a reading, in Tesseract's reading order. */
+export function readingLines(data: ReadingWithLines): ReadLine[] {
+  const out: ReadLine[] = [];
   for (const block of data.blocks ?? []) {
     for (const paragraph of block.paragraphs) {
       for (const line of paragraph.lines) {
         const text = cleanOcrLine(line.text);
         if (!text.trim()) continue;
-        if (parts.length > 0) cursor += 1; // the '\n' between lines
-        const { x0, y0, x1, y1 } = line.bbox;
-        lines.push({
-          start: cursor,
-          end: cursor + text.length,
-          rect: {
-            x: clamp01(x0 / canvas.width),
-            y: clamp01(y0 / canvas.height),
-            width: clamp01((x1 - x0) / canvas.width),
-            height: clamp01((y1 - y0) / canvas.height),
-          },
-        });
-        parts.push(text);
-        cursor += text.length;
-        confidenceSum += line.confidence;
+        out.push({ text, bbox: line.bbox, confidence: line.confidence, words: line.words ?? [] });
       }
     }
+  }
+  return out;
+}
+
+/** Real text a line was read with confidently (the same measure as ocrReadingScore). */
+function lineScore(line: ReadLine): number {
+  let chars = 0;
+  for (const word of line.words) {
+    if (word.confidence >= 75 && word.text.length >= 2 && REAL_WORD.test(word.text)) chars += word.text.length;
+  }
+  return chars;
+}
+
+/** Two lines sit on the same printed row: half the shorter height shared, and some width shared. */
+function sameRow(a: ReadLine['bbox'], b: ReadLine['bbox']): boolean {
+  const shared = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  const shorter = Math.min(a.y1 - a.y0, b.y1 - b.y0);
+  return shared > shorter / 2 && Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0);
+}
+
+/**
+ * The first reading, with each row the second reading read clearly better
+ * put in: a row the first reading missed is added in its place on the page,
+ * and a row it read with less confident real text is replaced. Where both
+ * readings agree nothing changes, so a page the first reading got right comes
+ * out exactly as it was.
+ */
+export function mergeShadedRows(base: readonly ReadLine[], shaded: readonly ReadLine[]): ReadLine[] {
+  const out = [...base];
+  for (const line of shaded) {
+    const score = lineScore(line);
+    if (score < 3) continue;
+    const overlapping = out.filter((o) => sameRow(o.bbox, line.bbox));
+    if (overlapping.length === 0) {
+      const at = out.findIndex((o) => o.bbox.y0 > line.bbox.y0);
+      out.splice(at === -1 ? out.length : at, 0, line);
+      continue;
+    }
+    if (score <= overlapping.reduce((sum, o) => sum + lineScore(o), 0)) continue;
+    const at = out.indexOf(overlapping[0]);
+    const kept = out.filter((o) => !overlapping.includes(o));
+    kept.splice(Math.min(at, kept.length), 0, line);
+    out.splice(0, out.length, ...kept);
+  }
+  return out;
+}
+
+function toCanvasOcrResult(readLines: readonly ReadLine[], canvas: HTMLCanvasElement): CanvasOcrResult {
+  const lines: PhotoLine[] = [];
+  const parts: string[] = [];
+  let cursor = 0;
+  let confidenceSum = 0;
+  for (const line of readLines) {
+    const { text } = line;
+    if (parts.length > 0) cursor += 1; // the '\n' between lines
+    const { x0, y0, x1, y1 } = line.bbox;
+    lines.push({
+      start: cursor,
+      end: cursor + text.length,
+      rect: {
+        x: clamp01(x0 / canvas.width),
+        y: clamp01(y0 / canvas.height),
+        width: clamp01((x1 - x0) / canvas.width),
+        height: clamp01((y1 - y0) / canvas.height),
+      },
+    });
+    parts.push(text);
+    cursor += text.length;
+    confidenceSum += line.confidence;
   }
 
   return {
@@ -401,7 +484,7 @@ export class OcrWorkerPool {
       }
     };
     const { data, canvas: upright } = await readUpright(read, canvas, signal, { ...opts, parallel: this.maxWorkers });
-    return toCanvasOcrResult(data, upright);
+    return toCanvasOcrResult(readingLines(data), upright);
   }
 
   async dispose(): Promise<void> {
@@ -424,11 +507,16 @@ export class OcrWorkerPool {
  */
 export type BrowserPhotoReader = (file: Blob, signal?: AbortSignal) => Promise<BrowserOcrPayload>;
 
+// The shared worker's threshold setting changes during a read: one read at a time.
+let sharedWorkerTurn: Promise<unknown> = Promise.resolve();
+
 export async function readPhotoInBrowser(file: Blob, signal?: AbortSignal): Promise<BrowserOcrPayload> {
   const initialCanvas = await blobToCanvas(file);
   abortIf(signal);
   const worker = await getWorker();
-  const ocr = await recognizeCanvasWithWorker(worker, initialCanvas, signal, { tryRotations: true });
+  const turn = sharedWorkerTurn.then(() => recognizeCanvasWithWorker(worker, initialCanvas, signal, { tryRotations: true, shadedRows: true }));
+  sharedWorkerTurn = turn.catch(() => undefined);
+  const ocr = await turn;
   abortIf(signal);
   const sized = await canvasToSizedJpeg(ocr.canvas);
   return {

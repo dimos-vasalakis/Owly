@@ -7,7 +7,8 @@ import { getFixture } from '../app/src/lib/fixtures.ts';
 import type { ExtractionResult } from '../app/src/lib/types.ts';
 import type { PhotoLine } from '../app/src/lib/photo-geometry.ts';
 import { readPhoto } from '../app/src/lib/photo.ts';
-import { BROWSER_OCR_MIME as CLIENT_MIME } from '../app/src/lib/browser-ocr.ts';
+import { BROWSER_OCR_MIME as CLIENT_MIME, mergeShadedRows } from '../app/src/lib/browser-ocr.ts';
+import type { ReadLine } from '../app/src/lib/browser-ocr.ts';
 import { BROWSER_OCR_MIME, isBrowserOcrRequest, parseBrowserOcrPayload } from '../scripts/lib/browser-ocr-intake.ts';
 
 const clean = getFixture('en-insurance-denial-clean')!;
@@ -260,4 +261,42 @@ test('photo orientation: the reading with real words wins, not the one with the 
   assert.equal(pickOrientation([upright, reading(57, [['Crestline', 93], ['Credit', 94], ['Union', 95], ['Transaction', 92], ['ID:', 90], ['CR-774102', 88], ['Payment', 93], ['Ref:', 91], ['047392', 90], ['Amount:', 92], ['EUR', 95], ['685.50', 91], ['Wire', 90]])]), 0);
   // Nothing readable anywhere: keep the photo as taken.
   assert.equal(pickOrientation([asTaken, quarter, upsideDown]), 0);
+});
+
+/** A read line on a row of the page; every word read at the given confidence. */
+function row(text: string, y: number, confidence: number, x0 = 50, x1 = 800): ReadLine {
+  return {
+    text,
+    bbox: { x0, y0: y, x1, y1: y + 30 },
+    confidence,
+    words: text.split(' ').map((w) => ({ text: w, confidence })),
+  };
+}
+
+test('shaded rows: a page the first reading got right comes out exactly as it was', () => {
+  const base = [row('HARBORVIEW BANK', 100, 96), row('Status Completed', 200, 94), row('Payment reference 842719', 300, 94)];
+  const shaded = [row('Status Completed', 202, 95), row('Payment reference 842719', 299, 95)];
+  assert.deepEqual(mergeShadedRows(base, shaded), base);
+});
+
+test('shaded rows: a grey row the first reading lost is put back in its place, once', () => {
+  const base = [row('HARBORVIEW BANK', 100, 96), row('Completed 8 Dec 2026', 250, 91), row('Charges EUR 0.00', 400, 88)];
+  // The light text on the dark header band is lost by the second reading: it never removes a row.
+  const shaded = [row('Recipient North Quay Housing', 300, 95), row('Payment reference 842719', 350, 95), row('Completed 8 Dec 2026', 251, 93)];
+  assert.deepEqual(mergeShadedRows(base, shaded).map((l) => l.text), [
+    'HARBORVIEW BANK',
+    'Completed 8 Dec 2026',
+    'Recipient North Quay Housing',
+    'Payment reference 842719',
+    'Charges EUR 0.00',
+  ]);
+});
+
+test('shaded rows: a garbled row is replaced only by a clearly better reading, and noise is never added', () => {
+  const garbled = row('Pavmnt refrnce 8427I9', 300, 40);
+  const merged = mergeShadedRows([row('HARBORVIEW BANK', 100, 96), garbled], [row('Payment reference 842719', 301, 94), row('~ ., -', 600, 90), row('a', 700, 99)]);
+  assert.deepEqual(merged.map((l) => l.text), ['HARBORVIEW BANK', 'Payment reference 842719']);
+  // A row read as confidently the first time is kept, even when the second reading differs.
+  const kept = mergeShadedRows([row('Payment reference 842719', 300, 94)], [row('Payment reference 842718', 300, 94)]);
+  assert.deepEqual(kept.map((l) => l.text), ['Payment reference 842719']);
 });

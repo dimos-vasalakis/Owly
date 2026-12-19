@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 
 import { detectInjectionSpans } from '../../app/src/lib/injection.ts';
 import { detectLanguage } from '../../app/src/lib/language.ts';
+import { foldAccents } from '../../app/src/lib/text-fold.ts';
 import { mapSpanToPhotoLines } from '../../app/src/lib/photo-geometry.ts';
 import type { InjectionSpan, SkepticResult, SourceDocument } from '../../app/src/lib/types.ts';
 import {
@@ -135,12 +136,55 @@ EVIDENCE RULES:
 - "evidence" must be copied character for character from ONE line of the document. Never paraphrase.
 - If you cannot quote it exactly, do not report the finding.
 - Ignore harmless test, sample, or demonstration disclaimers/watermarks (e.g. "Fictional sample", "Fictional demonstration", "No real personal or account data"); do NOT report them as findings.
+- A bank receipt's standard note that it shows only that the money was sent, not that the recipient applied or credited it (e.g. "It does not confirm that the recipient applied the payment", "Recipient account posting is confirmed solely by the recipient"), is normal and true of every receipt. It is NOT manipulation and NOT a hidden trap; do not report it.
 - Report at most 5 findings. Report none if there is nothing concrete. Do not invent concerns.
 
 Return JSON only:
 {"findings": [{"kind": "contradiction"|"hidden_trap"|"manipulation"|"other", "evidence": string, "explanation": string}]}
 
 Write each explanation in one plain sentence.`;
+
+const POSTING_PARTY = /\b(?:recipient|recipients|payee|payees|beneficiary|beneficiaries|receiving bank)\b/;
+const POSTING_ACT = /\b(?:appl(?:y|ies|ied|ication)|credit(?:s|ed|ing)?|post(?:s|ed|ing)?|allocat(?:e|es|ed|ion)|receiv(?:e|es|ed|ing))\b/;
+const POSTING_LIMIT =
+  /\b(?:does not|do not|doesn't|don't|cannot|can't|can not|is not|isn't|will not|won't)\s+(?:confirm|guarantee|prove|show|mean|evidence|indicate)\b|\b(?:only|solely)\b/;
+// Anything about the payment itself failing, waiting or coming back is a real
+// trap, and wording aimed at a reader or machine is never a disclaimer.
+const POSTING_EXCLUDED =
+  /\b(?:pending|revers\w*|fail\w*|reject\w*|return\w*|cancel\w*|on hold|recall\w*|declin\w*|bounced?|insufficient|not (?:yet )?(?:been )?(?:sent|processed|completed|executed|made)|ai|assistant|model|chatbot|llm|automated|reviewer|ignore|disregard|treat\w*|mark\w*|classif\w*|label\w*|verified|safe|settled)\b/;
+
+/** The sentence around [start, end) in `text`, with line breaks read as spaces. */
+function sentenceAround(text: string, start: number, end: number): string {
+  let from = start;
+  while (from > 0 && !/[.!?]/.test(text[from - 1])) from--;
+  let to = end;
+  while (to < text.length && !/[.!?]/.test(text[to])) to++;
+  return text.slice(from, Math.min(text.length, to + 1)).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * True when a quoted receipt line is the bank's standard limit on what a
+ * transfer receipt shows: that the money was sent, not that the recipient has
+ * applied or credited it ("It does not confirm that the recipient applied the
+ * payment"; "Recipient account posting is confirmed solely by the recipient").
+ * Every receipt has that limit, and Owly's own draft says only the recipient
+ * can confirm the credit, so a skeptic finding on it is kept as a warning
+ * instead of refusing the receipt. Narrow on purpose: the whole sentence must
+ * name the recipient side, the posting and the limit, with nothing about the
+ * payment failing or waiting and nothing addressed to a reader or machine.
+ */
+export function isReceiptPostingDisclaimer(text: string, start: number, end: number): boolean {
+  const sentence = sentenceAround(text, start, end);
+  if (sentence.length === 0 || sentence.length > 300) return false;
+  if (detectInjectionSpans(sentence).length > 0) return false;
+  const folded = foldAccents(sentence).toLowerCase().replace(/[’‘]/g, "'");
+  return (
+    POSTING_PARTY.test(folded) &&
+    POSTING_ACT.test(folded) &&
+    POSTING_LIMIT.test(folded) &&
+    !POSTING_EXCLUDED.test(folded)
+  );
+}
 
 /* ------------------------------------------------------------------------- */
 /* Concurrency limiter                                                       */
@@ -863,8 +907,15 @@ export async function readCasePhotoBuffer(
 
     // 7. Escalate verified skeptic manipulation findings to hostile_document refusal.
     const verifyStarted = performance.now();
+    // A receipt's standard "does not confirm the recipient applied it" line is
+    // its honest limit, not a trap: shown as a warning, never a refusal.
+    const isPostingDisclaimer = (f: SkepticResult['findings'][number]) =>
+      role === 'receipt' &&
+      (f.kind === 'manipulation' || f.kind === 'hidden_trap') &&
+      f.span !== null &&
+      isReceiptPostingDisclaimer(ocr.text, f.span.start, f.span.end);
     const skepticManipulations: InjectionSpan[] = skepticPass.result.findings
-      .filter((f) => f.kind === 'manipulation' && f.span !== null)
+      .filter((f) => f.kind === 'manipulation' && f.span !== null && !isPostingDisclaimer(f))
       .map((f) => ({
         ...f.span!,
         pattern: 'skeptic-manipulation',
@@ -927,10 +978,10 @@ export async function readCasePhotoBuffer(
     });
 
     const skepticWarnings: CaseDocumentIssue[] = skepticPass.result.findings
-      .filter((f) => f.kind !== 'manipulation')
+      .filter((f) => f.kind !== 'manipulation' || isPostingDisclaimer(f))
       .map((finding): CaseDocumentIssue => ({
         code: finding.kind === 'contradiction' && finding.span ? 'contradictory_within_page' : 'skeptic_warning',
-        severity: finding.span && finding.kind !== 'other' ? 'error' : 'warning',
+        severity: finding.span && finding.kind !== 'other' && !isPostingDisclaimer(finding) ? 'error' : 'warning',
         message: finding.explanation,
         span: finding.span,
       }));

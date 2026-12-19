@@ -1202,3 +1202,36 @@ test('repeats core match, mismatch, invalidation, and late-response rejection wi
   );
   assert.strictEqual(ignoredLate, conflictState);
 });
+
+test('party: a name plus the organisation\'s own office printed on the bill matches; anything else stays a conflict', () => {
+  const withRecipient = (doc: CaseDocument, name: string) =>
+    replaceFactTypedValue(doc, 'recipient', (fact) => {
+      fact.rawValue = name;
+      fact.typedValue = { kind: 'party', display: name, normalized: name.toLowerCase() };
+    });
+  const withIssuer = (doc: CaseDocument, name: string) =>
+    replaceFactTypedValue(doc, 'issuer', (fact) => {
+      fact.rawValue = name;
+      fact.typedValue = { kind: 'party', display: name, normalized: name.toLowerCase() };
+    });
+  const footed = (doc: CaseDocument, footer: string) =>
+    cloneDoc(doc, (copy) => {
+      copy.ocr.text = `${copy.ocr.text}\n${footer}`;
+    });
+  const partyRule = (bill: CaseDocument, receipt: CaseDocument) =>
+    compareCase(makeSlots(bill, receipt)).findings.find((f) => f.field === 'party')?.ruleId;
+
+  const billWithOffice = footed(CASE_FIXTURE_SHEET_A, 'North Quay Housing · Accounts Office · Fictional demonstration notice');
+  // The receipt pays the office the bill names.
+  const officeReceipt = withRecipient(CASE_FIXTURE_SHEET_B, 'North Quay Housing Accounts Office');
+  assert.equal(partyRule(billWithOffice, officeReceipt), 'field.party_match');
+  assert.equal(compareCase(makeSlots(billWithOffice, officeReceipt)).verdict, 'match_ready');
+  // The bill's issuer is read with its office; the receipt pays the organisation.
+  assert.equal(partyRule(withIssuer(billWithOffice, 'North Quay Housing · Accounts Office'), CASE_FIXTURE_SHEET_B), 'field.party_match');
+
+  // Still a conflict: the office is not printed on the bill, a word that is no office, a different name.
+  assert.equal(partyRule(CASE_FIXTURE_SHEET_A, officeReceipt), 'field.party_mismatch');
+  for (const name of ['North Quay Housing Payments', 'North Quay Housing Ltd', 'North Quay Homes Accounts Office', 'Accounts Office North Quay Housing', 'North Quay']) {
+    assert.equal(partyRule(billWithOffice, withRecipient(CASE_FIXTURE_SHEET_B, name)), 'field.party_mismatch', name);
+  }
+});

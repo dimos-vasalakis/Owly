@@ -240,3 +240,24 @@ test('amount: formats people print are found, and partial numbers never count', 
   assert.ok(!check('340 or 17', 'Rent: €340.00, fee €17.00.'));
   assert.ok(!check('6%', 'a 5% late fee applies'));
 });
+
+test('amount: a bare figure under a currency column header ("Amount (EUR)") counts as printed', () => {
+  const table = 'Statement of account\nDescription Amount (EUR)\nService charge 1,240.00\nPayments allocated 0.00\nAmount due: EUR 1,240.00';
+  assert.deepEqual(findAmountsInText(table).sort(), ['0.00', '1240.00']);
+  assert.ok(findAmountsInText('Balance (€)\n85,50').includes('85.50'));
+  // Without a currency header, a bare figure is still not money.
+  assert.deepEqual(findAmountsInText('Payments allocated 0.00'), []);
+  // A header never turns dates, whole numbers or parts of longer numbers into amounts.
+  assert.deepEqual(findAmountsInText('Amount (EUR)\nIssued 18.01.2027\nRef 842719'), []);
+
+  const { card, source } = cleanCard();
+  const c = structuredClone(card);
+  c.amounts.push({ label: 'Payments allocated', value: 'EUR 0.00', evidence: 'Payments allocated 0.00', confidence: 'high' });
+  const report = validateCard(c, { ...source, text: `${source.text}\n${table}` }, { today: TODAY });
+  assert.ok(!report.issues.some((i) => i.code === 'amount.not_in_source'), JSON.stringify(report.issues));
+  // A figure that is not printed is still refused.
+  const wrong = structuredClone(card);
+  wrong.amounts.push({ label: 'Payments allocated', value: 'EUR 5.00', evidence: 'Payments allocated 0.00', confidence: 'high' });
+  const refused = validateCard(wrong, { ...source, text: `${source.text}\n${table}` }, { today: TODAY });
+  assert.ok(refused.issues.some((i) => i.code === 'amount.not_in_source'));
+});
