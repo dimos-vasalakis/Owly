@@ -39,6 +39,11 @@ import {
 type CardResult = Extract<ExtractionResult, { kind: 'card' }>;
 type Refusal = Extract<ExtractionResult, { kind: 'failure' }>;
 
+export interface ScamSafeMode {
+  reasons: string[];
+  summary?: string;
+}
+
 interface ResultProps {
   result: ExtractionResult;
   photo?: PhotoEvidence;
@@ -52,6 +57,8 @@ interface ResultProps {
   onAlreadyPaid?: () => void;
   /** Shown under a checked letter, e.g. the stack's summary and page-by-page lines. */
   extra?: ReactNode;
+  /** Safe mode for a document flagged as a scam: shows photo + traps/reasons only, no actionable facts or actions. */
+  scam?: ScamSafeMode;
 }
 
 /** "I already paid": the bridge from a vetted notice to receipt triage. */
@@ -70,7 +77,7 @@ function AlreadyPaid({ copy, onAlreadyPaid }: { copy: UiCopy; onAlreadyPaid?: ()
   );
 }
 
-export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel, onSample, onAlreadyPaid, extra }: ResultProps) {
+export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel, onSample, onAlreadyPaid, extra, scam }: ResultProps) {
   const photoPath = photoStartedAt !== undefined;
   if (result.kind === 'failure') {
     const offer = result.readingFailed || (result.origin?.mode !== 'fixture' &&
@@ -79,6 +86,9 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel
       <FailureView failure={result} photoPath={photoPath} photo={photo} traps={checkedTraps(result.source, result.traps)}
         onRestart={onRestart} backLabel={backLabel} onSample={offer ? onSample : undefined} />
     );
+  }
+  if (scam) {
+    return <BlockedResult result={result} photo={photo} onRestart={onRestart} backLabel={backLabel} scam={scam} />;
   }
   if (!photoPath) return <TextResult result={result} photo={photo} onRestart={onRestart} backLabel={backLabel} onAlreadyPaid={onAlreadyPaid} extra={extra} />;
 
@@ -265,11 +275,12 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
   );
 }
 
-/** Photo gate refused for hostile text or a conflict: show the traps on the photo, no facts. */
-function BlockedResult({ result, photo, onRestart, backLabel }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void; backLabel?: string }) {
+/** Photo gate refused for hostile text or a conflict, or stack flagged a scam: show traps/reasons on the photo, no actionable facts. */
+function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: CardResult; photo?: PhotoEvidence; onRestart: () => void; backLabel?: string; scam?: ScamSafeMode }) {
   const { card, source } = result;
   const traps = useMemo(() => {
-    const checked = checkedTraps(source, result.traps);
+    const rawTraps = result.traps && result.traps.length > 0 ? result.traps : detectTraps(source).traps;
+    const checked = checkedTraps(source, rawTraps);
     // Prompt injection first: it is the reason nothing else is trusted.
     return [...checked].sort((a, b) => Number(b.kind === 'prompt_injection') - Number(a.kind === 'prompt_injection'));
   }, [source, result.traps]);
@@ -277,7 +288,16 @@ function BlockedResult({ result, photo, onRestart, backLabel }: { result: CardRe
   const copy = UI_COPY[t.language];
   const evidence = useMemo(() => trapEvidence(traps), [traps]);
   const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);
-  const head = blockedHead(trapVerdict(traps, Boolean(result.report?.injection.detected)), copy);
+  const verdict = trapVerdict(traps, Boolean(result.report?.injection.detected));
+  const baseHead = blockedHead(verdict, copy);
+  const head = scam
+    ? {
+        title: 'Looks like a scam',
+        sub: verdict.injection ? copy.blockedInjectionSub : (scam.summary || copy.blockedTrapSub),
+        steps: copy.blockedSteps,
+        pill: { tone: 'danger' as Tone, Icon: ShieldAlertIcon, label: 'Looks like a scam' },
+      }
+    : baseHead;
   return (
     <Split
       kind="blocked"
@@ -286,7 +306,7 @@ function BlockedResult({ result, photo, onRestart, backLabel }: { result: CardRe
       backLabel={backLabel}
       announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
       left={
-        <article className="verdict" aria-labelledby="blocked-title" data-blocked>
+        <article className="verdict" aria-labelledby="blocked-title" data-blocked data-scam={scam ? 'true' : undefined}>
           <VerdictHead
             id="blocked-title"
             title={head.title}
@@ -295,6 +315,16 @@ function BlockedResult({ result, photo, onRestart, backLabel }: { result: CardRe
             switcher={<Switcher t={t} copy={copy} />}
           />
           <TranslationNote t={t} />
+          {scam && scam.reasons.length > 0 ? (
+            <div className="stack-risk" data-tone="danger">
+              <p className="stack-risk-title">Why Owly is wary</p>
+              <ul>
+                {scam.reasons.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle} steps={head.steps} />
         </article>

@@ -29,8 +29,12 @@ and one path:
   page, with every fact marked where it is printed. Several documents get a
   compact overview, one row per document, and each document has one page. Open
   on a document with a checked card goes straight to the card, with its
-  summary, key points and a line per page underneath; records and likely scams
-  open a summary page. Checked cards are made only for the first 5 documents
+  summary, key points and a line per page underneath; records open a summary
+  page. Likely scams with a photo and ready extraction open the evidence view in
+  safe mode (zoomable photo with highlighted traps and warning reasons, no
+  actionable payment facts, no reply draft and no receipt check); scams without
+  a photo or extraction keep the summary page. Checked cards are made only for
+  the first 5 documents
   that need the reader: a card for every record would add a model call each
   and mostly empty fields. Scam warnings and the receipt check stay on the
   overview rows.
