@@ -442,8 +442,9 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
     const scamSummary = !hostileScam && summaryState?.status === 'ready' && summaryState.summary?.risk.level === 'scam' ? summaryState.summary : null;
     const scam: ScamSafeMode | undefined = isScamDocument(letter.group, summaryState, letter.extraction)
       ? {
-          reasons: scamSummary?.risk.reasons ?? [],
+          reasons: (scamSummary?.risk.reasons ?? []).map((text, i) => ({ text, quote: scamSummary?.risk.quotes?.[i] ?? null })),
           summary: scamSummary?.summary,
+          hostile: hostileScam,
         }
       : undefined;
 

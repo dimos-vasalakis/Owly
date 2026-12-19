@@ -50,7 +50,7 @@ Return JSON ONLY in this exact shape:
   "key_points": ["up to 5 short points the reader should know, most important first"],
   "facts": [{ "label": "Monthly rent", "value": "EUR 1,100.00", "page": 3 }],
   "pages": [{ "index": 2, "summary": "One sentence about what is on this page" }],
-  "risk": { "level": "none" | "caution" | "scam", "reasons": ["concrete signal seen on the page"] }
+  "risk": { "level": "none" | "caution" | "scam", "reasons": [{ "text": "concrete signal seen on the page", "quote": "the words on the page that show it" }] }
 }
 
 Rules:
@@ -61,7 +61,7 @@ Rules:
 - risk "caution": something a careful person should double-check (an unexpected charge, an automatic renewal, a changed bank account, a short deadline), but no clear scam signal.
 - risk "none": nothing unusual. An ordinary bill or official letter is "none" even if it asks for money.
 - Demo/specimen stamps: a "demo", "specimen", "sample", "fictional" or "not a valid document" stamp or watermark is NOT a risk signal. Rate the document as if the stamp were not there, and never list it in risk.reasons. Mention it at most once, in a short clause at the end of the summary, and never say "no payment is expected" or "no real payment is owed" because of it. Describe what the document asks for as written.
-- reasons: up to 3, each naming the concrete thing on the page. Empty when level is "none".`;
+- reasons: up to 3, each naming the concrete thing on the page. Empty when level is "none". "quote" is the shortest run of words on the page that shows the signal, copied EXACTLY as printed, character for character, from one line; "" if there is none.`;
 
 export function buildStackSummarizeUserPrompt(pages: readonly StackClassifyPageInput[]): string {
   const blocks = pages.map(
@@ -95,6 +95,34 @@ function cleanList(raw: unknown, maxItems: number, maxChars: number): string[] {
     const line = cleanLine(item, maxChars);
     if (line && !out.includes(line)) out.push(line);
     if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+/** Shortest quote that can show where a risk reason comes from (as for skeptic findings). */
+const MIN_REASON_QUOTE_CHARS = 8;
+
+/**
+ * Risk reasons, each with the words on the page that show it. A reason may
+ * come as plain text or as { text, quote }; a quote is kept only when it is
+ * printed on one of the pages, so a reason never points at invented text.
+ */
+export function groundReasons(
+  raw: unknown,
+  pages: readonly StackClassifyPageInput[],
+): Array<{ text: string; quote: string | null }> {
+  if (!Array.isArray(raw)) return [];
+  const normalized = pages.map((p) => normalizeForMatch(p.text));
+  const out: Array<{ text: string; quote: string | null }> = [];
+  for (const item of raw) {
+    const rec = item && typeof item === 'object' && !Array.isArray(item) ? (item as Record<string, unknown>) : null;
+    const text = cleanLine(rec ? rec.text : item, 180);
+    if (!text || out.some((r) => r.text === text)) continue;
+    const quote = rec && typeof rec.quote === 'string' ? rec.quote.replace(/\s+/g, ' ').trim() : '';
+    const needle = normalizeForMatch(quote);
+    const printed = quote.length >= MIN_REASON_QUOTE_CHARS && quote.length <= 200 && normalized.some((page) => page.includes(needle));
+    out.push({ text, quote: printed ? quote : null });
+    if (out.length >= MAX_REASONS) break;
   }
   return out;
 }
@@ -217,15 +245,17 @@ export function validateStackSummaryOutput(
     return { ok: false, detail: 'missing_or_invalid_risk_level' };
   }
   let level = riskRec.level as StackRiskLevel;
-  const rawReasons = level === 'none' ? [] : cleanList(riskRec.reasons, MAX_REASONS, 180);
-  const reasons = level === 'caution' ? rawReasons.filter((r) => !isDemoStampReason(r)) : rawReasons;
-  if (level === 'caution' && rawReasons.length > 0 && reasons.length === 0) {
+  const rawReasons = level === 'none' ? [] : groundReasons(riskRec.reasons, pages);
+  const kept = level === 'caution' ? rawReasons.filter((r) => !isDemoStampReason(r.text)) : rawReasons;
+  if (level === 'caution' && rawReasons.length > 0 && kept.length === 0) {
     level = 'none';
   }
-  if (level === 'scam' && reasons.length === 0) {
-    reasons.push('Owly flagged this as a possible scam. Check the sender through a number you already trust.');
+  if (level === 'scam' && kept.length === 0) {
+    kept.push({ text: 'Owly flagged this as a possible scam. Check the sender through a number you already trust.', quote: null });
   }
-  if (level === 'caution' && reasons.length === 0) reasons.push('Check the original document before acting.');
+  if (level === 'caution' && kept.length === 0) kept.push({ text: 'Check the original document before acting.', quote: null });
+  const reasons = kept.map((r) => r.text);
+  const quotes = kept.map((r) => r.quote);
 
   return {
     ok: true,
@@ -235,7 +265,7 @@ export function validateStackSummaryOutput(
       key_points: cleanList(rec.key_points, MAX_POINTS, 160),
       facts,
       pages: pages.map((p) => ({ index: p.index, summary: pageLines.get(p.index) ?? '' })),
-      risk: { level, reasons },
+      risk: quotes.some((q) => q !== null) ? { level, reasons, quotes } : { level, reasons },
       injection_detected: false,
     },
   };

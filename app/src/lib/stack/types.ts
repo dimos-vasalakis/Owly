@@ -103,7 +103,12 @@ export interface StackDocumentSummary {
   facts: StackSummaryFact[];
   /** One short line per page, in page order. */
   pages: Array<{ index: number; summary: string }>;
-  risk: { level: StackRiskLevel; reasons: string[] };
+  risk: {
+    level: StackRiskLevel;
+    reasons: string[];
+    /** Per reason, the words printed on the page that show it, or null. Absent when no reason has one. */
+    quotes?: Array<string | null>;
+  };
   /** Deterministic: the document contains instructions aimed at AI tools. */
   injection_detected: boolean;
 }

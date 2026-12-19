@@ -1403,3 +1403,65 @@ test('stack summarize validator: demo/specimen stamp is never a caution risk sig
   assert.equal(isDemoStampReason('Marked as demo, and demands payment by gift card within 24 hours.'), false);
   assert.equal(isDemoStampReason('The policy renews automatically at a higher premium.'), false);
 });
+
+test('risk reasons: each points at words printed on the page, never at invented text', () => {
+  const scamPage = [{
+    index: 16,
+    text: 'PostLink Delivery\nYOUR PARCEL IS ON HOLD\nPay within 24 hours or your parcel will be destroyed.\nPurchase a EUR 50 gift card and reply with the code.\nCustoms release fee: EUR 2.99',
+  }];
+  const out = validateStackSummaryOutput(
+    JSON.stringify({
+      title: 'Parcel hold notice',
+      summary: 'Asks for a release fee.',
+      key_points: [],
+      facts: [],
+      pages: [{ index: 16, summary: 'Parcel on hold.' }],
+      risk: {
+        level: 'scam',
+        reasons: [
+          { text: 'Asks for payment by gift card.', quote: 'Purchase a EUR 50 gift card' },
+          { text: 'Threatens to destroy the parcel within a day.', quote: 'Pay  within 24 hours' },
+          { text: 'Asks for your PIN.', quote: 'reply with your PIN' },
+        ],
+      },
+    }),
+    scamPage,
+  );
+  assert.equal(out.ok, true);
+  if (!out.ok) return;
+  assert.deepEqual(out.summary.risk.reasons, [
+    'Asks for payment by gift card.',
+    'Threatens to destroy the parcel within a day.',
+    'Asks for your PIN.',
+  ]);
+  // The PIN quote is not on the page: that reason is kept, unlinked.
+  assert.deepEqual(out.summary.risk.quotes, ['Purchase a EUR 50 gift card', 'Pay within 24 hours', null]);
+
+  // Plain-text reasons (older answers) still work and carry no quotes.
+  const plain = validateStackSummaryOutput(
+    JSON.stringify({ title: 't', summary: 's', facts: [], pages: [], risk: { level: 'scam', reasons: ['Gift card payment.'] } }),
+    scamPage,
+  );
+  assert.equal(plain.ok && plain.summary.risk.quotes, undefined);
+  assert.deepEqual(plain.ok && plain.summary.risk.reasons, ['Gift card payment.']);
+
+  // A quote too short to locate anything is dropped.
+  const short = validateStackSummaryOutput(
+    JSON.stringify({ title: 't', summary: 's', facts: [], pages: [], risk: { level: 'scam', reasons: [{ text: 'Fee.', quote: 'EUR' }] } }),
+    scamPage,
+  );
+  assert.equal(short.ok && short.summary.risk.quotes, undefined);
+
+  // A demo stamp reason is still filtered on "caution", and its quote goes with it.
+  const caution = validateStackSummaryOutput(
+    JSON.stringify({ title: 't', summary: 's', facts: [], pages: [], risk: { level: 'caution', reasons: [
+      { text: 'Marked as a fictional demo document.', quote: 'PostLink Delivery' },
+      { text: 'Short deadline: 24 hours.', quote: 'Pay within 24 hours' },
+    ] } }),
+    scamPage,
+  );
+  assert.ok(caution.ok);
+  if (!caution.ok) return;
+  assert.deepEqual(caution.summary.risk.reasons, ['Short deadline: 24 hours.']);
+  assert.deepEqual(caution.summary.risk.quotes, ['Pay within 24 hours']);
+});
