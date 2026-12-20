@@ -379,6 +379,51 @@ const browser = await chromium.launch();
 const timings = {};
 
 try {
+  if (only('a')) {
+    const page = await browser.newPage();
+    let releaseHealth;
+    const pendingHealth = new Promise(resolveHealth => { releaseHealth = resolveHealth; });
+    await page.route('**/api/health', async route => {
+      await pendingHealth;
+      await route.continue();
+    });
+    await page.goto(`${baseUrl}/`);
+    await page.getByRole('link', { name: 'Open app' }).click();
+    await page.locator('[data-live="checking"]').waitFor();
+    assert.equal(await page.locator('.drop').count(), 0);
+    const input = page.locator('.inbox textarea');
+    await input.fill('Keep my text');
+    releaseHealth();
+    await page.locator('[data-live="on"]').waitFor();
+    assert.equal(await input.inputValue(), 'Keep my text');
+    assert.ok(await input.evaluate(element => element === document.activeElement));
+    await page.unroute('**/api/health');
+    for (const mode of ['text', 'photo']) {
+      const offline = Promise.withResolvers();
+      await page.route('**/api/health', async route => {
+        await offline.promise;
+        await route.fulfill({ json: { live: false } });
+      });
+      await page.goto(`${baseUrl}/app`);
+      await page.locator('[data-live="checking"]').waitFor();
+      if (mode === 'text') await input.fill('Keep offline text');
+      else await page.getByLabel('Upload photo or PDF').setInputFiles(resolve(ROOT, 'app/public/samples/notice.jpg'));
+      offline.resolve();
+      if (mode === 'text') {
+        await page.locator('[data-live="off"]').waitFor();
+        assert.ok(await page.locator('.drop').isVisible());
+        const editor = page.locator('.composer textarea');
+        assert.ok(await editor.isVisible());
+        assert.equal(await editor.inputValue(), 'Keep offline text');
+      } else {
+        await page.getByRole('heading', { name: 'Check this photo before reading' }).waitFor();
+      }
+      await page.unroute('**/api/health');
+    }
+    await page.close();
+    console.log('PASS stable intake during health check and offline fallback');
+  }
+
   // === Fixture (a): 30-page text PDF (desktop + mobile screenshots + axe + receipt handoff) ===
   if (only('a')) for (const vp of [
     { name: 'desktop', width: 1280, height: 800 },

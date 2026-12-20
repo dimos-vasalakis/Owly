@@ -58,6 +58,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
   const [drawer, setDrawer] = useState<Drawer>(null);
   const previewUrlRef = useRef<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const pendingPhoto = useRef<File | null>(null);
   const photoMode = !!onPhoto;
   const stackCopy = STACK_COPY.en;
 
@@ -70,10 +71,11 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
       setFileMessage('The sample bundle could not be loaded. Drop your own PDF or photos instead.');
     }
   }
-  const stackSample = Boolean(onStack && photoMode && live?.available);
+  const checking = live === null;
+  const stackSample = Boolean(onStack && photoMode && (live?.available || (BROWSER_OCR && checking)));
   // One way in: with live reading on, text, one photo, many photos and PDFs
   // all go through the same reader. Without it, the samples still play back.
-  const oneWayIn = Boolean(onStack && BROWSER_OCR && live?.available);
+  const oneWayIn = Boolean(onStack && BROWSER_OCR && (checking || live?.available));
 
   useEffect(() => {
     let alive = true;
@@ -87,6 +89,10 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
     if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     previewUrlRef.current = null;
   }, []);
+
+  useEffect(() => {
+    if (live && pendingPhoto.current) handleFiles([pendingPhoto.current]);
+  }, [live]);
 
   const canSubmit = text.trim().length > 0;
 
@@ -129,6 +135,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
   function handleFiles(fileList: FileList | readonly File[] | null | undefined) {
     if (!fileList || fileList.length === 0) return;
     const files = Array.from(fileList);
+    pendingPhoto.current = null;
     setFileMessage(null);
     setPhotoProblem(null);
 
@@ -159,6 +166,10 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
           return;
         }
         clearPhoto();
+        if (checking) {
+          pendingPhoto.current = file;
+          return;
+        }
         onStack({ kind: 'images', files: [file] });
         return;
       }
@@ -243,7 +254,10 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
       <textarea
         id="letter-text"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (checking) setDrawer(e.target.value ? 'paste' : null);
+        }}
         onKeyDown={onKeyDown}
         onPaste={onPasteFiles}
         placeholder="Paste the text here, or drop photos or a PDF…"
@@ -380,15 +394,16 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
           <p className="problem" role="alert"><AlertTriangleIcon size={16} /> {fileMessage}</p>
         ) : null}
 
-        <p className="live-line" id="live-line" data-live={live?.available ? 'on' : 'off'} hidden={!!photoFile}>
+        <p className="live-line" id="live-line" data-live={checking ? 'checking' : live.available ? 'on' : 'off'} hidden={!!photoFile}>
           <span className="live-dot" aria-hidden="true" />
-          {live?.available ? 'Live reading on: text goes to Fireworks AI. Use fictional documents only.' : 'Live reading off. Sample letters still work.'}
+          {checking ? 'Checking live reading… Text goes to Fireworks AI for live reads. Use fictional documents only.'
+            : live.available ? 'Live reading on: text goes to Fireworks AI. Use fictional documents only.' : 'Live reading off. Sample letters still work.'}
         </p>
       </section>
 
       <nav className="drawer-links" aria-label="Other ways to start">
         {stackSample ? (
-          <button type="button" className="drawer-link drawer-link--primary" onClick={() => void trySampleStack()}>
+          <button type="button" className="drawer-link drawer-link--primary" disabled={checking} onClick={() => void trySampleStack()}>
             Try a 24-page bundle <ArrowRightIcon size={14} />
           </button>
         ) : null}
