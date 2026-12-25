@@ -7,12 +7,8 @@
 <p align="center"><b>Know what needs your attention. See the evidence before you act.</b> · <a href="https://meetowly.com"><b>meetowly.com</b></a> · <a href="https://meetowly.com/app">Open the live app</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/buildathon-Fireworks%20Ultra--fast-ff7a2f" alt="Fireworks Ultra-fast Buildathon">
-  <img src="https://img.shields.io/badge/track-Indie-2f6bff" alt="Indie track">
   <img src="https://img.shields.io/badge/license-MIT-222" alt="MIT license">
 </p>
-
-<p align="center">Built with Fireworks Nexus for the <b>Fireworks Ultra-fast Buildathon</b> · Indie track</p>
 
 <table>
   <tr>
@@ -33,11 +29,11 @@ Owly helps people sort everyday paperwork and check the details before they act.
 
 For eligible payment notices, compare up to five receipts. A matching completed transfer unlocks a draft asking the issuer to check the payment. **Remove the supporting receipt and Owly withdraws the draft and your approval.** Owly never pays or sends anything. Only the issuer can confirm that the account was credited.
 
-[Try it](#try-it) · [Fireworks Nexus](#built-with-fireworks-nexus) · [Results](#measured-results) · [How it works](#how-it-works) · [Privacy and limits](#privacy-and-limits) · [Local setup](#run-locally) · [Verification](#verify-the-build)
+[Try it](#try-it) · [The model](#the-model) · [Results](#measured-results) · [How it works](#how-it-works) · [Privacy and limits](#privacy-and-limits) · [Local setup](#run-locally) · [Verification](#verify-the-build)
 
 ## Try it
 
-**Live uploads:** Open [meetowly.com/app](https://meetowly.com/app). No account or personal API key is needed on the hosted site. Use fictional documents only. Live reading sends text to Fireworks and uses inference credits.
+**Live uploads:** Open [meetowly.com/app](https://meetowly.com/app). No account or personal API key is needed on the hosted site. Use fictional documents only. Live reading sends the text to Claude, Anthropic's AI. Each visitor has a small daily allowance; when it runs out, the prerecorded samples still work.
 
 1. Upload your own fictional paperwork together, as in the eight-photo demo. For a repeatable alternative, [read the 24-page sample PDF live](https://meetowly.com/app?stack=sample) or download the [PDF](app/public/samples/owly-sample-stack.pdf) and drop it into the app.
 2. Look under **Needs you**. Open the parcel warning and select a reason to see the suspicious instructions on the page.
@@ -48,13 +44,11 @@ For eligible payment notices, compare up to five receipts. A matching completed 
 
 **Sample playback:** Individual sample letters can use labeled, prerecorded results without a model call. This is separate from the live PDF bundle and fresh uploads. A failed live read does not silently substitute a sample answer.
 
-## Built with Fireworks Nexus
+## The model
 
-**During development**, we connected Claude Code to Fireworks Nexus Auto and also worked with Codex. We used coding agents to investigate extraction failures and add regression tests. One example: a photographed table border could appear as a stray character before an amount label. The reader needed to tolerate that mark without accepting a bank fee as the transfer amount.
+Owly reads with **Claude Haiku 5.5** through the Anthropic API. The model classifies pages, summarizes documents, proposes structured facts and answers questions. A separate skeptic pass checks actionable letters and receipts for contradictory information or instructions aimed at the AI. The application then checks the source evidence and compares payment fields **in code**; a model never approves a match.
 
-**At runtime**, Owly requests automatic model routing through Fireworks. Models classify pages, summarize documents, propose structured facts and answer questions. A separate skeptic pass checks actionable letters and receipts for risks such as contradictory information or instructions aimed at the AI. The application checks source evidence and compares payment fields in code rather than asking a model to approve a match.
-
-The interface reports available model, timing and cost information. See the [Nexus evaluation notes](evaluation/nexus/README.md) and [example live extraction](evaluation/nexus/fireworks-receipt.json).
+Every call goes through one file, [`scripts/lib/model.ts`](scripts/lib/model.ts). The interface shows the model, time and cost of each read.
 
 ## Measured results
 
@@ -62,12 +56,12 @@ The interface reports available model, timing and cost information. See the [Nex
 |---|---:|---|
 | Valid receipt matches found | **7/8** | [Receipt comparison](evaluation/cases/latest.md) |
 | Ineligible pairs incorrectly approved | **0/16** | [Receipt comparison](evaluation/cases/latest.md) |
-| Payment notice found across five inputs, five runs each | **25/25** | [Hosted reader](evaluation/stack-benchmark.md) |
-| Parcel scam flagged in the 24-page bundle | **5/5** | [Hosted reader](evaluation/stack-benchmark.md) |
-| Median time to read and summarize that bundle | **9.6 s** | [Hosted reader](evaluation/stack-benchmark.md) |
-| Expected traps caught in the earlier single-letter test | **17/17** | [38-letter comparison](evaluation/benchmark/latest.md) |
+| Payment notice found across five inputs, five runs each | **25/25** | [Document reader](evaluation/stack-benchmark.md) |
+| Parcel scam flagged in the 24-page bundle | **5/5** | [Document reader](evaluation/stack-benchmark.md) |
+| Median time to read and summarize that bundle | **13.3 s** | [Document reader](evaluation/stack-benchmark.md) |
+| Expected traps caught in single letters | **17/17** | [38-letter comparison](evaluation/benchmark/latest.md) |
 
-These are results on specific evaluation sets, not accuracy guarantees. The receipt figures come from a **non-blind rerun** after fixes on the same 24 pairs. The [initial blind run](evaluation/cases/blind-run-1.md) found 0/8 valid matches and approved 0/16 ineligible pairs. Receipt photo evaluation used Apple Vision on macOS; the hosted app uses [browser OCR](evaluation/browser-ocr.md). The hosted reader tests repeated five inputs, not 25 different documents.
+These runs are from 25 December 2026 with Claude Haiku 5.5. They are results on specific evaluation sets, not accuracy guarantees. The receipt pairs are **not blind**: earlier fixes were made after seeing the same 24 pairs. The [first blind run](evaluation/cases/blind-run-1.md), on an earlier model, found 0/8 valid matches and approved 0/16 ineligible pairs. Receipt photo evaluation used Apple Vision on macOS; the hosted app uses [browser OCR](evaluation/browser-ocr.md). The reader tests repeated five inputs on a local copy of the hosted build, not 25 different documents.
 
 ## How it works
 
@@ -82,8 +76,10 @@ These are results on specific evaluation sets, not accuracy guarantees. The rece
 
 ## Privacy and limits
 
-- **Use fictional paperwork.** The stack reader processes PDFs and photos in the browser and sends extracted text to the application server. Receipt checks also send a resized image and OCR geometry to the server. Fireworks receives text for inference, including your question when you use Ask.
+- **Use fictional paperwork.** The stack reader processes PDFs and photos in the browser and sends extracted text to the application server. Receipt checks also send a resized image and OCR geometry to the server. Anthropic receives the text to read it, including your question when you use Ask. It never receives the images.
 - The hosted reader accepts up to 12 JPEG/PNG photos or one PDF of up to 60 pages (50 MiB). It summarizes up to 15 documents and runs deeper checks on up to five actionable letters per stack. Long inputs may be truncated.
+- Results are always in English. Owly also reads letters printed in Spanish and Greek.
+- The hosted site stops a visitor after $0.05 of model use a day and everyone after $1.00 a day. These counts are approximate.
 - Receipt comparison is designed for single-page English notices and receipts. Use EUR examples for the demo. Missing, ambiguous or poorly photographed details can require a retake or human review.
 - OCR, grouping, generated summaries and risk assessments can be wrong. Source checks do not authenticate a document or prove settlement. Always inspect the original. Withdrawing a draft cannot recall copies already exported.
 - See [handling hostile documents](docs/SECURITY-HOSTILE-DOCUMENTS.md) for the security model. Owly does not provide professional legal, financial or medical advice.
@@ -93,6 +89,7 @@ These are results on specific evaluation sets, not accuracy guarantees. The rece
 Use Node.js 22.18+ and npm. From the repository root:
 
 ```sh
+npm ci
 npm --prefix app ci
 npm --prefix app run dev -- --port 5188 --strictPort
 ```
@@ -101,7 +98,7 @@ Open [localhost:5188](http://localhost:5188/) and choose the €1,240 sample not
 
 ### Live browser OCR
 
-Put `FIREWORKS_API_KEY` in an untracked root `.env` file. Keep the key server-side. Live runs consume credits. Run these commands in separate terminals:
+Put `ANTHROPIC_API_KEY` in an untracked root `.env` file. Keep the key server-side. Live runs cost money. Run these commands in separate terminals:
 
 ```sh
 node --env-file=.env scripts/live-server.ts
@@ -115,9 +112,17 @@ Open [localhost:5188/app](http://localhost:5188/app). Check the live reading ind
 
 ### Vercel deployment
 
-`node scripts/build-vercel.mjs` builds the static site and eight functions: `/api/health`, `/api/extract`, `/api/translate-card`, `/api/photo`, `/api/case/read`, `/api/stack/classify`, `/api/stack/summarize` and `/api/stack/ask`.
+`node scripts/build-vercel.mjs` builds the static site and one function behind seven routes: `/api/health`, `/api/extract`, `/api/photo`, `/api/case/read`, `/api/stack/classify`, `/api/stack/summarize` and `/api/stack/ask`.
 
-Set `FIREWORKS_API_KEY` on the server to enable live reading. `OWLY_LIVE=0` disables it. `OWLY_RATE_PER_MIN` and `OWLY_RATE_PER_DAY` set per-visitor limits per function instance (defaults: 120 and 2,000).
+| Variable | Default | What it does |
+|---|---:|---|
+| `ANTHROPIC_API_KEY` | none | Turns live reading on. Without it the site plays the prerecorded samples. |
+| `OWLY_LIVE` | on | `0` turns live reading off. |
+| `OWLY_VISITOR_USD_PER_DAY` | 0.05 | Model spend allowed per visitor per UTC day. |
+| `OWLY_TOTAL_USD_PER_DAY` | 1 | Model spend allowed for everyone per UTC day. |
+| `OWLY_RATE_PER_MIN`, `OWLY_RATE_PER_DAY` | 120, 2000 | Requests per visitor. |
+
+The limits are counted in memory per function instance, so they slow abuse but are not exact. Set a monthly spend limit in the Anthropic Console as the hard cap.
 
 ## Verify the build
 
@@ -131,7 +136,7 @@ npm run demo:check              # Browser acceptance and demo kit; requires Play
 
 The browser acceptance checks use controlled model responses, not paid inference. To generate only the upload kit in `dist/owly-demo/`, run `npm run demo:kit`.
 
-For a **live** reader benchmark, run `node scripts/stack-benchmark.mjs` against the hosted site. This consumes inference credits. The linked reports describe commands, environments and datasets. Original phone photos for the receipt benchmark are not bundled in Git.
+For a **live** reader benchmark, run `node scripts/stack-benchmark.mjs` against the hosted site. This costs a few cents. The linked reports describe commands, environments and datasets. Original phone photos for the receipt benchmark are not bundled in Git.
 
 ## Repository map
 

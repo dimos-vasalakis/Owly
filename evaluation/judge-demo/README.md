@@ -6,7 +6,7 @@ Fill one entry per run and keep only synthetic content.
 
 `scripts/judge-acceptance.mjs` now runs **real macOS Vision OCR / mocked
 upstream**. It starts the actual loopback proxy on port 8787 with a test-only
-key and sends extraction requests only to a mock Fireworks endpoint it binds
+key and sends extraction requests only to a mock model endpoint it binds
 to loopback. Photo intake is off by default in both the dev UI and proxy.
 The default local browser build is text-only (the hosted site reads photos and PDFs in the browser). Leave port 8787 free; the harness
 opts its own proxy in and does not need a real API key. In separate terminals

@@ -1,16 +1,16 @@
 # Decision 0005: Unified notice vetting, parallel multi-receipt triage, and EN/ES/ΕΛ verdicts
 
 Date: 2026-12-17
-Status: accepted
+Status: accepted (point 3, the language toggle, was removed by [Decision 0006](0006-claude-haiku-and-english-only.md))
 Extends: [`0004-v3-case-comparison-and-reply.md`](0004-v3-case-comparison-and-reply.md)
 Decision owner: Owner (approved 2026-12-17)
 
 ## Context
 
 - Decision 0004 established the V3 bill-and-receipt comparison flow (`plainpaper.case/v1`) with synchronous invalidation and an allowlisted reconciliation reply, while preserving the V2 single-letter trust engine (IBAN mod-97, sourced phone directory, ink-anchored prompt-injection blocking, and `<50ms` deterministic `EN · ES · ΕΛ` copy switching) as a separate fallback.
-- Reviewing the V3 scope against the **Fireworks Ultra-Fast Buildathon (Indie / Open + Closed)** podium bar surfaced three structural weaknesses:
+- Reviewing the V3 scope against the original project bar surfaced three structural weaknesses:
   1. **Scope shrinkage:** A 1-bill-vs-1-receipt comparison siloed away from V2 reads as a narrow two-field diff tool rather than a complete paperwork defense system, and hides V2's proven traps and 38-letter benchmark.
-  2. **Weak Fireworks Ultra-Fast causality:** Waiting a few seconds on a single bill/receipt pair does not make ultra-low-latency inference visibly causal to the user experience.
+  2. **Weak fast-inference causality:** Waiting a few seconds on a single bill/receipt pair does not make ultra-low-latency inference visibly causal to the user experience.
   3. **Lost inclusion/accessibility hook:** Dropping `EN · ES · ΕΛ` switching from the comparison verdict weakens the caregiver/immigrant story ("helping my dad answer a final notice").
 
 ## Decision
@@ -19,7 +19,7 @@ Extend V3 with three tightly scoped podium upgrades built directly on top of the
 
 1. **Parallel multi-receipt triage ("Empty the camera roll").**
    - Allow uploading or dropping **3–5 candidate receipts/statements** against one active bill/notice in a single step, alongside single-slot replacement.
-   - Fan out `/api/case/read` in parallel with bounded concurrency (e.g. 3–4 concurrent reads, 2 Fireworks calls per document: extractor + skeptic = **6–10 parallel Fireworks Ultra-Fast calls**), then run the existing pure `compare.ts` logic on each `(bill, candidate)` pair.
+   - Fan out `/api/case/read` in parallel with bounded concurrency (e.g. 3–4 concurrent reads, 2 model calls per document: extractor + skeptic = **6–10 parallel fast model calls**), then run the existing pure `compare.ts` logic on each `(bill, candidate)` pair.
    - Classify each candidate cleanly (`match`, `conflict`, `insufficient`, `blocked`) with its exact labelled evidence and differing digit/reason (e.g., *"Right digits, wrong field"* when the bill reference appears only as a bank transaction ID, or *"Cropped / missing reference"*).
    - Only a uniquely verified matching candidate unlocks the allowlisted reconciliation reply. Replacing, removing, or deselecting the active matching candidate still triggers **synchronous invalidation** immediately—revoking draft and approval before any new model call finishes.
 
@@ -43,7 +43,7 @@ Extend V3 with three tightly scoped podium upgrades built directly on top of the
 ## Consequences
 
 - Creates dedicated engine/logic work (**#17**: parallel multi-receipt triage state/fan-out + deterministic `EN · ES · ΕΛ` comparison copy) cleanly separated from unified UI wiring (**#10**).
-- Live evaluation (**#11**) adds a measured **parallel vs. sequential stack timing** (3–5 receipts) alongside the held-out 24-pair benchmark to provide real Fireworks Ultra-Fast causality receipts.
+- Live evaluation (**#11**) adds a measured **parallel vs. sequential stack timing** (3–5 receipts) alongside the held-out 24-pair benchmark to provide real fast-inference causality receipts.
 - [PITCH.md](../PITCH.md), [FINAL-SPRINT.md](../FINAL-SPRINT.md), [PRODUCT-SPEC.md](../PRODUCT-SPEC.md), [V3-CASE-INVESTIGATION-PLAN.md](../V3-CASE-INVESTIGATION-PLAN.md), and [SUBMISSION-DRAFT.md](../SUBMISSION-DRAFT.md) are updated to reflect the unified target while strictly separating shipped baseline from pending upgrades.
 
 ## Verification

@@ -1,11 +1,10 @@
 # Document reader benchmark (live)
 
-Measured 2026-12-18 on meetowly.com with `node scripts/stack-benchmark.mjs`:
-real Fireworks calls (`model=auto`), the deployed site, headless Chromium on an
+Measured 2026-12-25 with `node scripts/stack-benchmark.mjs` against a local
+copy of the hosted build: real Claude Haiku 5.5 calls, headless Chromium on an
 M-series Mac (10 cores). Each run is a fresh browser, as a first visit, so
-photo and scanned-page runs include the one-time OCR download (about 10 MB).
-Raw results: [`stack-benchmark.json`](stack-benchmark.json); the earlier,
-pre-fix runs: [`stack-benchmark-before-fix.json`](stack-benchmark-before-fix.json).
+photo and scanned-page runs include loading the OCR files (about 10 MB, from
+the same machine here). Raw results: [`stack-benchmark.json`](stack-benchmark.json).
 
 ## What is scored
 
@@ -24,36 +23,32 @@ For every run, what lands on the screen:
 
 | Input | Notice found | Wrong receipt offers | Scam flagged | Median wall time (range) | Median cost |
 |---|---|---|---|---|---|
-| 30-page PDF, payment notice on page 17 (text layer) | 5/5 | 0 | — | 8.5 s (7.8–18.4 s) | $0.0210 |
-| Same PDF with page 17 a scanned image (browser OCR) | 5/5 | 0 | — | 14.2 s (12.1–17.8 s) | $0.0178 |
-| 24-page household bundle: notice p9, parcel scam p16, receipt p19 | 5/5 | 0 | 5/5 | 9.6 s (8.8–11.1 s) | $0.0286 |
-| 5 phone photos: payment notice, appeal notice, 3 fillers | 5/5 | 0 | — | 32.8 s (27.0–35.3 s) | $0.0098 |
-| Pasted invoice email (one document) | 5/5 | n/a | — | 5.3 s (4.3–6.3 s) | $0.0055 (3 runs) |
+| 30-page PDF, payment notice on page 17 (text layer) | 5/5 | 0 | — | 11.6 s (11.0–11.8 s) | $0.0086 |
+| Same PDF with page 17 a scanned image (browser OCR) | 5/5 | 0 | — | 17.2 s (14.1–19.0 s) | $0.0084 |
+| 24-page household bundle: notice p9, parcel scam p16, receipt p19 | 5/5 | 0 | 5/5 | 13.3 s (13.3–13.8 s) | $0.0105 |
+| 5 phone photos: payment notice, appeal notice, 3 fillers | 5/5 | 0 | — | 16.9 s (14.4–17.0 s) | $0.0036 |
+| Pasted invoice email (one document) | 5/5 | n/a | — | 8.1 s (5.1–8.6 s) | $0.0011 (4 runs) |
 | **All** | **25/25** | **0 in 20** | **5/5** | | |
 
-No false scams in any run. The bundle was split into 12 documents in 4 runs
-and 9 in one. The script read no cost on 2 of the 5 invoice pages, so that
-median is of 3.
+No false scams in any run. The bundle was split into 9 documents in 3 runs and
+8 in 2 (the insurance letter and its summary were sometimes one document). The
+script read no cost on 1 of the 5 invoice pages, so that median is of 4.
 
 ## Reading the timings
 
 - The machine was busy throughout: the 1-minute load average recorded with
-  each run was 5.6–13.4 on 10 cores (in the JSON). The three text inputs ran
-  as parallel processes; the two OCR inputs ran alone, one after the other.
+  each run was 4.7–18.2 on 10 cores (in the JSON), with other benchmarks
+  running at the same time.
 - **Text inputs** (text-layer PDFs, the bundle, pasted text) do little work on
-  the device; most of their time is model calls. Still, the 30-page PDF ranged
-  7.8–18.4 s.
-- **OCR inputs** (scanned pages, photos) are bound by the device. In the
-  pre-fix runs, measured alone, the photo stack took 10.0–11.5 s (3 runs) and
-  the scanned PDF 8.5–9.5 s (5 runs); see the before-fix JSON. A phone will be
-  slower.
-- Running two OCR inputs at once on one machine roughly doubled their times
-  and once stalled a run past 90 s, so OCR inputs were measured one at a time.
+  the device; most of their time is model calls.
+- **OCR inputs** (scanned pages, photos) are bound by the device. They ran one
+  after the other, next to the invoice runs. A phone will be slower.
+- The site was local, so page and file loading is faster than over a network.
 
 ## What the benchmark found and fixed
 
-The first run (before PR #37) found the pasted invoice in **4 of 5** runs
-(before-fix JSON). In the miss, Owly's own amount check rejected a correct
+An earlier run, on another model (before PR #37), found the pasted invoice in
+**4 of 5** runs ([before-fix JSON](stack-benchmark-before-fix.json)). In the miss, Owly's own amount check rejected a correct
 card: the model wrote the late fee as "$17.00 (5%)" (read as 17,005) or "5%"
 (percentages were never collected from the letter), and a rejected card never
 offers the receipt check. Sending the invoice straight to the live extractor
@@ -68,8 +63,6 @@ value must be printed in the letter, with no other digits left over.
   consistent on these, not how it does on paperwork in general.
 - Pass and fail are read from the screen, not judged by a person; summaries
   and risk reasons are not scored.
-- `model=auto`: the routed models were not recorded per run (the site showed
-  `deepseek-v4p1-flash-1214-ultrafast` and `glm-5p3` on the bundle).
 - One machine, one network, one day.
 
 ## Reproduce
@@ -80,4 +73,5 @@ node scripts/stack-benchmark.mjs --only scanned30 --json /tmp/sb-b.json
 node scripts/stack-benchmark.mjs --only photos --json /tmp/sb-c.json
 ```
 
-About 25 live runs at $0.005–0.03 each.
+About 25 live runs at $0.001–0.011 each. Without `--base` it measures
+meetowly.com, where the daily visitor limit stops it after about five bundles.

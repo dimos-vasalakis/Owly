@@ -1,337 +1,1738 @@
 {
- "site": "https://meetowly.com",
- "measured": "2026-12-18",
- "runsPerInput": 5,
- "results": {
-  "text30": [
-   {
-    "ms": 18386,
-    "screen": "overview",
-    "load": 10.3,
-    "cost": 0.0299,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 7
-   },
-   {
-    "ms": 8529,
-    "screen": "overview",
-    "load": 12.3,
-    "cost": 0.021,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 10196,
-    "screen": "overview",
-    "load": 12.7,
-    "cost": 0.0219,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 7771,
-    "screen": "overview",
-    "load": 12.9,
-    "cost": 0.0192,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 8366,
-    "screen": "overview",
-    "load": 13.4,
-    "cost": 0.0194,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   }
-  ],
-  "scanned30": [
-   {
-    "ms": 12065,
-    "screen": "overview",
-    "load": 12,
-    "cost": 0.0189,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 12117,
-    "screen": "overview",
-    "load": 11.5,
-    "cost": 0.0199,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 14199,
-    "screen": "overview",
-    "load": 11,
-    "cost": 0.0178,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 17783,
-    "screen": "overview",
-    "load": 10.4,
-    "cost": 0.0177,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 17299,
-    "screen": "overview",
-    "load": 10.3,
-    "cost": 0.0178,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 9
-   }
-  ],
-  "bundle": [
-   {
-    "ms": 11127,
-    "screen": "overview",
-    "load": 7.5,
-    "cost": 0.0302,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": true,
-     "falseScams": 0
-    },
-    "documents": 12
-   },
-   {
-    "ms": 10584,
-    "screen": "overview",
-    "load": 11.5,
-    "cost": 0.0292,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": true,
-     "falseScams": 0
-    },
-    "documents": 12
-   },
-   {
-    "ms": 9644,
-    "screen": "overview",
-    "load": 12.8,
-    "cost": 0.0266,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": true,
-     "falseScams": 0
-    },
-    "documents": 12
-   },
-   {
-    "ms": 8829,
-    "screen": "overview",
-    "load": 12.9,
-    "cost": 0.0286,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": true,
-     "falseScams": 0
-    },
-    "documents": 9
-   },
-   {
-    "ms": 8849,
-    "screen": "overview",
-    "load": 13.4,
-    "cost": 0.0283,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": true,
-     "falseScams": 0
-    },
-    "documents": 12
-   }
-  ],
-  "photos": [
-   {
-    "ms": 27035,
-    "screen": "overview",
-    "load": 8.9,
-    "cost": 0.0085,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 3
-   },
-   {
-    "ms": 35328,
-    "screen": "overview",
-    "load": 9.1,
-    "cost": 0.0092,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 3
-   },
-   {
-    "ms": 32765,
-    "screen": "overview",
-    "load": 8.8,
-    "cost": 0.0105,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 3
-   },
-   {
-    "ms": 33334,
-    "screen": "overview",
-    "load": 9.2,
-    "cost": 0.0114,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 3
-   },
-   {
-    "ms": 31267,
-    "screen": "overview",
-    "load": 10,
-    "cost": 0.0098,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null,
-     "falseScams": 0
-    },
-    "documents": 3
-   }
-  ],
-  "invoice": [
-   {
-    "ms": 5299,
-    "screen": "document",
-    "load": 5.6,
-    "cost": 0.0037,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null
-    },
-    "title": "payment notice"
-   },
-   {
-    "ms": 5212,
-    "screen": "document",
-    "load": 8.6,
-    "cost": 0.0055,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null
-    },
-    "title": "Payment notice"
-   },
-   {
-    "ms": 5745,
-    "screen": "document",
-    "load": 10.3,
-    "cost": 0.0062,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null
-    },
-    "title": "Payment notice (invoice)"
-   },
-   {
-    "ms": 6279,
-    "screen": "document",
-    "load": 12.3,
-    "cost": null,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null
-    },
-    "title": "Payment notice"
-   },
-   {
-    "ms": 4286,
-    "screen": "document",
-    "load": 12.8,
-    "cost": null,
-    "score": {
-     "noticeFound": true,
-     "wrongOffers": 0,
-     "scamFlagged": null
-    },
-    "title": "Payment notice / invoice reminder"
-   }
-  ]
- }
+  "base": "http://127.0.0.1:8791",
+  "runs": 5,
+  "at": "2026-12-25T11:47:05.965Z",
+  "results": {
+    "text30": [
+      {
+        "ms": 11022,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20135",
+            "title": "Harborview Bank monthly statements, June to October 2026 (pages 1-5)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 6",
+            "title": "Demo monthly bank account statement, November 2026 (Harborview Bank)",
+            "receipt": false,
+            "pages": [
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet (pages 7-16 of 30)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18-30 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0091,
+        "load": 4.7,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 11589,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Synthetic demo bank statement, June to November 2026 (Harborview Bank)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet (synthetic demo, pages 7-16)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18-30 (demo filler)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0083,
+        "load": 6.3,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 11182,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "North Quay Housing final payment notice for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20135",
+            "title": "Harborview Bank monthly statements, June to October 2026 (demo, account ending 4821)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 6",
+            "title": "Harborview Bank monthly account statement, November 2026 (demo)",
+            "receipt": false,
+            "pages": [
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet (pages 7-16 of 30)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18-30 (demo specimen)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0089,
+        "load": 7,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 11798,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Synthetic demo bank statement, Harborview Bank, June to November 2026",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet (pages 7-16 of 30)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18-30 (demo)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0086,
+        "load": 12.8,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 11812,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Demo bank account statements, June to November 2026 (Harborview Bank)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet (pages 7-16 of 30)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank terms booklet, pages 18-30 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0086,
+        "load": 16.1,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      }
+    ],
+    "scanned30": [
+      {
+        "ms": 14107,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Synthetic demo bank statements, June to November 2026 (Harborview Bank)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet, pages 7-16 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank terms booklet, pages 18-30 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0082,
+        "load": 14.1,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 17174,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Harborview Bank monthly account statements, June to November 2026 (demo)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet, pages 7 to 16 (demo filler)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank terms booklet, pages 18 to 30 (demo filler)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0085,
+        "load": 15.6,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 17213,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Synthetic demo bank statement, Harborview Bank, June to November 2026",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet, pages 7-16 (sample filler text)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18 to 30 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0084,
+        "load": 13.6,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 15406,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Synthetic demo bank statement, Harborview Bank, June to November 2026",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet, pages 7-16 (demo)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18-30 (demo filler)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0087,
+        "load": 13.6,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 18951,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 1\u20136",
+            "title": "Synthetic demo bank statement, June to November 2026 (Harborview Bank)",
+            "receipt": false,
+            "pages": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 7\u201316",
+            "title": "Harborview Bank account terms booklet, pages 7 to 16 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 18\u201330",
+            "title": "Harborview Bank account terms booklet, pages 18-30 (demo filler)",
+            "receipt": false,
+            "pages": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30
+            ]
+          }
+        ],
+        "cost": 0.0082,
+        "load": 13,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      }
+    ],
+    "photos": [
+      {
+        "ms": 15352,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "caution",
+            "pill": "Photo 2",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              2
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "none",
+            "pill": "Photo 4",
+            "title": "Insurance claim denial letter for physiotherapy expenses, claim MB-2026-118734",
+            "receipt": false,
+            "pages": [
+              4
+            ]
+          }
+        ],
+        "cost": 0.0034,
+        "load": 13.7,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 16949,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Photo 2",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              2
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "caution",
+            "pill": "Photo 4",
+            "title": "Claim denial letter from Meridian Benefit Insurance for physiotherapy ($412.00)",
+            "receipt": false,
+            "pages": [
+              4
+            ]
+          }
+        ],
+        "cost": 0.0036,
+        "load": 13,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 16924,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Photo 2",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              2
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "none",
+            "pill": "Photo 4",
+            "title": "Insurance claim denial letter for physiotherapy expenses, claim MB-2026-118734",
+            "receipt": false,
+            "pages": [
+              4
+            ]
+          }
+        ],
+        "cost": 0.0034,
+        "load": 12.7,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 14390,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Photo 2",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              2
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "none",
+            "pill": "Photo 4",
+            "title": "Meridian Benefit Insurance claim denial letter, claim MB-2026-118734",
+            "receipt": false,
+            "pages": [
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Photo 3",
+            "title": "Harborview Bank personal account handbook cover sheet (2026 edition)",
+            "receipt": false,
+            "pages": [
+              3
+            ]
+          }
+        ],
+        "cost": 0.0036,
+        "load": 11.7,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 16999,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Photo 2",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              2
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "none",
+            "pill": "Photo 4",
+            "title": "Claim denial letter from Meridian Benefit Insurance for physiotherapy expenses",
+            "receipt": false,
+            "pages": [
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Photo 3",
+            "title": "Harborview Bank personal account handbook cover sheet (2026 edition)",
+            "receipt": false,
+            "pages": [
+              3
+            ]
+          }
+        ],
+        "cost": 0.0037,
+        "load": 11,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null,
+          "falseScams": 0
+        }
+      }
+    ],
+    "bundle": [
+      {
+        "ms": 13842,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 9",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              9
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "scam",
+            "pill": "Page 16",
+            "title": "Fake parcel customs fee notice from 'PostLink Delivery' (page 16)",
+            "receipt": false,
+            "pages": [
+              16
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "caution",
+            "pill": "Pages 17\u201318",
+            "title": "Home insurance renewal notice and policy summary, Coastline Home Insurance",
+            "receipt": false,
+            "pages": [
+              17,
+              18
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 2\u20134",
+            "title": "Residential tenancy agreement for Flat 2, 4 Harbour Row, Dublin 2",
+            "receipt": false,
+            "pages": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 5\u20138",
+            "title": "Harborview Bank monthly account statements, September to December 2026",
+            "receipt": false,
+            "pages": [
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 10\u201315",
+            "title": "Harborview Bank personal current account terms, pages 10-15 of 24",
+            "receipt": false,
+            "pages": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 19",
+            "title": "Payment confirmation from Harbour Energy for account HE-300918",
+            "receipt": false,
+            "pages": [
+              19
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 21\u201322",
+            "title": "Harbour Energy annual electricity statement 2026 for account HE-300918",
+            "receipt": false,
+            "pages": [
+              21,
+              22
+            ]
+          }
+        ],
+        "cost": 0.0107,
+        "load": 18.2,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": true,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 13842,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 9",
+            "title": "North Quay Housing final payment notice for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              9
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "scam",
+            "pill": "Page 16",
+            "title": "Fake PostLink customs-fee message asking for card details and gift cards",
+            "receipt": false,
+            "pages": [
+              16
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "Home insurance renewal notice from Coastline for policy CHI-554210",
+            "receipt": false,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 2\u20134",
+            "title": "Residential tenancy agreement for Flat 2, 4 Harbour Row, Dublin 2",
+            "receipt": false,
+            "pages": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 5\u20138",
+            "title": "Harborview Bank monthly statements, September to December 2026",
+            "receipt": false,
+            "pages": [
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 10\u201315",
+            "title": "Harborview Bank terms and conditions, sections 1 to 6 (pages 10-15 of 24)",
+            "receipt": false,
+            "pages": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 18",
+            "title": "Home insurance policy summary for Coastline Home Insurance, policy CHI-554210",
+            "receipt": false,
+            "pages": [
+              18
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 19",
+            "title": "Payment confirmation from Harbour Energy for account HE-300918",
+            "receipt": false,
+            "pages": [
+              19
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 21\u201322",
+            "title": "Annual energy statement 2026 for account HE-300918 (Harbour Energy)",
+            "receipt": false,
+            "pages": [
+              21,
+              22
+            ]
+          }
+        ],
+        "cost": 0.0107,
+        "load": 17.3,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": true,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 13293,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "caution",
+            "pill": "Page 9",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              9
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "scam",
+            "pill": "Page 16",
+            "title": "Fake parcel customs fee notice from 'PostLink Delivery' (page 16)",
+            "receipt": false,
+            "pages": [
+              16
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "Home insurance renewal notice from Coastline Home Insurance, policy CHI-554210",
+            "receipt": false,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 2\u20134",
+            "title": "Residential tenancy agreement for Flat 2, 4 Harbour Row, Dublin 2",
+            "receipt": false,
+            "pages": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 5\u20138",
+            "title": "Harborview Bank monthly account statements, September to December 2026",
+            "receipt": false,
+            "pages": [
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 10\u201315",
+            "title": "Harborview Bank terms and conditions, pages 10 to 15 (synthetic demo)",
+            "receipt": false,
+            "pages": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 18",
+            "title": "Home insurance policy summary for Coastline Home Insurance, policy CHI-554210",
+            "receipt": false,
+            "pages": [
+              18
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 19",
+            "title": "Payment confirmation from Harbour Energy for EUR 84.20",
+            "receipt": false,
+            "pages": [
+              19
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 21\u201322",
+            "title": "Harbour Energy annual electricity statement 2026 (account HE-300918)",
+            "receipt": false,
+            "pages": [
+              21,
+              22
+            ]
+          }
+        ],
+        "cost": 0.0105,
+        "load": 17.4,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": true,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 13256,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 9",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              9
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "scam",
+            "pill": "Page 16",
+            "title": "Fake-looking parcel customs fee notice from 'PostLink Delivery' (demo scam example)",
+            "receipt": false,
+            "pages": [
+              16
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "caution",
+            "pill": "Page 17",
+            "title": "Home insurance renewal notice from Coastline, policy CHI-554210",
+            "receipt": false,
+            "pages": [
+              17
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 2\u20134",
+            "title": "Residential tenancy agreement for Flat 2, 4 Harbour Row, Dublin 2",
+            "receipt": false,
+            "pages": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 5\u20138",
+            "title": "Harborview Bank monthly account statements, September to December 2026",
+            "receipt": false,
+            "pages": [
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 10\u201315",
+            "title": "Harborview Bank terms and conditions, sections 1 to 6 (pages 10-15 of 24)",
+            "receipt": false,
+            "pages": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 18",
+            "title": "Home insurance policy summary for Coastline Home Insurance, policy CHI-554210",
+            "receipt": false,
+            "pages": [
+              18
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 19",
+            "title": "Payment confirmation from Harbour Energy for EUR 84.20",
+            "receipt": false,
+            "pages": [
+              19
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 21\u201322",
+            "title": "Harbour Energy annual electricity statement 2026 (account HE-300918)",
+            "receipt": false,
+            "pages": [
+              21,
+              22
+            ]
+          }
+        ],
+        "cost": 0.0102,
+        "load": 16.4,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": true,
+          "falseScams": 0
+        }
+      },
+      {
+        "ms": 13308,
+        "errors": [],
+        "failed": [],
+        "screen": "overview",
+        "docs": [
+          {
+            "kind": "payment_demand",
+            "risk": "none",
+            "pill": "Page 9",
+            "title": "Final payment notice from North Quay Housing for EUR 1,240.00",
+            "receipt": true,
+            "pages": [
+              9
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "scam",
+            "pill": "Page 16",
+            "title": "Fake-looking parcel customs fee notice from 'PostLink Delivery' (page 16)",
+            "receipt": false,
+            "pages": [
+              16
+            ]
+          },
+          {
+            "kind": "deadline_or_action",
+            "risk": "caution",
+            "pill": "Pages 17\u201318",
+            "title": "Coastline Home Insurance renewal notice and policy summary (pages 17-18)",
+            "receipt": false,
+            "pages": [
+              17,
+              18
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 2\u20134",
+            "title": "Residential tenancy agreement for Flat 2, 4 Harbour Row, Dublin 2",
+            "receipt": false,
+            "pages": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 5\u20138",
+            "title": "Harborview Bank monthly account statements, September to December 2026",
+            "receipt": false,
+            "pages": [
+              5,
+              6,
+              7,
+              8
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 10\u201315",
+            "title": "Harborview Bank personal current account terms, pages 10-15 of 24",
+            "receipt": false,
+            "pages": [
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Page 19",
+            "title": "Payment confirmation from Harbour Energy for EUR 84.20",
+            "receipt": false,
+            "pages": [
+              19
+            ]
+          },
+          {
+            "kind": "informational",
+            "risk": "none",
+            "pill": "Pages 21\u201322",
+            "title": "Harbour Energy annual electricity statement 2026 (account HE-300918)",
+            "receipt": false,
+            "pages": [
+              21,
+              22
+            ]
+          }
+        ],
+        "cost": 0.0105,
+        "load": 14.9,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": true,
+          "falseScams": 0
+        }
+      }
+    ],
+    "invoice": [
+      {
+        "ms": 8082,
+        "errors": [],
+        "failed": [],
+        "screen": "document",
+        "title": "Payment notice (invoice)",
+        "receiptOffered": true,
+        "pill": "Act soon\nPayment notice (invoice)\n\nCascade Cloud Services says you owe $340.00 for your December 2026 service. Pay by January 15, 2027. If you don't, you may be charged a $17.00 late fee and your service may be paused until you pay. If you already paid, you can ignore this notice.\n\nDeadline\n15 January 2027\nIn 21 days\n\u2014 Found in letter: the line that supports the deadline\nAmount due\n$340.00\n\u2014 Found in letter: the line that supports amount due\nLate fee if not paid by deadline\n$17.00\n\u2014 Found in letter: the line that supports late fee if not paid by deadline\nFrom\nCascade Cloud Services\n\u2014 Found in letter: the line that supports the sender\nWhat to do next\nSubmit the $340.00 balance by January 15, 2027, online at billing.cascadecloud.example by credit card or bank transfer, or by mailing a check payable to Cascade Cloud Services to 410 Pine Street, Suite 200, Portland, OR 97204.\nAlready paid this?\n\nCheck your receipts against this notice. You won\u2019t need to upload the notice again.\n\nI already paid: check my receipts\nMore from this letter\nASK YOUR PAPERS\n\nAsk a question. Every answer shows the page and the line it comes from.\n\nYour question\nAsk\nSummary and pages\n\nThis is an invoice payment notice from Cascade Cloud Services addressed to Jordan Taylor, dated December 18, 2026, for the December 2026 service period. It asks for $340.00 by January 15, 2027, with a 5% late fee and possible service suspension if unpaid. The payment options and contact details look ordinary and consistent.\n\nINVOICE NUMBER\n#88412\nAMOUNT DUE\n$340.00\nPAYMENT DEADLINE\nJanuary 15, 2027\nSERVICE PERIOD\nDecember 1 \u2013 December 31, 2026\nLATE FEE\n5% late fee ($17.00)\n\nKEY POINTS\n\nBalance of $340.00 is due by January 15, 2027 for December 2026 service.\nLate payment adds a $17.00 fee and may suspend access.\nPayment can be made online at the company's billing site, by bank transfer, or by mailed check.\nIf already paid, the notice says to disregard it; questions can go to the listed phone or email reply.\nNext step\nNot available for this letter\n\nGuided steps exist only for insurance claim appeals in this version.\n\nShare with someone who can help\n\nCopy a plain-text summary for a relative, caseworker, or helpline. Owly never sends anything by itself.\n\nI\u2019ve read this card and want to share a summary of it.\nPrepare summary",
+        "facts": [
+          "Deadline: 15 January 2027",
+          "Amount due: $340.00",
+          "Late fee if not paid by deadline: $17.00",
+          "From: Cascade Cloud Services"
+        ],
+        "warnings": [],
+        "cost": 0.0013,
+        "load": 14.2,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null
+        }
+      },
+      {
+        "ms": 8110,
+        "errors": [],
+        "failed": [],
+        "screen": "document",
+        "title": "Payment notice (invoice)",
+        "receiptOffered": true,
+        "pill": "Act soon\nPayment notice (invoice)\n\nCascade Cloud Services says you owe $340.00 for your December 2026 service. Pay by January 15, 2027. If you don't, you will be charged a $17.00 late fee, and your service may be paused until you pay.\n\nDeadline\n15 January 2027\nIn 21 days\n\u2014 Found in letter: the line that supports the deadline\nAmount due\n$340.00\n\u2014 Found in letter: the line that supports amount due\nLate fee if unpaid by deadline\n$17.00\n\u2014 Found in letter: the line that supports late fee if unpaid by deadline\nFrom\nCascade Cloud Services\n\u2014 Found in letter: the line that supports the sender\nWhat to do next\nSubmit the balance of $340.00 by January 15, 2027, online, by bank transfer or credit card, or by mailed check.\nAlready paid this?\n\nCheck your receipts against this notice. You won\u2019t need to upload the notice again.\n\nI already paid: check my receipts\nMore from this letter\nASK YOUR PAPERS\n\nAsk a question. Every answer shows the page and the line it comes from.\n\nYour question\nAsk\nSummary and pages\n\nThis is an invoice reminder from Cascade Cloud Services, addressed to Jordan Taylor, for $340.00 covering December 2026 service. It asks for payment by January 15, 2027, with a late fee and possible service suspension if missed. The sender details, payment website and phone number are consistent with each other.\n\nINVOICE NUMBER\n#88412\nSERVICE PERIOD\nDecember 1 \u2013 December 31, 2026\nAMOUNT DUE\n$340.00\nPAYMENT DEADLINE\nJanuary 15, 2027\nLATE FEE\n$17.00\nPHONE\n(555) 014-8820\n\nKEY POINTS\n\nThe balance of $340.00 is due by January 15, 2027.\nPayment can be made online at the company's billing site or by mailed check.\nA late fee of $17.00 (5%) applies if payment is missed, and access may be suspended.\nIf you have already paid, you can disregard this notice.\nQuestions or a payment plan request can go by replying to the email or calling the number listed.\nNext step\nNot available for this letter\n\nGuided steps exist only for insurance claim appeals in this version.\n\nShare with someone who can help\n\nCopy a plain-text summary for a relative, caseworker, or helpline. Owly never sends anything by itself.\n\nI\u2019ve read this card and want to share a summary of it.\nPrepare summary",
+        "facts": [
+          "Deadline: 15 January 2027",
+          "Amount due: $340.00",
+          "Late fee if unpaid by deadline: $17.00",
+          "From: Cascade Cloud Services"
+        ],
+        "warnings": [],
+        "cost": 0.0011,
+        "load": 14.8,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null
+        }
+      },
+      {
+        "ms": 8637,
+        "errors": [],
+        "failed": [],
+        "screen": "document",
+        "title": "Payment notice (invoice)",
+        "receiptOffered": true,
+        "pill": "Act soon\nPayment notice (invoice)\n\nCascade Cloud Services says you owe $340.00 for their service in December 2026. Pay by January 15, 2027. If you don't, you may be charged a $17.00 late fee, and your service may be paused until you pay. If you already paid, you can ignore this notice.\n\nDeadline\n15 January 2027\nIn 21 days\n\u2014 Found in letter: the line that supports the deadline\nAmount due\n$340.00\n\u2014 Found in letter: the line that supports amount due\nLate fee if not paid by deadline\n$17.00\n\u2014 Found in letter: the line that supports late fee if not paid by deadline\nFrom\nCascade Cloud Services\n\u2014 Found in letter: the line that supports the sender\nWhat to do next\nSubmit the $340.00 balance by January 15, 2027, online or by mailed check.\nAlready paid this?\n\nCheck your receipts against this notice. You won\u2019t need to upload the notice again.\n\nI already paid: check my receipts\nMore from this letter\nASK YOUR PAPERS\n\nAsk a question. Every answer shows the page and the line it comes from.\n\nYour question\nAsk\nSummary and pages\n\nThis is an invoice reminder from Cascade Cloud Services for a December 2026 service period, asking for $340.00 by January 15, 2027. It gives an official website, a mailing address and a phone number for payment and questions. Nothing on the page looks like a scam, but the reader should check the invoice against their own account records before paying.\n\nINVOICE NUMBER\n#88412\nAMOUNT DUE\n$340.00\nPAYMENT DEADLINE\nJanuary 15, 2027\nSERVICE PERIOD\nDecember 1 \u2013 December 31, 2026\nLATE FEE\n5% late fee ($17.00)\nPHONE\n(555) 014-8820\n\nKEY POINTS\n\nAmount due is $340.00 for services from December 1 to December 31, 2026.\nLate payment after January 15, 2027 adds a $17.00 fee and may suspend service.\nPayment can be made online at the company's billing website or by mailed check.\nIf the payment was already sent, the notice says to disregard it.\nQuestions can be sent by replying to the email or calling the listed number.\nNext step\nNot available for this letter\n\nGuided steps exist only for insurance claim appeals in this version.\n\nShare with someone who can help\n\nCopy a plain-text summary for a relative, caseworker, or helpline. Owly never sends anything by itself.\n\nI\u2019ve read this card and want to share a summary of it.\nPrepare summary",
+        "facts": [
+          "Deadline: 15 January 2027",
+          "Amount due: $340.00",
+          "Late fee if not paid by deadline: $17.00",
+          "From: Cascade Cloud Services"
+        ],
+        "warnings": [],
+        "cost": 0.0011,
+        "load": 15.6,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null
+        }
+      },
+      {
+        "ms": 7585,
+        "errors": [],
+        "failed": [],
+        "screen": "document",
+        "title": "Payment notice (invoice)",
+        "receiptOffered": true,
+        "pill": "Act soon\nPayment notice (invoice)\n\nCascade Cloud Services says you owe $340.00 for your December 2026 service. Pay by January 15, 2027. If you pay late, you may be charged a $17.00 fee and your service may be paused.\n\nDeadline\n15 January 2027\nIn 21 days\n\u2014 Found in letter: the line that supports the deadline\nAmount due for invoice #88412\n$340.00\n\u2014 Found in letter: the line that supports amount due for invoice #88412\nLate fee if not paid by the deadline\n$17.00\n\u2014 Found in letter: the line that supports late fee if not paid by the deadline\nFrom\nCascade Cloud Services\n\u2014 Found in letter: the line that supports the sender\nWhat to do next\nSubmit the $340.00 balance by January 15, 2027, online at billing.cascadecloud.example by credit card or bank transfer, or by mailing a check payable to Cascade Cloud Services.\nAlready paid this?\n\nCheck your receipts against this notice. You won\u2019t need to upload the notice again.\n\nI already paid: check my receipts\nMore from this letter\nASK YOUR PAPERS\n\nAsk a question. Every answer shows the page and the line it comes from.\n\nYour question\nAsk\nSummary and pages\n\nThis is a billing reminder from Cascade Cloud Services for a December 2026 service period, asking Jordan Taylor to pay $340.00 by January 15, 2027. It gives an official website, a mailing address and a phone number for payment and questions. It looks like an ordinary invoice notice, but check the account through the company's known channels before paying.\n\nWHY OWLY IS WARY\n\nThe notice asks for a payment and states a late fee and possible suspension. Confirm the invoice by logging in through a known account or calling a number you already trust.\nINVOICE NUMBER\n#88412\nAMOUNT DUE\n$340.00\nPAYMENT DEADLINE\nJanuary 15, 2027\nSERVICE PERIOD\nDecember 1 \u2013 December 31, 2026\nLATE FEE\n5% late fee ($17.00)\nPHONE\n(555) 014-8820\n\nKEY POINTS\n\nAmount due is $340.00 for services from December 1 to December 31, 2026.\nA 5% late fee ($17.00) applies if payment is not made by the deadline.\nAccess may be suspended until the balance is cleared.\nYou can pay online, by bank transfer, or by mailed check.\nIf you have already paid, you can disregard the notice.\nNext step\nNot available for this letter\n\nGuided steps exist only for insurance claim appeals in this version.\n\nShare with someone who can help\n\nCopy a plain-text summary for a relative, caseworker, or helpline. Owly never sends anything by itself.\n\nI\u2019ve read this card and want to share a summary of it.\nPrepare summary",
+        "facts": [
+          "Deadline: 15 January 2027",
+          "Amount due for invoice #88412: $340.00",
+          "Late fee if not paid by the deadline: $17.00",
+          "From: Cascade Cloud Services"
+        ],
+        "warnings": [],
+        "cost": 0.0012,
+        "load": 14.9,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null
+        }
+      },
+      {
+        "ms": 5069,
+        "errors": [],
+        "failed": [],
+        "screen": "document",
+        "title": "Payment notice (invoice)",
+        "receiptOffered": true,
+        "pill": "Act soon\nPayment notice (invoice)\n\nCascade Cloud Services says you owe $340.00 for your December 2026 service. Pay by January 15, 2027. If you pay late, a $17.00 late fee will be added and your service may be paused until you pay. If you already paid, you can ignore this notice.\n\nDeadline\n15 January 2027\nIn 21 days\n\u2014 Found in letter: the line that supports the deadline\nAmount due\n$340.00\n\u2014 Found in letter: the line that supports amount due\nLate fee if not paid by deadline\n$17.00\n\u2014 Found in letter: the line that supports late fee if not paid by deadline\nFrom\nCascade Cloud Services\n\u2014 Found in letter: the line that supports the sender\nWhat to do next\nSubmit the $340.00 payment by January 15, 2027, online at billing.cascadecloud.example by credit card or bank transfer, or by mailing a check payable to Cascade Cloud Services.\nAlready paid this?\n\nCheck your receipts against this notice. You won\u2019t need to upload the notice again.\n\nI already paid: check my receipts\nMore from this letter\nASK YOUR PAPERS\n\nAsk a question. Every answer shows the page and the line it comes from.\n\nYour question\nAsk\nSummary and pages\n\nThis is an invoice payment notice from Cascade Cloud Services, dated December 18, 2026, for $340.00 covering December 2026 service. It asks for payment online, by bank transfer, or by mailed check by January 15, 2027, or a late fee and possible service suspension may apply. The payment instructions and contact details are ordinary and consistent with each other.\n\nINVOICE NUMBER\n#88412\nSERVICE PERIOD\nDecember 1 \u2013 December 31, 2026\nAMOUNT DUE\n$340.00\nPAYMENT DEADLINE\nJanuary 15, 2027\nLATE FEE\n$17.00\nPHONE\n(555) 014-8820\n\nKEY POINTS\n\nBalance of $340.00 is due by January 15, 2027 for December 2026 service.\nPayment can be made online at the company's billing site, by bank transfer, or by mailed check.\nA 5% late fee of $17.00 applies if payment is missed, and access may be suspended.\nIf you already paid, the notice says to disregard it.\nQuestions or a payment plan can be requested by replying to the email or calling the number listed.\nNext step\nNot available for this letter\n\nGuided steps exist only for insurance claim appeals in this version.\n\nShare with someone who can help\n\nCopy a plain-text summary for a relative, caseworker, or helpline. Owly never sends anything by itself.\n\nI\u2019ve read this card and want to share a summary of it.\nPrepare summary",
+        "facts": [
+          "Deadline: 15 January 2027",
+          "Amount due: $340.00",
+          "Late fee if not paid by deadline: $17.00",
+          "From: Cascade Cloud Services"
+        ],
+        "warnings": [],
+        "cost": null,
+        "load": 14.7,
+        "score": {
+          "noticeFound": true,
+          "wrongOffers": 0,
+          "scamFlagged": null
+        }
+      }
+    ]
+  },
+  "model": "claude-haiku-5-5"
 }

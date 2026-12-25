@@ -50,7 +50,7 @@ node --test tests/case-benchmark.test.ts
 # 2. Validate the 24-pair manifest without running any models
 node scripts/case-benchmark.ts
 
-# 3. Run full offline dry-run (stubbed OCR + Fireworks) without writing files
+# 3. Run full offline dry-run (stubbed OCR + model) without writing files
 node scripts/case-benchmark.ts --offline --no-write
 
 # 4. Run full offline dry-run and write report to evaluation/cases/offline-latest.md
@@ -59,7 +59,7 @@ node scripts/case-benchmark.ts --offline
 
 ### Owner-Approved Live Runs (Explicit Opt-In Only)
 
-Live runs require **both** `--live` and `--confirm-live`, a valid `FIREWORKS_API_KEY`, macOS Vision OCR (on macOS), and an explicit budget ceiling (`--max-budget-usd`, default `0.50`):
+Live runs require **both** `--live` and `--confirm-live`, a valid `ANTHROPIC_API_KEY`, macOS Vision OCR (on macOS), and an explicit budget ceiling (`--max-budget-usd`, default `0.50`):
 
 ```sh
 # Requires explicit owner clearance before running:

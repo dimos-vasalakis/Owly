@@ -1,6 +1,6 @@
 # Contributing
 
-This is a hackathon build repository. Speed matters, but evidence and safety matter more.
+Evidence and safety matter more than speed.
 
 Read the full working agreement: [`docs/TEAM-WORKFLOW.md`](docs/TEAM-WORKFLOW.md).
 

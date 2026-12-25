@@ -76,7 +76,6 @@ Every PR must answer:
 3. evidence type: live, mock, unit, manual, screenshot, or none;
 4. failure behavior;
 5. remaining limitation;
-6. Nexus usage connection, if any.
 
 Size guidance:
 
@@ -87,7 +86,7 @@ Size guidance:
 PR title format:
 
 ```text
-[Runtime] Fix Nexus Auto extraction
+[Runtime] Fix live extraction
 [Frontend] Add evidence highlight flow
 [Eval] Add live cost matrix
 [Docs] Prepare submission copy
@@ -108,7 +107,7 @@ Use precise evidence labels:
 
 | Label | Meaning |
 |---|---|
-| `live` | real Fireworks/Nexus/API/runtime call |
+| `live` | real model/API/runtime call |
 | `mock` | deterministic fixture/local simulation |
 | `unit` | automated unit/contract test |
 | `manual` | human-run browser/accessibility check |
@@ -173,7 +172,7 @@ The scoped workflow is stretch. If it threatens the core, cut it.
 ## 9. Demo rules
 
 Event requirement: the demo video must explain the problem, run the project on
-screen with a real input, and show a specific way Nexus was used. Video length,
+screen with a real input. Video length,
 presenter rules, languages, and captions are pending.
 
 Our choices (not event rules):
@@ -198,7 +197,6 @@ Doing:
 Blocked:
 PRs:
 Evidence produced:
-Nexus usage generated: yes/no/not yet
 ```
 
 Short is fine. Missing updates create hidden collision risk.
@@ -211,7 +209,7 @@ Before editing these shared files, check open PRs:
 - `docs/DEMO-SCRIPT.md`
 - `app/src/App.tsx`
 - `app/src/lib/contract.ts`
-- `scripts/fireworks-extract.ts`
+- `scripts/extract.ts`
 - `scripts/evaluate.ts`
 
 If overlap exists, coordinate in the relevant issue. Do not race silently.

@@ -504,6 +504,7 @@ body:has(main[data-view='result']) .topbar-inner {
 }
 
 .verdict {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: var(--s-6);
   max-width: 38rem;
@@ -986,6 +987,7 @@ button.trap-btn:hover {
 
 .letter-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-2);
 }

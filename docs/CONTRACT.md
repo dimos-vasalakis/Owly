@@ -114,69 +114,10 @@ injectionSpans: { excerpt; start; end; pattern; bounds? }[]
   issuer outside the letter; otherwise a directory name printed in the letterhead (first two non-empty lines) of
   `app/src/lib/reference/public-directory.ts` is used. A match never
   authenticates a letter.
-- Env: `FIREWORKS_SKEPTIC_MODEL` (default: extractor model),
-  `FIREWORKS_SKEPTIC_TIMEOUT_MS` (default 20000), `PLAINPAPER_SKEPTIC=0` to
+- Env: `OWLY_SKEPTIC_TIMEOUT_MS` (default 20000), `PLAINPAPER_SKEPTIC=0` to
   switch the skeptic off (reported as `skipped`).
 
-## V2 card translation (Milestone 2)
-
-`POST /api/translate-card` translates only the human-readable copy of a
-verified card. Shared logic: `app/src/lib/card-translation.ts`; client
-cache: `app/src/lib/translate.ts`; React hook:
-`app/src/lib/useCardTranslation.ts`.
-
-```ts
-// request
-{ card: ActionCard; targetLanguage: 'en' | 'es' | 'el'; traps?: Trap[] }
-// 200 response
-{
-  translatedCard: ActionCard;   // display only
-  translatedTraps: Trap[];
-  language: 'en' | 'es' | 'el';
-  latency_ms: number;           // measured on the server
-  routed_model: string | null;  // null when no call was made ('en')
-  cost_usd: number | null;      // provider-reported; 0 when no call; null when not reported
-  kept_original: string[];      // keys that failed the lock and kept their English wording
-}
-// errors: 400 bad_request | unsupported_language | invalid_card | invalid_traps,
-//         503 live_disabled, 502/504 { error: 'translation_failed', reason, latency_ms }
-```
-
-- Verified cards are written in English (the extractor prompt says so, for
-  any letter language). `en` returns the source card without a model call.
-- The model sees only a flat map of the strings `translatableStrings`
-  returns: `document_type`, `summary_plain_language`,
-  `consequence_if_ignored`, `required_actions.N.text`, `things_not_to_do.N`,
-  `warning_signs.N`, `questions_for_a_human.N`, `uncertainties.N.text|suggestion`,
-  `traps.N.title|detail`. Amount labels stay in English because the photo
-  path checks them.
-- The translated card is rebuilt from a clone of the source, so dates,
-  amounts, evidence quotes, confidence, urgency, failure state and every trap
-  kind, span, offset, bounds and `sourceMeta` cannot change.
-  `checkTranslationLocked` checks this byte-for-byte on the server and again
-  in the browser.
-- Each translated string must keep the same protected tokens as its source
-  string (`protectedTokens`, sorted multiset): every digit run, every currency
-  (symbol or word, folded to USD/EUR/GBP), every month named, every
-  day–month pair and every full written date as ISO. "January 14, 2027" may
-  become "14 de enero de 2027" but never "14 de marzo de 2027". "$100" never
-  becomes "100 euros". Otherwise that string keeps its
-  original wording and is listed in `kept_original`. If no string passes, the
-  request fails.
-- Urgency labels are fixed copy per language (`URGENCY_COPY_BY_LANGUAGE`),
-  never model-written.
-- UI rule: display `translatedCard`, but verify and highlight against the
-  source card. Evidence and spans are identical, so a tap on a translated fact
-  lands on the same printed ink.
-- Client cache key: `cardHash(card, traps)` + language. A repeat toggle is a
-  synchronous `peek()` with no request. The client timeout (10 s) is longer
-  than the server's model timeout (8 s). Failures are never cached and keep the
-  original card with a one-line message.
-- Env: `FIREWORKS_TRANSLATE_MODEL` (default: extractor model; explicit
-  open-model IDs return 404 on the current plan), `FIREWORKS_TRANSLATE_TIMEOUT_MS`
-  (default 8000).
-
-### Multilingual photo path
+## Multilingual photo path
 
 - `source.language` is now `'en' | 'es' | 'el' | 'other'` (`detectLanguage`
   in `app/src/lib/language.ts`). The Vision OCR helper reads `en-US`,

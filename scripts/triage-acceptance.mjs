@@ -11,7 +11,7 @@
  *      digits, wrong field", D retake (cropped), E conflict (prior period).
  *   4. Approve the reply, swap B for decoy C: draft and approval withdrawn
  *      synchronously, export controls gone. Restore B: fresh review required.
- *   5. ΕΛ flips the verdict copy; the drafted reply stays English.
+ *   5. The drafted reply asks the issuer to confirm; no language switch is offered.
  *   6. The stepper returns to the vetted notice.
  *   7. axe WCAG 2.1 AA has zero violations; no horizontal overflow, also with
  *      larger text and high contrast.
@@ -116,15 +116,12 @@ try {
     await page.getByRole('checkbox', { name: /I have reviewed this draft/ }).waitFor();
     assert.equal(await page.getByRole('checkbox', { name: /I have reviewed this draft/ }).isChecked(), false, 'restore needs fresh review');
 
-    // 5. Greek verdict, English draft.
-    await page.getByRole('radio', { name: 'Ελληνικά' }).click();
-    assert.match(await page.locator('.triage-title').innerText(), /[Α-Ωα-ω]/, 'verdict headline in Greek');
-    assert.match(await card('Receipt B').innerText(), /Ταιριάζει/);
+    // 5. The draft, in English only.
+    assert.equal(await page.getByRole('radio', { name: 'Ελληνικά' }).count(), 0, 'no language switch');
     assert.match(await page.locator('#triage-reply').innerText(), /Could you confirm whether the payment was credited/);
     await page.screenshot({ path: `${outDir}/${vp.name}-triage.png`, fullPage: true });
 
     // 7. Accessibility in the default, larger-text and high-contrast views.
-    await page.getByRole('radio', { name: 'English' }).click();
     assert.deepEqual(await axeViolations(page), [], `${vp.name} axe`);
     await noOverflow(page, `${vp.name} default`);
     await page.getByRole('button', { name: 'Display' }).click();
@@ -147,7 +144,7 @@ try {
     assert.equal(await page.locator('.rc[data-status]').count(), 4, 'receipts kept across stepper moves');
 
     assert.deepEqual(errors, [], `${vp.name} page errors`);
-    console.log(`PASS ${vp.name} (${vp.width}x${vp.height}): vet notice → I already paid → 4-receipt triage → approve → swap C withdraws → restore B needs review → ΕΛ verdict, English draft → axe 0 → back to notice and forward, receipts kept`);
+    console.log(`PASS ${vp.name} (${vp.width}x${vp.height}): vet notice → I already paid → 4-receipt triage → approve → swap C withdraws → restore B needs review → axe 0 → back to notice and forward, receipts kept`);
     await page.close();
   }
   console.log(`PASS unified journey acceptance. Screenshots: ${outDir}`);

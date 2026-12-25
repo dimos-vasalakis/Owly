@@ -15,8 +15,8 @@ macOS 26.3, npm 11.21.3. Node 26.14.0, plus the minimum version 22.18.0 via
 | Workflow | `node scripts/workflow-run.ts` | PASS | — |
 | Web build | `npm --prefix app run build` | OK | — |
 | Intake self-test (macOS) | `node scripts/intake.ts self-test --receipt <dir>` | 5/5 PASS (compiles Swift helper on first run) | — |
-| Live harness, no key | `node scripts/fireworks-extract.ts` | exits 3 with a clear "BLOCKED" message | — |
-| Negative control | `node scripts/fireworks-extract.ts --mock-malformed` | PASS | — |
+| Live harness, no key | `node scripts/extract.ts` | exits 3 with a clear "BLOCKED" message | — |
+| Negative control | `node scripts/extract.ts --mock-malformed` | PASS | — |
 
 ## Problems found and fixed
 

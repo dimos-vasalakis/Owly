@@ -20,7 +20,7 @@
  *      browser Tesseract OCR -> safe mode shows only claims whose value is
  *      printed in their line, and links quoted reasons to the page.
  *
- * Uses a local stubbed Fireworks upstream server by default (zero paid calls)
+ * Uses a local stubbed model upstream server by default (zero paid calls)
  * unless `--live` is passed with `ANTHROPIC_API_KEY` already exported.
  *
  * Usage:

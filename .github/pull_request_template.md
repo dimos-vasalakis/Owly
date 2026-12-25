@@ -21,8 +21,6 @@ Evidence type:
 
 What fails safely now? What failure remains?
 
-## Nexus usage connection
-
 ## Collision check
 
 - [ ] I checked open PRs/issues for overlapping files

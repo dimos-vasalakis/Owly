@@ -3,7 +3,7 @@
  * Owly V3 Case Investigation — Browser Acceptance Test (M4).
  *
  * Self-contained Playwright test with an in-process stubbed `createLiveServer`
- * (stubbed OCR + stubbed Fireworks — zero paid API calls) and a local Vite dev
+ * (stubbed OCR + stubbed model — zero paid API calls) and a local Vite dev
  * server (`VITE_PLAINPAPER_JUDGE_PHOTO=1`).
  *
  * Exercises both desktop (1280x800) and mobile (390x844):

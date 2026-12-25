@@ -726,7 +726,9 @@ export function TriageWorkspace({
   const noticePicture = sampleImageOf(billDoc);
   const showSamples = notice?.kind === 'fixture' || (notice?.kind === 'document' && notice.isSample);
   const dueDate = factOf(billDoc, 'due_date');
-  const anyFixture = Boolean(billDoc?.origin.mode === 'fixture' || state.candidates.some((c) => c.slot.document?.origin.mode === 'fixture'));
+  const origins = [billDoc, ...state.candidates.map((c) => c.slot.document)].flatMap((d) => (d ? [d.origin.mode] : []));
+  const anyFixture = origins.includes('fixture');
+  const anyLive = origins.includes('live');
   const hasB = state.candidates.some((c) => c.candidateId === 'cand-b');
   const showWithdrawn = withdrawn !== null && active.draft === null && active.approval === null;
 
@@ -740,7 +742,7 @@ export function TriageWorkspace({
             </button>
           ) : <span />}
           <div className="triage-toolbar-right">
-            {anyFixture ? <span className="badge">Sample playback · offline</span> : billDoc ? <span className="badge badge--info">Live reading</span> : null}
+            {anyFixture && anyLive ? <span className="badge badge--warning">Mixed: live + offline sample</span> : anyFixture ? <span className="badge">Sample playback · offline</span> : billDoc ? <span className="badge badge--info">Live reading</span> : null}
           </div>
         </div>
 

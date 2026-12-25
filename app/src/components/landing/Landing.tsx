@@ -21,8 +21,8 @@ import { cn } from '../../lib/cn';
  * never do.
  *
  * Every figure is copied from an evaluation report linked under the
- * benchmark: letters (2026-12-16, also README.md's table), receipts
- * (2026-12-17) and the document reader (2026-12-18). Every receipt is a sample from the app
+ * benchmark, all run on 2026-12-25: letters, receipts and the document reader
+ * (also README.md's table). Every receipt is a sample from the app
  * (tests/case-fixtures.ts). Do not round, restate or invent numbers here.
  */
 
@@ -103,12 +103,12 @@ const RECEIPTS: Receipt[] = [
 /* ---------- Proof: evaluation/benchmark/latest.md (16 Dec), evaluation/cases/latest.md (17 Dec), evaluation/stack-benchmark.md (18 Dec) ---------- */
 
 const PROOF = [
-  { value: '17/17', label: 'Expected traps caught', vs: 'Plain model call: 13/15' },
+  { value: '17/17', label: 'Expected traps caught', vs: 'Plain model call: 14/17' },
   { value: '0/16', label: 'Wrong receipts approved', vs: 'One prompt: 1/16 · Rules only: 3/16' },
-  { value: '7/8', label: 'Right receipt found', vs: 'One prompt: 1/8 · Rules only: 2/8' },
-  { value: '1.73 s', label: 'Bill and receipt read in parallel', vs: 'One after the other: 3.08 s' },
+  { value: '7/8', label: 'Right receipt found', vs: 'One prompt: 6/8 · Rules only: 2/8' },
+  { value: '2.25 s', label: 'Bill and receipt read in parallel', vs: 'One after the other: 4.59 s' },
   { value: '25/25', label: 'Payment notice found', vs: 'PDFs, a bundle, photos, an email · No wrong receipt check in 20 piles' },
-  { value: '9.6 s', label: '24-page bundle read and summarised', vs: 'Median of 5 · Scam flagged 5/5' },
+  { value: '13.3 s', label: '24-page bundle read and summarised', vs: 'Median of 5 · Scam flagged 5/5' },
 ] as const;
 
 const NEVER = [
@@ -248,15 +248,6 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             <a href={NOTICE_URL} className="btn-white h-12 px-6 text-[1rem]">
               Try the €1,240 notice
             </a>
-          </Rise>
-          <Rise now delay={0.3}>
-            <p className="mt-6 text-[0.875rem] text-ink-3">
-              Runs on{' '}
-              <a className="font-medium text-ink underline decoration-ink/25 underline-offset-4 hover:decoration-ink" href="https://fireworks.ai">
-                Fireworks AI
-              </a>{' '}
-              Ultra-Fast models · Built with Fireworks Nexus
-            </p>
           </Rise>
         </div>
 
@@ -427,7 +418,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
       <Frame>
         <section aria-labelledby="lp-bench" className="px-6 py-20 sm:px-12 md:py-28">
           <Rise className="max-w-[44rem]">
-            <Eyebrow>Benchmark · run live on Fireworks</Eyebrow>
+            <Eyebrow>Benchmark · live runs</Eyebrow>
             <h2 id="lp-bench" className="mt-4 font-display text-[clamp(2.4rem,1.4rem+3.4vw,4rem)] leading-[1] font-normal tracking-[-0.02em] text-balance">
               <span className="block">Every trap caught.</span>
               <span className="block">No wrong receipt approved.</span>
@@ -448,8 +439,8 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             <p className="mt-8 max-w-[46rem] text-[0.9375rem] leading-[1.6] text-ink-3">
               38 synthetic letters and 24 held-out bill and receipt pairs, 10 of them phone photos, read with Apple Vision on a Mac. Here,
               your browser reads photos: 71 of 73 key facts on the same photos, against Vision&rsquo;s 72. Receipt timing is the median of
-              6 alternating pairs on Fireworks Ultra-Fast. The document reader ran 5 synthetic inputs 5 times each on this site, scored
-              from the screen; photos take longer, because your device reads them (5 photos: 33 s on a busy laptop). Where the plain call
+              6 alternating pairs. The document reader ran 5 synthetic inputs 5 times each on a local copy of this site, scored
+              from the screen; photos take longer, because your device reads them (5 photos: 17 s on a busy laptop). Where the plain call
               does better, the reports show it:{' '}
               <a className="underline decoration-ink/30 underline-offset-4 hover:decoration-ink" href={`${REPO_URL}/blob/main/evaluation/benchmark/latest.md`}>
                 letters
@@ -593,7 +584,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
             Hand the owl <em className="italic">your paperwork.</em>
           </h2>
           <p className="mt-5 max-w-[36rem] text-[1.0625rem] leading-[1.6] text-ink-2">
-            No account. Your PDFs and photos are read in your browser and only their text goes to Fireworks AI. Use fictional documents:
+            No account. Your PDFs and photos are read in your browser and only their text goes to Claude, Anthropic’s AI. Use fictional documents:
             the 24-page sample bundle is a good start.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -621,8 +612,7 @@ export function Landing({ onOpenApp }: { onOpenApp: () => void }) {
               <a href={`${REPO_URL}/blob/main/LICENSE`}>MIT licence</a>
             </FootCol>
             <FootCol title="Built with">
-              <a href="https://fireworks.ai">Live inference via Fireworks AI</a>
-              <span>Built with Fireworks Nexus</span>
+              <span>Claude Haiku 5.5 reads the text</span>
               <span>pdf.js and Tesseract.js in your browser</span>
               <span>React, Vite, Tailwind and Motion</span>
             </FootCol>
