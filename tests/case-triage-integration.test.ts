@@ -8,7 +8,7 @@ import {
   createNoticeHandoffPayload,
   formatCandidateStatusPill,
   formatCaseVerdictCopy,
-  formatRevocationAnnouncement,
+  CASE_REVOCATION_ANNOUNCEMENT,
   isApprovalValidForCase,
   readReceiptsInParallel,
   transitionTriageState,
@@ -16,7 +16,6 @@ import {
   verifyExportPermission,
 } from '../app/src/lib/case/index.ts';
 import type {
-  CaseCopyLanguage,
   CaseDocument,
   CaseReadClientResult,
   ReadCaseDocumentFn,
@@ -147,8 +146,8 @@ test('full M17-4 non-UI triage flow: handoff -> parallel 4-receipt stack -> EN/E
         c.document,
         240 + idx * 30,
         0.001,
-        'fireworks/llama-v3p3-70b-instruct',
-        'fireworks/qwen3-30b-a3b',
+        'claude-haiku-5-5',
+        'claude-haiku-5-5-skeptic',
       ),
     );
     const slot = triage.candidates.find((cand) => cand.candidateId === c.candidateId)?.slot;
@@ -224,8 +223,8 @@ test('full M17-4 non-UI triage flow: handoff -> parallel 4-receipt stack -> EN/E
   assert.equal(batchResult.telemetry.sumDocMs, 240 + 270 + 300 + 330);
   assert.equal(batchResult.telemetry.totalCostUsd, 0.004);
   assert.deepEqual(batchResult.telemetry.models, [
-    'fireworks/llama-v3p3-70b-instruct',
-    'fireworks/qwen3-30b-a3b',
+    'claude-haiku-5-5',
+    'claude-haiku-5-5-skeptic',
   ]);
 
   // Verify classification, ranking, and auto-selection of unique matching candidate B.
@@ -249,42 +248,34 @@ test('full M17-4 non-UI triage flow: handoff -> parallel 4-receipt stack -> EN/E
   assert.match(englishDraftText, /842719/);
   assert.equal(triage.activeCase.draft.footerNotice, CASE_BOTTOM_LINE);
 
-  // 5. Switch verdict copy across EN / ES / EL — printed tokens stay byte-for-byte identical,
-  //    wrong-field collision is flagged on C, and the draft stays English-only.
-  const languages: readonly CaseCopyLanguage[] = ['en', 'es', 'el'];
+  // 5. Verdict copy keeps the printed tokens byte-for-byte, the wrong-field collision is flagged on C, and the draft stays English-only.
   assert.ok(candC?.comparison);
-  for (const lang of languages) {
-    const matchCopy = formatCaseVerdictCopy(triage.candidates[0].comparison!, lang);
-    assert.equal(matchCopy.language, lang);
-    assert.equal(matchCopy.verdict, 'match_ready');
-    assert.ok(matchCopy.headline.length > 0);
-    assert.ok(matchCopy.bottomLine.length > 0);
-    assert.ok(matchCopy.draftLanguageNote.length > 0);
-    assert.equal(matchCopy.revocationAnnouncement, formatRevocationAnnouncement(lang));
-    assert.equal(matchCopy.statusPill, formatCandidateStatusPill('match_ready', lang));
-    if (lang === 'en') {
-      assert.equal(matchCopy.bottomLine, CASE_BOTTOM_LINE);
-    }
+  const matchCopy = formatCaseVerdictCopy(triage.candidates[0].comparison!);
+  assert.equal(matchCopy.verdict, 'match_ready');
+  assert.ok(matchCopy.headline.length > 0);
+  assert.ok(matchCopy.bottomLine.length > 0);
+  assert.equal(matchCopy.revocationAnnouncement, CASE_REVOCATION_ANNOUNCEMENT);
+  assert.equal(matchCopy.statusPill, formatCandidateStatusPill('match_ready'));
+  assert.equal(matchCopy.bottomLine, CASE_BOTTOM_LINE);
 
-    const refFinding = matchCopy.findings.find((f) => f.ruleId === 'field.reference_match');
-    assert.ok(refFinding?.explanation.includes('842719'), `${lang}: match ref must stay 842719`);
-    const amtFinding = matchCopy.findings.find((f) => f.ruleId === 'field.amount_match');
-    assert.ok(amtFinding?.explanation.includes('€1,240.00'), `${lang}: amount must stay €1,240.00`);
-    const dateFinding = matchCopy.findings.find((f) => f.ruleId === 'field.chronology_ok');
-    assert.ok(
-      dateFinding?.explanation.includes('2026-12-08') && dateFinding.explanation.includes('2026-12-14'),
-      `${lang}: ISO dates must stay verbatim`,
-    );
+  const refFinding = matchCopy.findings.find((f) => f.ruleId === 'field.reference_match');
+  assert.ok(refFinding?.explanation.includes('842719'), `match ref must stay 842719`);
+  const amtFinding = matchCopy.findings.find((f) => f.ruleId === 'field.amount_match');
+  assert.ok(amtFinding?.explanation.includes('€1,240.00'), `amount must stay €1,240.00`);
+  const dateFinding = matchCopy.findings.find((f) => f.ruleId === 'field.chronology_ok');
+  assert.ok(
+    dateFinding?.explanation.includes('2026-12-08') && dateFinding.explanation.includes('2026-12-14'),
+    `ISO dates must stay verbatim`,
+  );
 
-    const wrongFieldCopy = formatCaseVerdictCopy(candC.comparison, lang);
-    const wrongFieldFinding = wrongFieldCopy.findings.find(
-      (f) => f.ruleId === 'field.reference_mismatch',
-    );
-    assert.ok(wrongFieldFinding);
-    assert.equal(wrongFieldFinding.isWrongFieldCollision, true);
-    assert.ok(wrongFieldFinding.explanation.includes('842719'));
-    assert.ok(wrongFieldFinding.explanation.includes('842718'));
-  }
+  const wrongFieldCopy = formatCaseVerdictCopy(candC.comparison);
+  const wrongFieldFinding = wrongFieldCopy.findings.find(
+    (f) => f.ruleId === 'field.reference_mismatch',
+  );
+  assert.ok(wrongFieldFinding);
+  assert.equal(wrongFieldFinding.isWrongFieldCollision, true);
+  assert.ok(wrongFieldFinding.explanation.includes('842719'));
+  assert.ok(wrongFieldFinding.explanation.includes('842718'));
   // Draft remains untouched English.
   assert.equal(triage.activeCase.draft.renderedText, englishDraftText);
 

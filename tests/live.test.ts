@@ -6,6 +6,7 @@ import { after, before, test } from 'node:test';
 
 import { getFixture } from '../app/src/lib/fixtures.ts';
 import { findEvidence, validateCard } from '../app/src/lib/verify.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
 
 const clean = getFixture('en-insurance-denial-clean')!;
 
@@ -27,7 +28,7 @@ test('evidence: curly quotes and different words are handled correctly', () => {
 });
 
 test('evidence: committed live response is accepted by current validators', () => {
-  const receipt = JSON.parse(readFileSync(new URL('../evaluation/nexus/fireworks-receipt.json', import.meta.url), 'utf8'));
+  const receipt = JSON.parse(readFileSync(new URL('./fixtures/live-response.json', import.meta.url), 'utf8'));
   const card = JSON.parse(receipt.response_text);
   const report = validateCard(card, clean.source, { today: new Date('2026-12-15T12:00:00Z') });
   assert.deepEqual(report.issues.filter((i) => i.severity === 'error'), []);
@@ -37,7 +38,7 @@ test('evidence: committed live response is accepted by current validators', () =
 
 let replies: { status: number; body: unknown }[] = [];
 let calls = 0;
-let lastRequest: { messages: unknown[]; max_tokens: number; reasoning_effort?: string };
+let lastRequest: { messages: unknown[]; max_tokens: number; thinking?: { type: string } };
 let skepticCalls = 0;
 type Reply = { status: number; body: unknown };
 const skepticDefault: Reply = {
@@ -56,28 +57,28 @@ const server = createServer((req, res) => {
       const reply = skepticReplies.shift() ?? skepticDefault;
       if (reply === 'hang') return;
       res.writeHead(reply.status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(reply.body));
+      res.end(JSON.stringify(messagesReply(reply.body)));
       return;
     }
     calls++;
     lastRequest = JSON.parse(body);
     const reply = replies.shift() ?? { status: 500, body: { error: 'no reply queued' } };
     res.writeHead(reply.status, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(reply.body));
+    res.end(JSON.stringify(messagesReply(reply.body)));
   });
 });
 let live: typeof import('../scripts/lib/live.ts');
 
 before(async () => {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
-  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  process.env.FIREWORKS_API_KEY = 'test-key-not-real';
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
   live = await import('../scripts/lib/live.ts');
 });
 after(() => server.close());
 
 const goodCard = JSON.parse(
-  JSON.parse(readFileSync(new URL('../evaluation/nexus/fireworks-receipt.json', import.meta.url), 'utf8')).response_text,
+  JSON.parse(readFileSync(new URL('./fixtures/live-response.json', import.meta.url), 'utf8')).response_text,
 );
 const chat = (content: string, finish = 'stop') => ({
   status: 200,
@@ -107,9 +108,9 @@ test('live: reasoning exhaustion retries the original request without an empty a
   replies = [chat('', 'length'), chat(JSON.stringify(goodCard))];
   const result = await live.extractLive(clean.source);
   assert.equal(result.attempts[0].outcome, 'truncated');
-  assert.equal(lastRequest.messages.length, 2);
+  assert.equal(lastRequest.messages.length, 1);
   assert.ok(lastRequest.max_tokens > 4096);
-  assert.equal(lastRequest.reasoning_effort, live.DEFAULT_MODEL === 'auto' ? 'none' : undefined);
+  assert.equal(lastRequest.thinking?.type, 'disabled');
   assert.equal(result.report?.accepted, true);
 });
 
@@ -165,12 +166,12 @@ test('proxy: garbled text is refused before any model call', async () => {
 
 test('proxy: no key means 503 so the UI falls back honestly', async () => {
   const { handleExtract } = await import('../scripts/live-server.ts');
-  const key = process.env.FIREWORKS_API_KEY;
-  delete process.env.FIREWORKS_API_KEY;
+  const key = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
   try {
     const { status } = await handleExtract(clean.source.text);
     assert.equal(status, 503);
   } finally {
-    process.env.FIREWORKS_API_KEY = key;
+    process.env.ANTHROPIC_API_KEY = key;
   }
 });

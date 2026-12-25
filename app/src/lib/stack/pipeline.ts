@@ -136,7 +136,7 @@ export function makeRateLimitedStackError(): StackError {
   return {
     code: 'rate_limited',
     message: 'Owly is reading a lot of letters from this connection right now, so nothing was read. Nothing was guessed.',
-    recovery: ['Wait a minute, then try again.', 'Or use one of the sample letters.'],
+    recovery: ['Wait a minute, then try again.', 'If it keeps happening, today’s reading limit is used up. It starts again at midnight UTC.'],
   };
 }
 
@@ -144,7 +144,7 @@ export function makeLiveDisabledStackError(): StackError {
   return {
     code: 'live_disabled',
     message: 'Live reading is not switched on in this copy of Owly, so this stack could not be read. Nothing was guessed.',
-    recovery: ['Start the local live server with FIREWORKS_API_KEY set, then try again.', 'Or use one of the sample letters.'],
+    recovery: ['Start the local live server with ANTHROPIC_API_KEY set, then try again.', 'Or use one of the sample letters.'],
   };
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Live document-reader benchmark: drives the deployed site (meetowly.com by
- * default) the way a person would, with real Fireworks calls, and scores what
+ * default) the way a person would, with real model calls, and scores what
  * lands on the screen.
  *
  *   node scripts/stack-benchmark.mjs [--base https://meetowly.com] [--runs 5]
@@ -11,7 +11,7 @@
  * the one-time OCR download (about 10 MB), as a first visit would. Wall time
  * runs from the upload or the "Read it" click to the finished screen.
  *
- * Costs real Fireworks spend (about $0.01-0.04 per run). Results:
+ * Costs real money (about $0.01 per run). Results:
  * evaluation/stack-benchmark.md.
  */
 import { createRequire } from 'node:module';

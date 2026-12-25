@@ -10,6 +10,7 @@ import { readPhoto } from '../app/src/lib/photo.ts';
 import { BROWSER_OCR_MIME as CLIENT_MIME, averageConfidence, mergeShadedRows, readingLines } from '../app/src/lib/browser-ocr.ts';
 import type { ReadLine } from '../app/src/lib/browser-ocr.ts';
 import { BROWSER_OCR_MIME, isBrowserOcrRequest, parseBrowserOcrPayload } from '../scripts/lib/browser-ocr-intake.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
 
 const clean = getFixture('en-insurance-denial-clean')!;
 assert.equal(clean.result.kind, 'card');
@@ -52,12 +53,12 @@ const upstream = createServer((req, res) => {
     lastUpstreamBody = body;
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(
-      JSON.stringify({
+      JSON.stringify(messagesReply({
         id: 'chatcmpl-browser-ocr',
         model: 'stub-model',
         choices: [{ message: { content: JSON.stringify(cleanCard) }, finish_reason: 'stop' }],
         usage: { cost: 0.0001 },
-      }),
+      })),
     );
   });
 });
@@ -65,8 +66,8 @@ const upstream = createServer((req, res) => {
 let liveServer: typeof import('../scripts/live-server.ts');
 before(async () => {
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', () => resolve()));
-  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-  process.env.FIREWORKS_API_KEY = 'test-key-not-real';
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
   liveServer = await import('../scripts/live-server.ts');
 });
 after(() => new Promise<void>((resolve) => upstream.close(() => resolve())));

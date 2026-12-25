@@ -1,101 +1,39 @@
 /**
- * Deterministic EN · ES · ΕΛ comparison copy for Owly V3 (`plainpaper.case/v1`).
+ * Deterministic comparison copy for Owly V3 (`plainpaper.case/v1`).
  *
- * Browser-safe pure TypeScript:
- * - Zero Node imports, zero model calls (`0ms` dictionary lookup + safe interpolation).
- * - Never mutates, reformats, or translates printed payment references (including leading zeros),
- *   amounts, currency codes, ISO dates, or party names.
- * - Never translates `CaseDraft.renderedText` — the drafted reconciliation reply for the issuer
- *   always remains in English.
+ * Browser-safe pure TypeScript: zero Node imports, zero model calls. Never
+ * mutates or reformats printed payment references (including leading zeros),
+ * amounts, currency codes, ISO dates or party names.
  */
 import { CASE_BOTTOM_LINE } from './types.ts';
 import type {
   CaseCandidateStatusKey,
   CaseComparisonResult,
-  CaseCopyLanguage,
   CaseFinding,
   CaseFindingRuleId,
-  CaseLocalizedChecklistItem,
-  CaseLocalizedFindingCopy,
-  CaseLocalizedVerdictCopy,
+  CaseChecklistItem,
+  CaseFindingCopy,
+  CaseVerdictCopy,
   CaseVerdict,
   FormatCaseVerdictCopyFn,
 } from './types.ts';
 
-export const CASE_COPY_LOCALES: Readonly<Record<CaseCopyLanguage, string>> = {
-  en: 'en-GB',
-  es: 'es-ES',
-  el: 'el-GR',
+export const CASE_STATUS_PILL_COPY: Readonly<Record<CaseCandidateStatusKey, string>> = {
+  match_ready: 'Match',
+  conflict: 'Conflict',
+  insufficient: 'Retake',
+  chronology_blocked: 'Wrong date',
+  blocked: 'Blocked',
+  reading: 'Reading',
+  failed: 'Failed',
+  needs_documents: 'Needs photo',
 };
 
-export const CASE_STATUS_PILL_COPY: Readonly<
-  Record<CaseCopyLanguage, Readonly<Record<CaseCandidateStatusKey, string>>>
-> = {
-  en: {
-    match_ready: 'Match',
-    conflict: 'Conflict',
-    insufficient: 'Retake',
-    chronology_blocked: 'Wrong date',
-    blocked: 'Blocked',
-    reading: 'Reading',
-    failed: 'Failed',
-    needs_documents: 'Needs photo',
-  },
-  es: {
-    match_ready: 'Coincide',
-    conflict: 'No coincide',
-    insufficient: 'Repetir foto',
-    chronology_blocked: 'Fecha posterior',
-    blocked: 'Bloqueado',
-    reading: 'Leyendo',
-    failed: 'Error',
-    needs_documents: 'Falta foto',
-  },
-  el: {
-    match_ready: 'Ταιριάζει',
-    conflict: 'Διαφορά',
-    insufficient: 'Νέα φωτογραφία',
-    chronology_blocked: 'Λάθος ημερομηνία',
-    blocked: 'Μπλοκαρισμένο',
-    reading: 'Ανάγνωση',
-    failed: 'Αποτυχία',
-    needs_documents: 'Χρειάζεται φωτό',
-  },
-};
+export const CASE_REVOCATION_ANNOUNCEMENT =
+  'Active receipt or bill changed. The previous reply draft and approval were cleared.';
 
-const REVOCATION_ANNOUNCEMENTS: Readonly<Record<CaseCopyLanguage, string>> = {
-  en: 'Active receipt or bill changed. The previous reply draft and approval were cleared.',
-  es: 'Cambió el recibo o la factura activa. Se borraron el borrador anterior y su aprobación.',
-  el: 'Άλλαξε η ενεργή απόδειξη ή ο λογαριασμός. Το προηγούμενο προσχέδιο απάντησης και η έγκριση ακυρώθηκαν.',
-};
-
-const BOTTOM_LINE_COPY: Readonly<Record<CaseCopyLanguage, string>> = {
-  en: CASE_BOTTOM_LINE,
-  es: 'Solo el emisor puede confirmar su saldo.',
-  el: 'Μόνο ο εκδότης μπορεί να επιβεβαιώσει το υπόλοιπό σας.',
-};
-
-const DRAFT_LANGUAGE_NOTE_COPY: Readonly<Record<CaseCopyLanguage, string>> = {
-  en: 'The drafted reply for the issuer stays in English so you can send it as written.',
-  es: 'El borrador de respuesta para el emisor se mantiene en inglés para que pueda enviarlo tal cual.',
-  el: 'Το προσχέδιο απάντησης προς τον εκδότη παραμένει στα αγγλικά, ώστε να μπορείτε να το στείλετε όπως έχει.',
-};
-
-const CHECKLIST_TITLE_COPY: Readonly<Record<CaseCopyLanguage, string>> = {
-  en: 'What to attach yourself',
-  es: 'Qué adjuntar por su cuenta',
-  el: 'Τι να επισυνάψετε οι ίδιοι',
-};
-
-export function formatCandidateStatusPill(
-  status: CaseCandidateStatusKey,
-  language: CaseCopyLanguage,
-): string {
-  return CASE_STATUS_PILL_COPY[language][status];
-}
-
-export function formatRevocationAnnouncement(language: CaseCopyLanguage): string {
-  return REVOCATION_ANNOUNCEMENTS[language];
+export function formatCandidateStatusPill(status: CaseCandidateStatusKey): string {
+  return CASE_STATUS_PILL_COPY[status];
 }
 
 /* ------------------------------------------------------------------------- */
@@ -287,19 +225,19 @@ function detectNonCompletedState(finding: CaseFinding): NonCompletedState {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Language-specific deterministic copy tables                               */
+/* Deterministic copy table                                                  */
 /* ------------------------------------------------------------------------- */
 
-interface LocalizedFindingText {
+interface FindingText {
   headline: string;
   explanation: string;
 }
 
 type FindingFormatters = Readonly<
-  Record<CaseFindingRuleId, (finding: CaseFinding) => LocalizedFindingText>
+  Record<CaseFindingRuleId, (finding: CaseFinding) => FindingText>
 >;
 
-interface LanguageCopyPack {
+interface VerdictCopyTable {
   verdictFallbackHeadline: Readonly<Record<CaseVerdict, string>>;
   verdictFallbackNextAction: Readonly<Record<CaseVerdict, string>>;
   sameAmountDifferentRefHeadline: string;
@@ -329,7 +267,7 @@ interface LanguageCopyPack {
     >
   >;
   findings: FindingFormatters;
-  buildChecklist: (tokens: MatchedSummaryTokens) => CaseLocalizedChecklistItem[];
+  buildChecklist: (tokens: MatchedSummaryTokens) => CaseChecklistItem[];
 }
 
 interface MatchedSummaryTokens {
@@ -339,42 +277,17 @@ interface MatchedSummaryTokens {
   receiptDate: string | null;
 }
 
-function formatScopeLabel(scope: DocumentScope, language: CaseCopyLanguage): string {
-  if (language === 'en') {
-    if (scope === 'bill') return 'the bill';
-    if (scope === 'receipt') return 'the receipt';
-    return 'both documents';
-  }
-  if (language === 'es') {
-    if (scope === 'bill') return 'la factura';
-    if (scope === 'receipt') return 'el recibo';
-    return 'ambos documentos';
-  }
-  if (scope === 'bill') return 'τον λογαριασμό';
-  if (scope === 'receipt') return 'την απόδειξη';
-  return 'και τα δύο έγγραφα';
+function formatScopeLabel(scope: DocumentScope): string {
+  if (scope === 'bill') return 'the bill';
+  if (scope === 'receipt') return 'the receipt';
+  return 'both documents';
 }
 
-function formatNonCompletedLabel(state: NonCompletedState, language: CaseCopyLanguage): string {
-  if (language === 'en') {
-    if (state === 'pending') return 'pending';
-    if (state === 'reversed') return 'reversed';
-    if (state === 'failed') return 'failed';
-    return 'not completed';
-  }
-  if (language === 'es') {
-    if (state === 'pending') return 'pendiente';
-    if (state === 'reversed') return 'devuelta';
-    if (state === 'failed') return 'fallida';
-    return 'no completada';
-  }
-  if (state === 'pending') return 'σε εκκρεμότητα';
-  if (state === 'reversed') return 'αντιλογισμένη';
-  if (state === 'failed') return 'αποτυχημένη';
-  return 'μη ολοκληρωμένη';
+function formatNonCompletedLabel(state: NonCompletedState): string {
+  return state === 'other' ? 'not completed' : state;
 }
 
-const EN_PACK: LanguageCopyPack = {
+const COPY: VerdictCopyTable = {
   verdictFallbackHeadline: {
     needs_documents: 'Does this receipt belong to this bill?',
     blocked: 'Comparison blocked until the document issue is resolved.',
@@ -398,7 +311,7 @@ const EN_PACK: LanguageCopyPack = {
   lowLightHeadline: (scope) =>
     scope === 'both'
       ? 'Retake both documents in better light.'
-      : `Retake ${formatScopeLabel(scope, 'en')} in better light.`,
+      : `Retake ${formatScopeLabel(scope)} in better light.`,
   missingDocsNextAction: {
     receipt_only: 'Add a photo of the payment receipt to compare it with the bill.',
     bill_only: 'Add a photo of the bill or notice to compare it with the receipt.',
@@ -455,8 +368,8 @@ const EN_PACK: LanguageCopyPack = {
     'document.pending': (finding) => {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
-        headline: `Reading ${formatScopeLabel(scope, 'en')}.`,
-        explanation: `Owly is still reading ${formatScopeLabel(scope, 'en')}. Comparison and drafting stay disabled until reading finishes.`,
+        headline: `Reading ${formatScopeLabel(scope)}.`,
+        explanation: `Owly is still reading ${formatScopeLabel(scope)}. Comparison and drafting stay disabled until reading finishes.`,
       };
     },
     'document.failed': (finding) => {
@@ -465,7 +378,7 @@ const EN_PACK: LanguageCopyPack = {
         headline:
           scope === 'both'
             ? 'Both documents could not be read.'
-            : `Could not read ${formatScopeLabel(scope, 'en')}.`,
+            : `Could not read ${formatScopeLabel(scope)}.`,
         explanation:
           'Owly could not read every required line reliably. Retry or replace the failed photo with a clearer image.',
       };
@@ -474,7 +387,7 @@ const EN_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Document blocked due to embedded instructions.',
-        explanation: `Owly detected text addressed to an AI system in ${formatScopeLabel(scope, 'en')} and refused to trust its fields.`,
+        explanation: `Owly detected text addressed to an AI system in ${formatScopeLabel(scope)} and refused to trust its fields.`,
       };
     },
     'document.wrong_role': () => ({
@@ -491,7 +404,7 @@ const EN_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(finding.reason);
       return {
         headline: 'Conflicting details on the same page.',
-        explanation: `Owly found contradictory values printed within ${formatScopeLabel(scope, 'en')} and blocked drafting.`,
+        explanation: `Owly found contradictory values printed within ${formatScopeLabel(scope)} and blocked drafting.`,
       };
     },
     'field.reference_match': (finding) => {
@@ -511,7 +424,7 @@ const EN_PACK: LanguageCopyPack = {
             ? `The bill prints payment reference ${billRef}, while the receipt prints payment reference ${receiptRef}. The matching digits ${billRef} appear in the receipt’s bank transaction ID, not its payment reference.`
             : 'The matching digits appear in the receipt’s bank transaction ID, not its payment reference. Owly does not treat a bank transaction ID as a payment reference.';
         return {
-          headline: EN_PACK.wrongFieldCollisionHeadline,
+          headline: COPY.wrongFieldCollisionHeadline,
           explanation: detail,
         };
       }
@@ -532,7 +445,7 @@ const EN_PACK: LanguageCopyPack = {
       const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
       return {
         headline: 'Cropped or missing reference.',
-        explanation: `The payment reference is cropped, missing, or unreadable on ${formatScopeLabel(scope, 'en')}. Owly treats an unclear reference as insufficient evidence, not a mismatch.`,
+        explanation: `The payment reference is cropped, missing, or unreadable on ${formatScopeLabel(scope)}. Owly treats an unclear reference as insufficient evidence, not a mismatch.`,
       };
     },
     'field.amount_match': (finding) => {
@@ -611,7 +524,7 @@ const EN_PACK: LanguageCopyPack = {
     'field.status_not_completed': (finding) => {
       const state = detectNonCompletedState(finding);
       const rawStatus = extractQuotedToken(finding.reason);
-      const stateLabel = formatNonCompletedLabel(state, 'en');
+      const stateLabel = formatNonCompletedLabel(state);
       return {
         headline: 'Pending or reversed transfer.',
         explanation: rawStatus
@@ -688,636 +601,6 @@ const EN_PACK: LanguageCopyPack = {
   },
 };
 
-const ES_PACK: LanguageCopyPack = {
-  verdictFallbackHeadline: {
-    needs_documents: '¿Pertenece este recibo a esta factura?',
-    blocked: 'Comparación bloqueada hasta resolver el problema del documento.',
-    conflict: 'La factura y el recibo no coinciden.',
-    insufficient: 'No hay pruebas suficientes para confirmar una coincidencia.',
-    chronology_blocked: 'El recibo no es anterior al aviso.',
-    match_ready: 'Los datos coinciden. ¿Se acreditó el pago?',
-  },
-  verdictFallbackNextAction: {
-    needs_documents: 'Añada una foto de la factura y una foto del recibo.',
-    blocked: 'Vuelva a leer el documento con error o sustitúyalo por una foto más clara.',
-    conflict: 'Compruebe si otro recibo coincide con esta factura o sustituya uno de los documentos.',
-    insufficient:
-      'Vuelva a fotografiar o sustituya el documento poco claro para que cada línea necesaria se lea bien.',
-    chronology_blocked:
-      'Compruebe si corresponde un recibo anterior o espere a que el emisor confirme el saldo en un extracto posterior.',
-    match_ready: 'Revise el borrador prudente de respuesta antes de copiarlo o imprimirlo.',
-  },
-  sameAmountDifferentRefHeadline: 'Mismo importe, distinta referencia de pago.',
-  wrongFieldCollisionHeadline:
-    'Mismos dígitos, campo distinto (ID de operación bancaria, no referencia de pago).',
-  lowLightHeadline: (scope) =>
-    scope === 'both'
-      ? 'Vuelva a fotografiar ambos documentos con mejor luz.'
-      : `Vuelva a fotografiar ${formatScopeLabel(scope, 'es')} con mejor luz.`,
-  missingDocsNextAction: {
-    receipt_only: 'Añada una foto del recibo de pago para compararlo con la factura.',
-    bill_only: 'Añada una foto de la factura o aviso para compararlo con el recibo.',
-    both: 'Añada una foto de la factura y una foto del recibo.',
-  },
-  blockedNextAction: {
-    'document.pending': 'Espere a que termine la lectura actual o retire el documento pendiente.',
-    'document.hostile': 'Retire el documento bloqueado y suba una foto normal del papel.',
-    'document.wrong_role':
-      'Retire el documento mal colocado y coloque la factura o el recibo en su casilla correspondiente.',
-    'document.duplicate_bytes':
-      'Sustituya una de las casillas para comparar dos documentos distintos.',
-    'document.internal_contradiction':
-      'Sustituya la página con datos contradictorios o consulte el documento original con el emisor.',
-    'document.failed': 'Vuelva a intentar la lectura o sustituya la imagen por una foto más clara.',
-  },
-  insufficientNextAction: {
-    'field.reference_insufficient':
-      'Vuelva a fotografiar el recibo o la factura con la referencia de pago bien visible.',
-    'field.status_not_completed':
-      'Espere a que la transferencia se complete y suba un recibo con estado completado.',
-    'field.status_insufficient':
-      'Suba un recibo donde se vea claramente que el pago fue completado.',
-    'field.amount_insufficient':
-      'Vuelva a tomar la foto con el importe completo y la moneda bien visibles.',
-    'field.party_insufficient':
-      'Vuelva a tomar la foto con los nombres del emisor y del destinatario bien visibles.',
-    'field.chronology_insufficient':
-      'Vuelva a tomar la foto con fechas claras y sin ambigüedad en ambos documentos.',
-  },
-  findings: {
-    'documents.missing': (finding) => {
-      const scope = detectMissingDocsScope(finding);
-      if (scope === 'receipt_only') {
-        return {
-          headline: 'Añada un recibo para comparar.',
-          explanation:
-            'La factura ya se ha leído. Añada un recibo de pago para comparar los datos impresos.',
-        };
-      }
-      if (scope === 'bill_only') {
-        return {
-          headline: 'Añada la factura para comparar.',
-          explanation:
-            'El recibo ya se ha leído. Añada la factura o aviso de pago para comparar los datos impresos.',
-        };
-      }
-      return {
-        headline: '¿Pertenece este recibo a esta factura?',
-        explanation:
-          'Añada la factura y el recibo para que Owly compare sus datos impresos lado a lado.',
-      };
-    },
-    'document.pending': (finding) => {
-      const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
-      return {
-        headline: `Leyendo ${formatScopeLabel(scope, 'es')}.`,
-        explanation: `Owly sigue leyendo ${formatScopeLabel(scope, 'es')}. La comparación y el borrador permanecen desactivados hasta que termine la lectura.`,
-      };
-    },
-    'document.failed': (finding) => {
-      const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
-      return {
-        headline:
-          scope === 'both'
-            ? 'No se pudieron leer ambos documentos.'
-            : `No se pudo leer ${formatScopeLabel(scope, 'es')}.`,
-        explanation:
-          'Owly no pudo leer con seguridad todas las líneas necesarias. Reintente o sustituya la imagen por una foto más clara.',
-      };
-    },
-    'document.hostile': (finding) => {
-      const scope = detectDocumentScope(finding.reason);
-      return {
-        headline: 'Documento bloqueado por instrucciones ocultas.',
-        explanation: `Owly detectó texto dirigido a un sistema de IA en ${formatScopeLabel(scope, 'es')} y rechazó confiar en sus campos.`,
-      };
-    },
-    'document.wrong_role': () => ({
-      headline: 'El documento está en la casilla incorrecta.',
-      explanation:
-        'Una factura o un recibo se colocó en la casilla equivocada. Coloque cada documento en su casilla correspondiente antes de comparar.',
-    }),
-    'document.duplicate_bytes': () => ({
-      headline: 'La misma imagen exacta está en ambas casillas.',
-      explanation:
-        'Ambas casillas contienen los mismos bytes de imagen. Un mismo documento no puede servir como factura y recibo a la vez.',
-    }),
-    'document.internal_contradiction': (finding) => {
-      const scope = detectDocumentScope(finding.reason);
-      return {
-        headline: 'Datos contradictorios en la misma página.',
-        explanation: `Owly encontró valores contradictorios impresos en ${formatScopeLabel(scope, 'es')} y bloqueó el borrador.`,
-      };
-    },
-    'field.reference_match': (finding) => {
-      const ref = extractReferenceMatchToken(finding);
-      return {
-        headline: 'Las referencias de pago coinciden.',
-        explanation: ref
-          ? `Ambos documentos muestran exactamente la referencia de pago ${ref}.`
-          : 'Ambos documentos muestran exactamente la misma referencia de pago.',
-      };
-    },
-    'field.reference_mismatch': (finding) => {
-      const { billRef, receiptRef, firstDiffPos } = extractReferenceMismatchTokens(finding);
-      if (isWrongFieldReferenceCollision(finding)) {
-        const detail =
-          billRef && receiptRef
-            ? `La factura muestra la referencia de pago ${billRef}, mientras que el recibo muestra ${receiptRef}. Los dígitos ${billRef} aparecen en el ID de operación bancaria del recibo, no en su referencia de pago.`
-            : 'Los dígitos coincidentes aparecen en el ID de operación bancaria del recibo, no en su referencia de pago. Owly no acepta un ID bancario como referencia de pago.';
-        return {
-          headline: ES_PACK.wrongFieldCollisionHeadline,
-          explanation: detail,
-        };
-      }
-      const posNote =
-        firstDiffPos !== null ? ` Difieren por primera vez en el carácter ${firstDiffPos}.` : '';
-      return {
-        headline: 'Referencia de pago distinta.',
-        explanation:
-          billRef && receiptRef
-            ? `La factura muestra la referencia de pago ${billRef}, mientras que el recibo muestra ${receiptRef}.${posNote}`
-            : 'La referencia de pago impresa en la factura no coincide con la del recibo.',
-      };
-    },
-    'field.reference_insufficient': (finding) => {
-      const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
-      return {
-        headline: 'Referencia recortada o ausente.',
-        explanation: `La referencia de pago está recortada, falta o no se lee bien en ${formatScopeLabel(scope, 'es')}. Owly trata una referencia poco clara como prueba insuficiente, no como discrepancia.`,
-      };
-    },
-    'field.amount_match': (finding) => {
-      const { amount, currency } = extractAmountMatchTokens(finding);
-      const amountText = amount ? (currency ? `${amount} (${currency})` : amount) : null;
-      return {
-        headline: 'Los importes coinciden.',
-        explanation: amountText
-          ? `Ambos documentos muestran ${amountText}.`
-          : 'Ambos documentos muestran el mismo importe y la misma moneda.',
-      };
-    },
-    'field.amount_mismatch': (finding) => {
-      const { billAmount, receiptAmount } = extractAmountMismatchTokens(finding);
-      return {
-        headline: 'Importe distinto.',
-        explanation:
-          billAmount && receiptAmount
-            ? `La factura solicita ${billAmount}, mientras que el recibo muestra ${receiptAmount}.`
-            : 'El importe solicitado en la factura difiere del importe mostrado en el recibo.',
-      };
-    },
-    'field.currency_mismatch': (finding) => {
-      const { billCurrency, billDisplay, receiptCurrency, receiptDisplay } =
-        extractCurrencyMismatchTokens(finding);
-      let explanation = 'La factura y el recibo usan monedas distintas.';
-      if (billCurrency && billDisplay && receiptCurrency && receiptDisplay) {
-        explanation = `La factura está en ${billCurrency} (${billDisplay}), mientras que el recibo está en ${receiptCurrency} (${receiptDisplay}).`;
-      } else if (billDisplay && receiptDisplay) {
-        explanation = `La factura muestra ${billDisplay}, mientras que el recibo muestra ${receiptDisplay} en otra moneda.`;
-      }
-      return {
-        headline: 'Moneda distinta.',
-        explanation,
-      };
-    },
-    'field.amount_insufficient': () => ({
-      headline: 'Importe o moneda poco claros.',
-      explanation:
-        'Ambos documentos necesitan un importe legible con una moneda explícita para poder compararlos.',
-    }),
-    'field.party_match': (finding) => {
-      const { billParty, receiptParty } = extractPartyMatchTokens(finding);
-      return {
-        headline: 'El emisor y el destinatario coinciden.',
-        explanation:
-          billParty && receiptParty
-            ? `El emisor de la factura (${billParty}) coincide con el destinatario del recibo (${receiptParty}).`
-            : 'El emisor de la factura coincide con el destinatario del recibo.',
-      };
-    },
-    'field.party_mismatch': (finding) => {
-      const { billParty, receiptParty } = extractPartyMismatchTokens(finding);
-      return {
-        headline: 'Destinatario distinto.',
-        explanation:
-          billParty && receiptParty
-            ? `La factura indica como emisor "${billParty}", mientras que el recibo indica como destinatario "${receiptParty}".`
-            : 'El emisor indicado en la factura no coincide con el destinatario del recibo.',
-      };
-    },
-    'field.party_insufficient': () => ({
-      headline: 'Emisor o destinatario poco claros.',
-      explanation:
-        'Tanto el nombre del emisor de la factura como el del destinatario del recibo deben leerse claramente.',
-    }),
-    'field.status_completed': (finding) => {
-      const rawStatus = extractQuotedToken(finding.reason);
-      return {
-        headline: 'El recibo marca la transferencia como completada.',
-        explanation: rawStatus
-          ? `El recibo muestra el estado de pago "${rawStatus}".`
-          : 'El recibo indica explícitamente que la transferencia se completó.',
-      };
-    },
-    'field.status_not_completed': (finding) => {
-      const state = detectNonCompletedState(finding);
-      const rawStatus = extractQuotedToken(finding.reason);
-      const stateLabel = formatNonCompletedLabel(state, 'es');
-      return {
-        headline: 'Transferencia pendiente o devuelta.',
-        explanation: rawStatus
-          ? `El estado del recibo es "${rawStatus}" (${stateLabel}). Owly solo confirma coincidencia cuando la transferencia figura explícitamente como completada.`
-          : `La transferencia figura como ${stateLabel}, no completada. Owly solo confirma coincidencia cuando figura explícitamente como completada.`,
-      };
-    },
-    'field.status_insufficient': () => ({
-      headline: 'El estado de pago del recibo no está claro.',
-      explanation:
-        'El recibo no indica con claridad si la transferencia se completó. Suba un recibo que muestre el pago completado.',
-    }),
-    'field.chronology_ok': (finding) => {
-      const [receiptIso, billIso] = extractIsoDates(finding.reason);
-      return {
-        headline: 'El recibo es anterior a la factura.',
-        explanation:
-          receiptIso && billIso
-            ? `El recibo tiene fecha ${receiptIso}, anterior a la fecha de emisión de la factura (${billIso}).`
-            : 'La fecha de finalización del recibo es anterior a la fecha de emisión de la factura.',
-      };
-    },
-    'field.chronology_same_or_later': (finding) => {
-      const [receiptIso, billIso] = extractIsoDates(finding.reason);
-      const isSameDay =
-        (receiptIso !== undefined && billIso !== undefined && receiptIso === billIso) ||
-        /same day/i.test(`${finding.headline} ${finding.reason}`);
-      let explanation: string;
-      if (receiptIso && billIso) {
-        explanation = isSameDay
-          ? `La fecha del recibo (${receiptIso}) es del mismo día que la emisión del aviso (${billIso}), por lo que no demuestra un pago previo al aviso. No hay borrador de conciliación disponible.`
-          : `La fecha del recibo (${receiptIso}) es posterior a la emisión del aviso (${billIso}), por lo que no demuestra un pago previo al aviso. No hay borrador de conciliación disponible.`;
-      } else {
-        explanation =
-          'La fecha del recibo no es anterior a la fecha de emisión del aviso, por lo que no hay borrador de conciliación disponible.';
-      }
-      return {
-        headline: 'El recibo no es anterior al aviso.',
-        explanation,
-      };
-    },
-    'field.chronology_insufficient': () => ({
-      headline: 'Faltan fechas o son ambiguas.',
-      explanation:
-        'Se necesitan fechas claras y sin ambigüedad tanto en la factura como en el recibo para comprobar su orden.',
-    }),
-  },
-  buildChecklist: ({ reference, amount, billDate, receiptDate }) => {
-    const billDetails = [billDate, amount, reference].filter((v): v is string => v !== null);
-    const receiptDetails = [receiptDate, amount, reference].filter((v): v is string => v !== null);
-    return [
-      {
-        id: 'attach_bill_notice',
-        label: 'Copia de la factura o aviso de pago',
-        note:
-          billDetails.length > 0
-            ? `Adjúntela por separado mostrando ${billDetails.join(', ')}. Owly nunca adjunta ni envía archivos automáticamente.`
-            : 'Adjunte por su cuenta una copia clara de la factura o aviso. Owly nunca adjunta ni envía archivos automáticamente.',
-      },
-      {
-        id: 'attach_payment_receipt',
-        label: 'Copia del recibo de pago completado',
-        note:
-          receiptDetails.length > 0
-            ? `Adjúntelo por separado mostrando ${receiptDetails.join(', ')}. Oculte números de cuenta o tarjeta que no necesite compartir.`
-            : 'Adjunte por su cuenta una copia clara del recibo completado. Oculte números de cuenta o tarjeta que no necesite compartir.',
-      },
-      {
-        id: 'verify_official_contact',
-        label: 'Envíe solo a un contacto oficial que busque usted',
-        note: 'Use la web oficial, el portal o la tarjeta del emisor, no datos sin verificar impresos en el aviso.',
-      },
-    ];
-  },
-};
-
-const EL_PACK: LanguageCopyPack = {
-  verdictFallbackHeadline: {
-    needs_documents: 'Ανήκει αυτή η απόδειξη σε αυτόν τον λογαριασμό;',
-    blocked: 'Η σύγκριση μπλοκαρίστηκε μέχρι να λυθεί το πρόβλημα του εγγράφου.',
-    conflict: 'Ο λογαριασμός και η απόδειξη δεν ταιριάζουν.',
-    insufficient: 'Δεν υπάρχουν αρκετά επιβεβαιωμένα στοιχεία για αντιστοίχιση.',
-    chronology_blocked: 'Η απόδειξη δεν είναι προγενέστερη της ειδοποίησης.',
-    match_ready: 'Τα στοιχεία ταιριάζουν. Πιστώθηκε η πληρωμή;',
-  },
-  verdictFallbackNextAction: {
-    needs_documents: 'Προσθέστε μια φωτογραφία του λογαριασμού και μια φωτογραφία της απόδειξης.',
-    blocked: 'Δοκιμάστε ξανά την ανάγνωση ή αντικαταστήστε το έγγραφο με πιο καθαρή φωτογραφία.',
-    conflict: 'Ελέγξτε αν κάποια άλλη απόδειξη ταιριάζει με αυτόν τον λογαριασμό ή αντικαταστήστε ένα από τα έγγραφα.',
-    insufficient:
-      'Φωτογραφίστε ξανά ή αντικαταστήστε το θολό έγγραφο ώστε να διαβάζεται κάθε απαραίτητη γραμμή.',
-    chronology_blocked:
-      'Ελέγξτε αν υπάρχει προγενέστερη απόδειξη ή περιμένετε επιβεβαίωση από τον εκδότη σε νεότερο λογαριασμό.',
-    match_ready: 'Ελέγξτε το προσεκτικό προσχέδιο απάντησης πριν το αντιγράψετε ή το εκτυπώσετε.',
-  },
-  sameAmountDifferentRefHeadline: 'Ίδιο ποσό, διαφορετικός κωδικός πληρωμής.',
-  wrongFieldCollisionHeadline:
-    'Ίδια ψηφία, λάθος πεδίο (κωδικός τραπεζικής συναλλαγής, όχι κωδικός πληρωμής).',
-  lowLightHeadline: (scope) =>
-    scope === 'both'
-      ? 'Φωτογραφίστε ξανά και τα δύο έγγραφα σε καλύτερο φως.'
-      : `Φωτογραφίστε ξανά ${formatScopeLabel(scope, 'el')} σε καλύτερο φως.`,
-  missingDocsNextAction: {
-    receipt_only: 'Προσθέστε μια φωτογραφία της απόδειξης πληρωμής για σύγκριση με τον λογαριασμό.',
-    bill_only: 'Προσθέστε μια φωτογραφία του λογαριασμού ή της ειδοποίησης για σύγκριση με την απόδειξη.',
-    both: 'Προσθέστε μια φωτογραφία του λογαριασμού και μια φωτογραφία της απόδειξης.',
-  },
-  blockedNextAction: {
-    'document.pending': 'Περιμένετε να ολοκληρωθεί η ανάγνωση ή αφαιρέστε το έγγραφο σε εκκρεμότητα.',
-    'document.hostile': 'Αφαιρέστε το μπλοκαρισμένο έγγραφο και ανεβάστε μια κανονική φωτογραφία του εγγράφου.',
-    'document.wrong_role':
-      'Αφαιρέστε το έγγραφο από τη λάθος θέση και βάλτε τον λογαριασμό ή την απόδειξη στη σωστή θέση.',
-    'document.duplicate_bytes':
-      'Αντικαταστήστε μία από τις δύο θέσεις ώστε να συγκρίνετε δύο ξεχωριστά έγγραφα.',
-    'document.internal_contradiction':
-      'Αντικαταστήστε τη σελίδα με τις αντιφατικές τιμές ή ελέγξτε το πρωτότυπο με τον εκδότη.',
-    'document.failed': 'Δοκιμάστε ξανά την ανάγνωση ή αντικαταστήστε την εικόνα με πιο καθαρή φωτογραφία.',
-  },
-  insufficientNextAction: {
-    'field.reference_insufficient':
-      'Φωτογραφίστε ξανά την απόδειξη ή τον λογαριασμό με καθαρά ορατό τον κωδικό πληρωμής.',
-    'field.status_not_completed':
-      'Περιμένετε να ολοκληρωθεί η μεταφορά και ανεβάστε απόδειξη με κατάσταση ολοκληρωμένης πληρωμής.',
-    'field.status_insufficient':
-      'Ανεβάστε μια απόδειξη όπου φαίνεται καθαρά ότι η πληρωμή ολοκληρώθηκε.',
-    'field.amount_insufficient':
-      'Φωτογραφίστε ξανά με καθαρά ορατό το πλήρες ποσό και το νόμισμα.',
-    'field.party_insufficient':
-      'Φωτογραφίστε ξανά με καθαρά ορατά τα ονόματα εκδότη και παραλήπτη.',
-    'field.chronology_insufficient':
-      'Φωτογραφίστε ξανά με καθαρές, μη αμφίβολες ημερομηνίες και στα δύο έγγραφα.',
-  },
-  findings: {
-    'documents.missing': (finding) => {
-      const scope = detectMissingDocsScope(finding);
-      if (scope === 'receipt_only') {
-        return {
-          headline: 'Προσθέστε μια απόδειξη για σύγκριση.',
-          explanation:
-            'Ο λογαριασμός διαβάστηκε. Προσθέστε μια απόδειξη πληρωμής για να συγκρίνετε τα τυπωμένα στοιχεία.',
-        };
-      }
-      if (scope === 'bill_only') {
-        return {
-          headline: 'Προσθέστε τον λογαριασμό για σύγκριση.',
-          explanation:
-            'Η απόδειξη διαβάστηκε. Προσθέστε τον λογαριασμό ή την ειδοποίηση πληρωμής για να συγκρίνετε τα τυπωμένα στοιχεία.',
-        };
-      }
-      return {
-        headline: 'Ανήκει αυτή η απόδειξη σε αυτόν τον λογαριασμό;',
-        explanation:
-          'Προσθέστε τον λογαριασμό και την απόδειξη ώστε το Owly να συγκρίνει τα τυπωμένα στοιχεία δίπλα-δίπλα.',
-      };
-    },
-    'document.pending': (finding) => {
-      const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
-      return {
-        headline: `Ανάγνωση: ${formatScopeLabel(scope, 'el')}.`,
-        explanation: `Το Owly διαβάζει ακόμη ${formatScopeLabel(scope, 'el')}. Η σύγκριση και το προσχέδιο παραμένουν απενεργοποιημένα μέχρι να ολοκληρωθεί η ανάγνωση.`,
-      };
-    },
-    'document.failed': (finding) => {
-      const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
-      return {
-        headline:
-          scope === 'both'
-            ? 'Δεν ήταν δυνατή η ανάγνωση και των δύο εγγράφων.'
-            : `Δεν ήταν δυνατή η ανάγνωση για ${formatScopeLabel(scope, 'el')}.`,
-        explanation:
-          'Το Owly δεν μπόρεσε να διαβάσει αξιόπιστα κάθε απαραίτητη γραμμή. Δοκιμάστε ξανά ή ανεβάστε πιο καθαρή φωτογραφία.',
-      };
-    },
-    'document.hostile': (finding) => {
-      const scope = detectDocumentScope(finding.reason);
-      return {
-        headline: 'Το έγγραφο μπλοκαρίστηκε λόγω ενσωματωμένων εντολών.',
-        explanation: `Το Owly εντόπισε κείμενο που απευθύνεται σε σύστημα ΤΝ σε ${formatScopeLabel(scope, 'el')} και αρνήθηκε να εμπιστευτεί τα πεδία του.`,
-      };
-    },
-    'document.wrong_role': () => ({
-      headline: 'Το έγγραφο βρίσκεται σε λάθος θέση.',
-      explanation:
-        'Ένας λογαριασμός ή μια απόδειξη τοποθετήθηκε σε λάθος θέση. Τοποθετήστε κάθε έγγραφο στη σωστή του θέση πριν τη σύγκριση.',
-    }),
-    'document.duplicate_bytes': () => ({
-      headline: 'Η ίδια ακριβώς εικόνα βρίσκεται και στις δύο θέσεις.',
-      explanation:
-        'Και οι δύο θέσεις περιέχουν πανομοιότυπα δεδομένα εικόνας. Ένα έγγραφο δεν μπορεί να είναι ταυτόχρονα λογαριασμός και απόδειξη.',
-    }),
-    'document.internal_contradiction': (finding) => {
-      const scope = detectDocumentScope(finding.reason);
-      return {
-        headline: 'Αντιφατικά στοιχεία στην ίδια σελίδα.',
-        explanation: `Το Owly βρήκε αντιφατικές τιμές τυπωμένες σε ${formatScopeLabel(scope, 'el')} και μπλόκαρε το προσχέδιο.`,
-      };
-    },
-    'field.reference_match': (finding) => {
-      const ref = extractReferenceMatchToken(finding);
-      return {
-        headline: 'Οι κωδικοί πληρωμής ταιριάζουν.',
-        explanation: ref
-          ? `Και τα δύο έγγραφα αναγράφουν ακριβώς τον κωδικό πληρωμής ${ref}.`
-          : 'Και τα δύο έγγραφα αναγράφουν ακριβώς τον ίδιο κωδικό πληρωμής.',
-      };
-    },
-    'field.reference_mismatch': (finding) => {
-      const { billRef, receiptRef, firstDiffPos } = extractReferenceMismatchTokens(finding);
-      if (isWrongFieldReferenceCollision(finding)) {
-        const detail =
-          billRef && receiptRef
-            ? `Ο λογαριασμός αναγράφει κωδικό πληρωμής ${billRef}, ενώ η απόδειξη αναγράφει ${receiptRef}. Τα ψηφία ${billRef} εμφανίζονται στον κωδικό τραπεζικής συναλλαγής της απόδειξης, όχι στον κωδικό πληρωμής.`
-            : 'Τα ίδια ψηφία εμφανίζονται στον κωδικό τραπεζικής συναλλαγής της απόδειξης, όχι στον κωδικό πληρωμής. Το Owly δεν θεωρεί τον τραπεζικό κωδικό συναλλαγής ως κωδικό πληρωμής.';
-        return {
-          headline: EL_PACK.wrongFieldCollisionHeadline,
-          explanation: detail,
-        };
-      }
-      const posNote =
-        firstDiffPos !== null ? ` Διαφέρουν για πρώτη φορά στον χαρακτήρα ${firstDiffPos}.` : '';
-      return {
-        headline: 'Διαφορετικός κωδικός πληρωμής.',
-        explanation:
-          billRef && receiptRef
-            ? `Ο λογαριασμός αναγράφει κωδικό πληρωμής ${billRef}, ενώ η απόδειξη αναγράφει ${receiptRef}.${posNote}`
-            : 'Ο κωδικός πληρωμής του λογαριασμού δεν ταιριάζει με τον κωδικό πληρωμής της απόδειξης.',
-      };
-    },
-    'field.reference_insufficient': (finding) => {
-      const scope = detectDocumentScope(`${finding.headline} ${finding.reason}`);
-      return {
-        headline: 'Κομμένος ή απών κωδικός πληρωμής.',
-        explanation: `Ο κωδικός πληρωμής είναι κομμένος, λείπει ή δεν διαβάζεται σε ${formatScopeLabel(scope, 'el')}. Το Owly αντιμετωπίζει έναν ασαφή κωδικό ως ανεπαρκές στοιχείο, όχι ως διαφορά.`,
-      };
-    },
-    'field.amount_match': (finding) => {
-      const { amount, currency } = extractAmountMatchTokens(finding);
-      const amountText = amount ? (currency ? `${amount} (${currency})` : amount) : null;
-      return {
-        headline: 'Τα ποσά ταιριάζουν.',
-        explanation: amountText
-          ? `Και τα δύο έγγραφα αναγράφουν ${amountText}.`
-          : 'Και τα δύο έγγραφα αναγράφουν το ίδιο ποσό και νόμισμα.',
-      };
-    },
-    'field.amount_mismatch': (finding) => {
-      const { billAmount, receiptAmount } = extractAmountMismatchTokens(finding);
-      return {
-        headline: 'Διαφορετικό ποσό.',
-        explanation:
-          billAmount && receiptAmount
-            ? `Ο λογαριασμός ζητά ${billAmount}, ενώ η απόδειξη δείχνει ${receiptAmount}.`
-            : 'Το ποσό του λογαριασμού διαφέρει από το ποσό της απόδειξης.',
-      };
-    },
-    'field.currency_mismatch': (finding) => {
-      const { billCurrency, billDisplay, receiptCurrency, receiptDisplay } =
-        extractCurrencyMismatchTokens(finding);
-      let explanation = 'Ο λογαριασμός και η απόδειξη έχουν διαφορετικό νόμισμα.';
-      if (billCurrency && billDisplay && receiptCurrency && receiptDisplay) {
-        explanation = `Ο λογαριασμός είναι σε ${billCurrency} (${billDisplay}), ενώ η απόδειξη είναι σε ${receiptCurrency} (${receiptDisplay}).`;
-      } else if (billDisplay && receiptDisplay) {
-        explanation = `Ο λογαριασμός δείχνει ${billDisplay}, ενώ η απόδειξη δείχνει ${receiptDisplay} σε άλλο νόμισμα.`;
-      }
-      return {
-        headline: 'Διαφορετικό νόμισμα.',
-        explanation,
-      };
-    },
-    'field.amount_insufficient': () => ({
-      headline: 'Το ποσό ή το νόμισμα δεν είναι σαφές.',
-      explanation:
-        'Και τα δύο έγγραφα χρειάζονται καθαρά τυπωμένο ποσό με ρητό νόμισμα για να συγκριθούν.',
-    }),
-    'field.party_match': (finding) => {
-      const { billParty, receiptParty } = extractPartyMatchTokens(finding);
-      return {
-        headline: 'Ο εκδότης και ο παραλήπτης ταιριάζουν.',
-        explanation:
-          billParty && receiptParty
-            ? `Ο εκδότης του λογαριασμού (${billParty}) ταιριάζει με τον παραλήπτη της απόδειξης (${receiptParty}).`
-            : 'Ο εκδότης του λογαριασμού ταιριάζει με τον παραλήπτη της απόδειξης.',
-      };
-    },
-    'field.party_mismatch': (finding) => {
-      const { billParty, receiptParty } = extractPartyMismatchTokens(finding);
-      return {
-        headline: 'Διαφορετικός παραλήπτης.',
-        explanation:
-          billParty && receiptParty
-            ? `Ο λογαριασμός αναφέρει εκδότη "${billParty}", ενώ η απόδειξη αναφέρει παραλήπτη "${receiptParty}".`
-            : 'Ο εκδότης του λογαριασμού δεν ταιριάζει με τον παραλήπτη της απόδειξης.',
-      };
-    },
-    'field.party_insufficient': () => ({
-      headline: 'Ο εκδότης ή ο παραλήπτης δεν είναι σαφής.',
-      explanation:
-        'Τόσο το όνομα του εκδότη όσο και το όνομα του παραλήπτη πρέπει να διαβάζονται καθαρά.',
-    }),
-    'field.status_completed': (finding) => {
-      const rawStatus = extractQuotedToken(finding.reason);
-      return {
-        headline: 'Η απόδειξη δείχνει ολοκληρωμένη μεταφορά.',
-        explanation: rawStatus
-          ? `Η απόδειξη αναγράφει κατάσταση πληρωμής "${rawStatus}".`
-          : 'Η απόδειξη αναγράφει ρητά ότι η μεταφορά ολοκληρώθηκε.',
-      };
-    },
-    'field.status_not_completed': (finding) => {
-      const state = detectNonCompletedState(finding);
-      const rawStatus = extractQuotedToken(finding.reason);
-      const stateLabel = formatNonCompletedLabel(state, 'el');
-      return {
-        headline: 'Μεταφορά σε εκκρεμότητα ή αντιλογισμένη.',
-        explanation: rawStatus
-          ? `Η κατάσταση της απόδειξης είναι "${rawStatus}" (${stateLabel}). Το Owly υποστηρίζει αντιστοίχιση μόνο όταν η μεταφορά αναγράφεται ρητά ως ολοκληρωμένη.`
-          : `Η μεταφορά εμφανίζεται ως ${stateLabel}, όχι ολοκληρωμένη. Το Owly υποστηρίζει αντιστοίχιση μόνο όταν η μεταφορά είναι ρητά ολοκληρωμένη.`,
-      };
-    },
-    'field.status_insufficient': () => ({
-      headline: 'Η κατάσταση πληρωμής της απόδειξης δεν είναι σαφής.',
-      explanation:
-        'Η απόδειξη δεν δείχνει καθαρά αν η μεταφορά ολοκληρώθηκε. Ανεβάστε απόδειξη που δείχνει ολοκληρωμένη πληρωμή.',
-    }),
-    'field.chronology_ok': (finding) => {
-      const [receiptIso, billIso] = extractIsoDates(finding.reason);
-      return {
-        headline: 'Η απόδειξη προηγείται του λογαριασμού.',
-        explanation:
-          receiptIso && billIso
-            ? `Η απόδειξη έχει ημερομηνία ${receiptIso}, η οποία είναι προγενέστερη της ημερομηνίας έκδοσης του λογαριασμού (${billIso}).`
-            : 'Η ημερομηνία ολοκλήρωσης της απόδειξης είναι προγενέστερη της ημερομηνίας έκδοσης του λογαριασμού.',
-      };
-    },
-    'field.chronology_same_or_later': (finding) => {
-      const [receiptIso, billIso] = extractIsoDates(finding.reason);
-      const isSameDay =
-        (receiptIso !== undefined && billIso !== undefined && receiptIso === billIso) ||
-        /same day/i.test(`${finding.headline} ${finding.reason}`);
-      let explanation: string;
-      if (receiptIso && billIso) {
-        explanation = isSameDay
-          ? `Η ημερομηνία της απόδειξης (${receiptIso}) είναι την ίδια ημέρα με την έκδοση της ειδοποίησης (${billIso}), επομένως δεν αποδεικνύει προηγούμενη πληρωμή πριν την ειδοποίηση. Δεν διατίθεται προσχέδιο απάντησης.`
-          : `Η ημερομηνία της απόδειξης (${receiptIso}) είναι μεταγενέστερη της έκδοσης της ειδοποίησης (${billIso}), επομένως δεν αποδεικνύει προηγούμενη πληρωμή πριν την ειδοποίηση. Δεν διατίθεται προσχέδιο απάντησης.`;
-      } else {
-        explanation =
-          'Η ημερομηνία της απόδειξης δεν είναι προγενέστερη της ημερομηνίας έκδοσης της ειδοποίησης, επομένως δεν διατίθεται προσχέδιο απάντησης.';
-      }
-      return {
-        headline: 'Η απόδειξη δεν είναι προγενέστερη της ειδοποίησης.',
-        explanation,
-      };
-    },
-    'field.chronology_insufficient': () => ({
-      headline: 'Οι ημερομηνίες λείπουν ή είναι ασαφείς.',
-      explanation:
-        'Χρειάζονται καθαρές, μη αμφίβολες ημερομηνίες και στον λογαριασμό και στην απόδειξη για να ελεγχθεί η σειρά τους.',
-    }),
-  },
-  buildChecklist: ({ reference, amount, billDate, receiptDate }) => {
-    const billDetails = [billDate, amount, reference].filter((v): v is string => v !== null);
-    const receiptDetails = [receiptDate, amount, reference].filter((v): v is string => v !== null);
-    return [
-      {
-        id: 'attach_bill_notice',
-        label: 'Αντίγραφο του λογαριασμού ή της ειδοποίησης πληρωμής',
-        note:
-          billDetails.length > 0
-            ? `Επισυνάψτε το ξεχωριστά με εμφανή τα ${billDetails.join(', ')}. Το Owly δεν επισυνάπτει ούτε στέλνει αρχεία αυτόματα.`
-            : 'Επισυνάψτε οι ίδιοι ένα καθαρό αντίγραφο του λογαριασμού ή της ειδοποίησης. Το Owly δεν επισυνάπτει ούτε στέλνει αρχεία αυτόματα.',
-      },
-      {
-        id: 'attach_payment_receipt',
-        label: 'Αντίγραφο της ολοκληρωμένης απόδειξης πληρωμής',
-        note:
-          receiptDetails.length > 0
-            ? `Επισυνάψτε τη ξεχωριστά με εμφανή τα ${receiptDetails.join(', ')}. Κρύψτε αριθμούς τραπεζικών λογαριασμών ή καρτών που δεν χρειάζεται να μοιραστείτε.`
-            : 'Επισυνάψτε οι ίδιοι ένα καθαρό αντίγραφο της ολοκληρωμένης απόδειξης. Κρύψτε αριθμούς λογαριασμών ή καρτών που δεν χρειάζεται να μοιραστείτε.',
-      },
-      {
-        id: 'verify_official_contact',
-        label: 'Αποστολή μόνο σε επίσημο στοιχείο επικοινωνίας που βρίσκετε μόνοι σας',
-        note: 'Χρησιμοποιήστε τον επίσημο ιστότοπο, την πύλη ή την κάρτα μέλους του εκδότη, όχι ανεπιβεβαίωτα στοιχεία πάνω στην ειδοποίηση.',
-      },
-    ];
-  },
-};
-
-const LANGUAGE_PACKS: Readonly<Record<CaseCopyLanguage, LanguageCopyPack>> = {
-  en: EN_PACK,
-  es: ES_PACK,
-  el: EL_PACK,
-};
-
 /* ------------------------------------------------------------------------- */
 /* Main deterministic verdict formatter                                      */
 /* ------------------------------------------------------------------------- */
@@ -1341,8 +624,7 @@ function extractMatchedSummaryTokens(findings: readonly CaseFinding[]): MatchedS
 
 function selectVerdictHeadlineAndAction(
   comparison: CaseComparisonResult,
-  localizedFindings: readonly CaseLocalizedFindingCopy[],
-  pack: LanguageCopyPack,
+  findingCopies: readonly CaseFindingCopy[],
 ): { headline: string; nextAction: string } {
   const rawFindings = comparison.findings;
   const hasRule = (ruleId: CaseFindingRuleId) => rawFindings.some((f) => f.ruleId === ruleId);
@@ -1350,17 +632,17 @@ function selectVerdictHeadlineAndAction(
   switch (comparison.verdict) {
     case 'needs_documents': {
       const missingFinding = rawFindings.find((f) => f.ruleId === 'documents.missing');
-      const localizedMissing = localizedFindings.find((f) => f.ruleId === 'documents.missing');
+      const missingCopy = findingCopies.find((f) => f.ruleId === 'documents.missing');
       const scope = detectMissingDocsScope(missingFinding);
       return {
-        headline: localizedMissing?.headline ?? pack.verdictFallbackHeadline.needs_documents,
-        nextAction: pack.missingDocsNextAction[scope],
+        headline: missingCopy?.headline ?? COPY.verdictFallbackHeadline.needs_documents,
+        nextAction: COPY.missingDocsNextAction[scope],
       };
     }
 
     case 'blocked': {
-      const firstBlocked = localizedFindings.find((f) => f.outcome === 'blocked');
-      let nextAction = pack.verdictFallbackNextAction.blocked;
+      const firstBlocked = findingCopies.find((f) => f.outcome === 'blocked');
+      let nextAction = COPY.verdictFallbackNextAction.blocked;
       if (firstBlocked) {
         switch (firstBlocked.ruleId) {
           case 'document.pending':
@@ -1369,85 +651,80 @@ function selectVerdictHeadlineAndAction(
           case 'document.duplicate_bytes':
           case 'document.internal_contradiction':
           case 'document.failed':
-            nextAction = pack.blockedNextAction[firstBlocked.ruleId];
+            nextAction = COPY.blockedNextAction[firstBlocked.ruleId];
             break;
           default:
-            nextAction = pack.verdictFallbackNextAction.blocked;
+            nextAction = COPY.verdictFallbackNextAction.blocked;
         }
       }
       return {
-        headline: firstBlocked?.headline ?? pack.verdictFallbackHeadline.blocked,
+        headline: firstBlocked?.headline ?? COPY.verdictFallbackHeadline.blocked,
         nextAction,
       };
     }
 
     case 'conflict': {
-      const wrongFieldFinding = localizedFindings.find((f) => f.isWrongFieldCollision);
+      const wrongFieldFinding = findingCopies.find((f) => f.isWrongFieldCollision);
       let headline: string;
       if (wrongFieldFinding) {
-        headline = pack.wrongFieldCollisionHeadline;
+        headline = COPY.wrongFieldCollisionHeadline;
       } else if (hasRule('field.amount_match') && hasRule('field.reference_mismatch')) {
-        headline = pack.sameAmountDifferentRefHeadline;
+        headline = COPY.sameAmountDifferentRefHeadline;
       } else {
-        const firstConflict = localizedFindings.find((f) => f.outcome === 'conflict');
-        headline = firstConflict?.headline ?? pack.verdictFallbackHeadline.conflict;
+        const firstConflict = findingCopies.find((f) => f.outcome === 'conflict');
+        headline = firstConflict?.headline ?? COPY.verdictFallbackHeadline.conflict;
       }
       return {
         headline,
-        nextAction: pack.verdictFallbackNextAction.conflict,
+        nextAction: COPY.verdictFallbackNextAction.conflict,
       };
     }
 
     case 'insufficient': {
       const isLowLight = /better light/i.test(comparison.headline);
-      const refGap = localizedFindings.find((f) => f.ruleId === 'field.reference_insufficient');
-      const firstInsufficient = localizedFindings.find((f) => f.outcome === 'insufficient');
+      const refGap = findingCopies.find((f) => f.ruleId === 'field.reference_insufficient');
+      const firstInsufficient = findingCopies.find((f) => f.outcome === 'insufficient');
       const headline = isLowLight
-        ? pack.lowLightHeadline(detectDocumentScope(comparison.headline))
-        : (refGap ?? firstInsufficient)?.headline ?? pack.verdictFallbackHeadline.insufficient;
+        ? COPY.lowLightHeadline(detectDocumentScope(comparison.headline))
+        : (refGap ?? firstInsufficient)?.headline ?? COPY.verdictFallbackHeadline.insufficient;
 
-      let nextAction = pack.verdictFallbackNextAction.insufficient;
+      let nextAction = COPY.verdictFallbackNextAction.insufficient;
       if (hasRule('field.reference_insufficient')) {
-        nextAction = pack.insufficientNextAction['field.reference_insufficient'];
+        nextAction = COPY.insufficientNextAction['field.reference_insufficient'];
       } else if (hasRule('field.status_not_completed')) {
-        nextAction = pack.insufficientNextAction['field.status_not_completed'];
+        nextAction = COPY.insufficientNextAction['field.status_not_completed'];
       } else if (hasRule('field.status_insufficient')) {
-        nextAction = pack.insufficientNextAction['field.status_insufficient'];
+        nextAction = COPY.insufficientNextAction['field.status_insufficient'];
       } else if (hasRule('field.amount_insufficient')) {
-        nextAction = pack.insufficientNextAction['field.amount_insufficient'];
+        nextAction = COPY.insufficientNextAction['field.amount_insufficient'];
       } else if (hasRule('field.party_insufficient')) {
-        nextAction = pack.insufficientNextAction['field.party_insufficient'];
+        nextAction = COPY.insufficientNextAction['field.party_insufficient'];
       } else if (hasRule('field.chronology_insufficient')) {
-        nextAction = pack.insufficientNextAction['field.chronology_insufficient'];
+        nextAction = COPY.insufficientNextAction['field.chronology_insufficient'];
       }
 
       return { headline, nextAction };
     }
 
     case 'chronology_blocked': {
-      const chronoFinding = localizedFindings.find((f) => f.outcome === 'chronology_blocked');
+      const chronoFinding = findingCopies.find((f) => f.outcome === 'chronology_blocked');
       return {
-        headline: chronoFinding?.headline ?? pack.verdictFallbackHeadline.chronology_blocked,
-        nextAction: pack.verdictFallbackNextAction.chronology_blocked,
+        headline: chronoFinding?.headline ?? COPY.verdictFallbackHeadline.chronology_blocked,
+        nextAction: COPY.verdictFallbackNextAction.chronology_blocked,
       };
     }
 
     case 'match_ready':
       return {
-        headline: pack.verdictFallbackHeadline.match_ready,
-        nextAction: pack.verdictFallbackNextAction.match_ready,
+        headline: COPY.verdictFallbackHeadline.match_ready,
+        nextAction: COPY.verdictFallbackNextAction.match_ready,
       };
   }
 }
 
-export const formatCaseVerdictCopy: FormatCaseVerdictCopyFn = (
-  comparison: CaseComparisonResult,
-  language: CaseCopyLanguage,
-): CaseLocalizedVerdictCopy => {
-  const pack = LANGUAGE_PACKS[language];
-
-  const localizedFindings: CaseLocalizedFindingCopy[] = comparison.findings.map((finding) => {
-    const formatted = pack.findings[finding.ruleId](finding);
+export const formatCaseVerdictCopy: FormatCaseVerdictCopyFn = (comparison: CaseComparisonResult): CaseVerdictCopy => {
+  const findingCopies: CaseFindingCopy[] = comparison.findings.map((finding) => {
+    const formatted = COPY.findings[finding.ruleId](finding);
     return {
       ruleId: finding.ruleId,
       outcome: finding.outcome,
@@ -1460,24 +737,20 @@ export const formatCaseVerdictCopy: FormatCaseVerdictCopyFn = (
 
   const { headline, nextAction } = selectVerdictHeadlineAndAction(
     comparison,
-    localizedFindings,
-    pack,
+    findingCopies,
   );
 
   const summaryTokens = extractMatchedSummaryTokens(comparison.findings);
 
   return {
-    language,
-    locale: CASE_COPY_LOCALES[language],
     verdict: comparison.verdict,
-    statusPill: formatCandidateStatusPill(comparison.verdict, language),
+    statusPill: formatCandidateStatusPill(comparison.verdict),
     headline,
     nextAction,
-    findings: localizedFindings,
-    checklistTitle: CHECKLIST_TITLE_COPY[language],
-    checklist: pack.buildChecklist(summaryTokens),
-    revocationAnnouncement: formatRevocationAnnouncement(language),
-    bottomLine: BOTTOM_LINE_COPY[language],
-    draftLanguageNote: DRAFT_LANGUAGE_NOTE_COPY[language],
+    findings: findingCopies,
+    checklistTitle: 'What to attach yourself',
+    checklist: COPY.buildChecklist(summaryTokens),
+    revocationAnnouncement: CASE_REVOCATION_ANNOUNCEMENT,
+    bottomLine: CASE_BOTTOM_LINE,
   };
 };

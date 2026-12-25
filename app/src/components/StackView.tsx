@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CardLanguage } from '../lib/card-translation';
 import { PHOTO_INTAKE } from '../lib/browser-ocr';
 import { formatIsoDate } from '../lib/ui-copy';
 import { findEvidence } from '../lib/verify';
@@ -20,7 +19,6 @@ import type {
   StackSummaryState,
 } from '../lib/stack/types';
 import type { StackCopy } from '../lib/stack/copy';
-import { LanguageSwitch } from './VerdictParts';
 import {
   AlertOctagonIcon,
   AlertTriangleIcon,
@@ -93,7 +91,7 @@ function LiveElapsed({ running, wallTimeMs }: { running: boolean; wallTimeMs: nu
 }
 
 /** The checked card's facts, shown only when grounded and the card is accepted and not blocked. */
-function verifiedCardFacts(extraction: ExtractionResult | undefined, blocked: boolean, language: CardLanguage) {
+function verifiedCardFacts(extraction: ExtractionResult | undefined, blocked: boolean) {
   const cardResult = extraction?.kind === 'card' ? extraction : null;
   const card = cardResult?.card ?? null;
   const source = cardResult?.source ?? null;
@@ -106,7 +104,7 @@ function verifiedCardFacts(extraction: ExtractionResult | undefined, blocked: bo
     )?.value ?? null;
   const deadline =
     card.deadline.date && findEvidence(source, card.deadline.evidence).kind === 'verified'
-      ? formatIsoDate(card.deadline.date, language)
+      ? formatIsoDate(card.deadline.date)
       : null;
   return { sender, amount, deadline, accepted };
 }
@@ -199,7 +197,7 @@ export function StackDocumentSection({ letter, summary, snapshot }: {
   summary: StackSummaryState | undefined;
   snapshot: StackProgressSnapshot;
 }) {
-  const copy = STACK_COPY.en;
+  const copy = STACK_COPY;
   const { group } = letter;
   const doc = summaryUnderCard(letter, summary);
   if (!doc) return null;
@@ -242,7 +240,6 @@ interface DocumentCardProps {
   summary: StackSummaryState | undefined;
   letter: StackLetterResult | null;
   copy: StackCopy;
-  language: CardLanguage;
   pageName: (page: number) => string;
   rangeName: (pages: readonly number[]) => string;
   onOpenLetter: (letter: StackLetterResult) => void;
@@ -259,7 +256,7 @@ interface DocumentCardProps {
  * receipt check on a payment notice). Its own page adds the full summary, key
  * points, every warning reason, the page-by-page breakdown and the checked card.
  */
-function DocumentCard({ group, summary, letter, copy, language, pageName, rangeName, onOpenLetter, onCheckReceipt, pages, mode, onOpen }: DocumentCardProps) {
+function DocumentCard({ group, summary, letter, copy, pageName, rangeName, onOpenLetter, onCheckReceipt, pages, mode, onOpen }: DocumentCardProps) {
   const row = mode === 'row';
   const doc = summary?.status === 'ready' ? summary.summary ?? null : null;
   const risk = doc?.risk.level ?? 'none';
@@ -267,7 +264,7 @@ function DocumentCard({ group, summary, letter, copy, language, pageName, rangeN
   const scam = hostile || risk === 'scam';
   const blocked = hostile || hasBlockingTrap(letter?.extraction);
   const card = letter?.extraction?.kind === 'card' ? letter.extraction.card : null;
-  const cardFacts = verifiedCardFacts(letter?.extraction, blocked || scam, language);
+  const cardFacts = verifiedCardFacts(letter?.extraction, blocked || scam);
   const trapsCount = letter?.extraction?.traps?.length ?? 0;
 
   const title = blocked ? copy.blockedTitle : doc?.title ?? card?.document_type ?? group.why;
@@ -428,8 +425,7 @@ export function StackView({
   openDocId,
   onOpenDoc,
 }: StackViewProps) {
-  const [language, setLanguage] = useState<CardLanguage>('en');
-  const copy = STACK_COPY[language];
+  const copy = STACK_COPY;
   const { stage, telemetry, actionable, informational, irrelevant, summaries, error } = snapshot;
   const errorText = error ? copy.errorText(error) ?? { message: error.message, recovery: error.recovery } : null;
   const isRunning = stage === 'reading' || stage === 'classifying' || stage === 'extracting';
@@ -506,7 +502,7 @@ export function StackView({
   if (openGroup) {
     const otherScams = scams.filter((g) => g.id !== openGroup.id);
     return (
-      <div className="stack enter" data-stage={stage} data-view="document" lang={language}>
+      <div className="stack enter" data-stage={stage} data-view="document">
         <div className="stack-toolbar">
           <button type="button" className="back-link" onClick={() => onOpenDoc(null)}>
             <ArrowLeftIcon size={15} /> {copy.backToAll}
@@ -517,7 +513,6 @@ export function StackView({
                 {copy.cancel}
               </button>
             ) : null}
-            <LanguageSwitch language={language} pending={null} label={copy.languageLabel} onSelect={setLanguage} />
           </div>
         </div>
         <p className="stack-source">{snapshot.sourceName}</p>
@@ -550,7 +545,6 @@ export function StackView({
           summary={summaries[openGroup.id]}
           letter={openLetter ?? snapshot.records.find((r) => r.group.id === openGroup.id) ?? null}
           copy={copy}
-          language={language}
           pageName={pageName}
           rangeName={rangeName}
           onOpenLetter={onOpenLetter}
@@ -563,7 +557,7 @@ export function StackView({
   }
 
   return (
-    <div className="stack enter" data-stage={stage} lang={language}>
+    <div className="stack enter" data-stage={stage}>
       <div className="stack-toolbar">
         <button type="button" className="back-link" onClick={onRestart}>
           <ArrowLeftIcon size={15} /> {copy.backHome}
@@ -574,7 +568,6 @@ export function StackView({
               {copy.cancel}
             </button>
           ) : null}
-          <LanguageSwitch language={language} pending={null} label={copy.languageLabel} onSelect={setLanguage} />
         </div>
       </div>
 
@@ -730,7 +723,6 @@ export function StackView({
                 summary={summaries[letter.group.id]}
                 letter={letter}
                 copy={copy}
-                language={language}
                 pageName={pageName}
                 rangeName={rangeName}
                 onOpenLetter={onOpenLetter}
@@ -764,7 +756,6 @@ export function StackView({
                 summary={summaries[group.id]}
                 letter={snapshot.records.find((r) => r.group.id === group.id) ?? null}
                 copy={copy}
-                language={language}
                 pageName={pageName}
                 rangeName={rangeName}
                 onOpenLetter={onOpenLetter}

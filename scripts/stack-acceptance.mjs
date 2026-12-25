@@ -21,13 +21,14 @@
  *      printed in their line, and links quoted reasons to the page.
  *
  * Uses a local stubbed Fireworks upstream server by default (zero paid calls)
- * unless `--live` is passed with `FIREWORKS_API_KEY` already exported.
+ * unless `--live` is passed with `ANTHROPIC_API_KEY` already exported.
  *
  * Usage:
  *   node scripts/build-vercel.mjs
  *   node scripts/stack-acceptance.mjs [--out /tmp/plainpaper-stack-acceptance] [--live]
  */
 import assert from 'node:assert/strict';
+import { messagesReply } from './lib/model-stub.ts';
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat } from 'node:fs/promises';
@@ -74,7 +75,7 @@ const outDir = resolve(outArg > -1 ? process.argv[outArg + 1] : process.env.STAC
 // `--only ace` runs just those fixtures (they are independent, so they can run in parallel).
 const onlyArg = process.argv.indexOf('--only');
 const only = (fixture) => onlyArg === -1 || process.argv[onlyArg + 1].includes(fixture);
-const useLive = process.argv.includes('--live') && Boolean(process.env.FIREWORKS_API_KEY);
+const useLive = process.argv.includes('--live') && Boolean(process.env.ANTHROPIC_API_KEY);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -123,14 +124,14 @@ function stubAskAnswer(usr) {
   return [];
 }
 
-function startStubFireworksServer() {
+function startStubModelServer() {
   return createServer((req, res) => {
     let raw = '';
     req.on('data', (c) => (raw += c));
     req.on('end', () => {
       const parsed = JSON.parse(raw);
-      const sys = parsed.messages?.[0]?.content ?? '';
-      const usr = parsed.messages?.[1]?.content ?? '';
+      const sys = parsed.system ?? '';
+      const usr = parsed.messages?.[0]?.content ?? '';
 
       let content = '{}';
       if (sys.includes('You answer one question about')) {
@@ -300,12 +301,12 @@ function startStubFireworksServer() {
 
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(
-        JSON.stringify({
+        JSON.stringify(messagesReply({
           id: 'cmpl-stack-e2e',
           model: 'stub-auto',
           choices: [{ message: { content }, finish_reason: 'stop' }],
           usage: { cost: 0.0002 },
-        }),
+        })),
       );
     });
   });
@@ -340,10 +341,10 @@ await mkdir(outDir, { recursive: true });
 
 let stubUpstream = null;
 if (!useLive) {
-  stubUpstream = startStubFireworksServer();
+  stubUpstream = startStubModelServer();
   await new Promise((r) => stubUpstream.listen(0, '127.0.0.1', r));
-  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${stubUpstream.address().port}`;
-  process.env.FIREWORKS_API_KEY = 'stub-e2e-key';
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stubUpstream.address().port}`;
+  process.env.ANTHROPIC_API_KEY = 'stub-e2e-key';
   // Every fixture runs from one address within a minute; the hosted per-visitor
   // limit (120/min) is for real visitors, not this stubbed run.
   process.env.OWLY_RATE_PER_MIN ??= '100000';

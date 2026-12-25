@@ -4,7 +4,7 @@
  * - Sample fixtures: deterministic playback, labeled `origin.mode = 'fixture'`.
  * - Pasted text: sent to the local live proxy (`scripts/live-server.ts`, via
  *   the Vite `/api` proxy) when it is running with a key. The proxy calls
- *   Fireworks/Nexus server-side; the key never reaches the browser. Results
+ *   the model server-side; the key never reaches the browser. Results
  *   are labeled `origin.mode = 'live'`.
  * - No proxy: pasted text is NOT guessed; a needs_human_review state says so.
  *
@@ -104,7 +104,7 @@ async function extractViaProxy(text: string, signal?: AbortSignal): Promise<Extr
       failure: 'needs_human_review',
       source: null,
       message: 'Owly is reading a lot of letters from this connection right now, so nothing was read. Nothing was guessed.',
-      recovery: ['Wait a minute, then try again.', 'Or use one of the sample letters.'],
+      recovery: ['Wait a minute, then try again.', 'If it keeps happening, today’s reading limit is used up. It starts again at midnight UTC.'],
       origin: { mode: 'live' },
     };
   }

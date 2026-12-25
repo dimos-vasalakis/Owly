@@ -14,7 +14,6 @@ import type {
   CaseCandidateStatusKey,
   CaseClauseId,
   CaseComparisonField,
-  CaseCopyLanguage,
   CaseDocument,
   CaseFact,
   CaseFactField,
@@ -24,7 +23,6 @@ import type {
   CaseTriageBatchTelemetry,
   CaseTriageState,
 } from '../../lib/case/types.ts';
-import { LanguageSwitch } from '../VerdictParts';
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
@@ -67,154 +65,53 @@ const STATUS_TONE: Record<CaseCandidateStatusKey, Tone> = {
 };
 
 const UI = {
-  en: {
-    empty: 'Which receipt pays this notice?',
-    emptyNext: 'Add up to five receipts or bank statements. Each one is checked against the notice at the same time.',
-    notice: 'Notice',
-    photo: 'Phone photo',
-    pdf: 'Bank PDF',
-    openImage: 'Open full size',
-    newTab: '(opens in a new tab)',
-    receipts: 'Receipts',
-    add: 'Add receipts',
-    addHint: 'Photos of receipts, up to five at once',
-    use: 'Use this receipt',
-    inUse: 'In use',
-    remove: 'Remove',
-    replace: 'Replace',
-    reading: 'Reading…',
-    sample: 'Sample · no AI call',
-    ledger: 'Run ledger',
-    ledgerSample: 'Sample playback. No OCR and no model call ran.',
-    wall: 'Wall time',
-    sum: 'Reads added up',
-    faster: 'faster than one by one',
-    parallel: 'in parallel',
-    models: 'Models',
-    cost: 'Reported cost',
-    lastBatch: (n: number) => `Times and cost cover the last read: ${n} receipt${n === 1 ? '' : 's'}.`,
-    tooMany: (taken: number, dropped: number) => `Reading ${taken}. ${dropped} more did not fit: a check holds 5 receipts.`,
-    full: 'This check already holds 5 receipts. Remove one first.',
-    notReported: 'not reported',
-    why: 'Why',
-    refLabel: 'Payment reference',
-    amountLabel: 'Amount',
-    lang: 'Language for the verdict',
-    back: 'Back to the notice',
-    demo: 'Demo kit',
-    demoHint: 'Offline samples and test sheets. Uploading a photo always uses live reading.',
-    loadStack: 'Load the sample stack (B, C, D, E)',
-    swap: 'Swap B for decoy C',
-    restore: 'Restore B',
-    noNotice: 'Load a notice first',
-    noNoticeBody: 'Open the sample stack in the demo kit, or vet a notice photo first.',
-    withdrawn: 'Draft withdrawn',
-    compare: 'Line by line',
-    sampleAdd: 'Add the four sample receipts',
-    sampleHint: 'Offline sample: no OCR, no AI call',
-    sampleLiveHint: 'Real phone photos, read live',
-    sampleLoading: 'Opening the sample photos…',
-    sampleFailed: 'The sample receipts could not be loaded. Add your own photos instead.',
-  },
-  es: {
-    empty: '¿Qué recibo paga este aviso?',
-    emptyNext: 'Añada hasta cinco recibos o extractos. Cada uno se compara con el aviso al mismo tiempo.',
-    notice: 'Aviso',
-    photo: 'Foto con el móvil',
-    pdf: 'PDF del banco',
-    openImage: 'Abrir a tamaño completo',
-    newTab: '(se abre en una pestaña nueva)',
-    receipts: 'Recibos',
-    add: 'Añadir recibos',
-    addHint: 'Fotos de recibos, hasta cinco a la vez',
-    use: 'Usar este recibo',
-    inUse: 'En uso',
-    remove: 'Quitar',
-    replace: 'Cambiar',
-    reading: 'Leyendo…',
-    sample: 'Muestra · sin IA',
-    ledger: 'Registro de la lectura',
-    ledgerSample: 'Reproducción de muestra. No se ejecutó OCR ni ningún modelo.',
-    wall: 'Tiempo total',
-    sum: 'Lecturas sumadas',
-    faster: 'más rápido que de uno en uno',
-    parallel: 'en paralelo',
-    models: 'Modelos',
-    cost: 'Coste informado',
-    lastBatch: (n: number) => `Tiempos y coste de la última lectura: ${n} recibo${n === 1 ? '' : 's'}.`,
-    tooMany: (taken: number, dropped: number) => `Leyendo ${taken}. ${dropped} más no cabían: una comprobación admite 5 recibos.`,
-    full: 'Esta comprobación ya tiene 5 recibos. Quita uno primero.',
-    notReported: 'no informado',
-    why: 'Por qué',
-    refLabel: 'Referencia de pago',
-    amountLabel: 'Importe',
-    lang: 'Idioma del veredicto',
-    back: 'Volver al aviso',
-    demo: 'Kit de demostración',
-    demoHint: 'Muestras sin conexión y hojas de prueba. Subir una foto siempre usa la lectura en vivo.',
-    loadStack: 'Cargar la pila de muestra (B, C, D, E)',
-    swap: 'Cambiar B por el señuelo C',
-    restore: 'Restaurar B',
-    noNotice: 'Primero cargue un aviso',
-    noNoticeBody: 'Abra la pila de muestra en el kit, o revise antes la foto de un aviso.',
-    withdrawn: 'Borrador retirado',
-    compare: 'Línea por línea',
-    sampleAdd: 'Añadir los cuatro recibos de muestra',
-    sampleHint: 'Muestra sin conexión: sin OCR ni IA',
-    sampleLiveHint: 'Fotos reales de móvil, leídas en vivo',
-    sampleLoading: 'Abriendo las fotos de muestra…',
-    sampleFailed: 'No se pudieron cargar los recibos de muestra. Añada sus propias fotos.',
-  },
-  el: {
-    empty: 'Ποια απόδειξη εξοφλεί αυτή την ειδοποίηση;',
-    emptyNext: 'Προσθέστε έως πέντε αποδείξεις ή κινήσεις λογαριασμού. Όλες ελέγχονται ταυτόχρονα με την ειδοποίηση.',
-    notice: 'Ειδοποίηση',
-    photo: 'Φωτογραφία κινητού',
-    pdf: 'PDF τράπεζας',
-    openImage: 'Άνοιγμα σε πλήρες μέγεθος',
-    newTab: '(ανοίγει σε νέα καρτέλα)',
-    receipts: 'Αποδείξεις',
-    add: 'Προσθήκη αποδείξεων',
-    addHint: 'Φωτογραφίες αποδείξεων, έως πέντε μαζί',
-    use: 'Χρήση αυτής',
-    inUse: 'Σε χρήση',
-    remove: 'Αφαίρεση',
-    replace: 'Αντικατάσταση',
-    reading: 'Ανάγνωση…',
-    sample: 'Δείγμα · χωρίς ΤΝ',
-    ledger: 'Καταγραφή ανάγνωσης',
-    ledgerSample: 'Αναπαραγωγή δείγματος. Δεν έτρεξε OCR ούτε μοντέλο.',
-    wall: 'Συνολικός χρόνος',
-    sum: 'Άθροισμα αναγνώσεων',
-    faster: 'ταχύτερα από μία-μία',
-    parallel: 'παράλληλα',
-    models: 'Μοντέλα',
-    cost: 'Δηλωμένο κόστος',
-    lastBatch: (n: number) => `Χρόνοι και κόστος αφορούν την τελευταία ανάγνωση: ${n} ${n === 1 ? 'απόδειξη' : 'αποδείξεις'}.`,
-    tooMany: (taken: number, dropped: number) => `Διαβάζονται ${taken}. ${dropped} ακόμη δεν χωρούσαν: ο έλεγχος δέχεται 5 αποδείξεις.`,
-    full: 'Ο έλεγχος έχει ήδη 5 αποδείξεις. Αφαιρέστε μία πρώτα.',
-    notReported: 'δεν δηλώθηκε',
-    why: 'Γιατί',
-    refLabel: 'Κωδικός πληρωμής',
-    amountLabel: 'Ποσό',
-    lang: 'Γλώσσα αποτελέσματος',
-    back: 'Πίσω στην ειδοποίηση',
-    demo: 'Εργαλεία επίδειξης',
-    demoHint: 'Δείγματα εκτός σύνδεσης και φύλλα δοκιμής. Η φωτογραφία χρησιμοποιεί πάντα ζωντανή ανάγνωση.',
-    loadStack: 'Φόρτωση δείγματος (B, C, D, E)',
-    swap: 'Αντικατάσταση B με το δόλωμα C',
-    restore: 'Επαναφορά B',
-    noNotice: 'Φορτώστε πρώτα μια ειδοποίηση',
-    noNoticeBody: 'Ανοίξτε το δείγμα στα εργαλεία επίδειξης ή ελέγξτε πρώτα μια φωτογραφία ειδοποίησης.',
-    withdrawn: 'Το προσχέδιο αποσύρθηκε',
-    compare: 'Γραμμή προς γραμμή',
-    sampleAdd: 'Προσθήκη των τεσσάρων δειγμάτων',
-    sampleHint: 'Δείγμα εκτός σύνδεσης: χωρίς OCR και ΤΝ',
-    sampleLiveHint: 'Πραγματικές φωτογραφίες κινητού, ζωντανή ανάγνωση',
-    sampleLoading: 'Άνοιγμα των φωτογραφιών δείγματος…',
-    sampleFailed: 'Δεν ήταν δυνατή η φόρτωση των δειγμάτων. Προσθέστε δικές σας φωτογραφίες.',
-  },
-} as const satisfies Record<CaseCopyLanguage, Record<string, string | ((...args: number[]) => string)>>;
+  empty: 'Which receipt pays this notice?',
+  emptyNext: 'Add up to five receipts or bank statements. Each one is checked against the notice at the same time.',
+  notice: 'Notice',
+  photo: 'Phone photo',
+  pdf: 'Bank PDF',
+  openImage: 'Open full size',
+  newTab: '(opens in a new tab)',
+  receipts: 'Receipts',
+  add: 'Add receipts',
+  addHint: 'Photos of receipts, up to five at once',
+  use: 'Use this receipt',
+  inUse: 'In use',
+  remove: 'Remove',
+  replace: 'Replace',
+  reading: 'Reading…',
+  sample: 'Sample · no AI call',
+  ledger: 'Run ledger',
+  ledgerSample: 'Sample playback. No OCR and no model call ran.',
+  wall: 'Wall time',
+  sum: 'Reads added up',
+  faster: 'faster than one by one',
+  parallel: 'in parallel',
+  models: 'Models',
+  cost: 'Reported cost',
+  lastBatch: (n: number) => `Times and cost cover the last read: ${n} receipt${n === 1 ? '' : 's'}.`,
+  tooMany: (taken: number, dropped: number) => `Reading ${taken}. ${dropped} more did not fit: a check holds 5 receipts.`,
+  full: 'This check already holds 5 receipts. Remove one first.',
+  notReported: 'not reported',
+  why: 'Why',
+  refLabel: 'Payment reference',
+  amountLabel: 'Amount',
+  back: 'Back to the notice',
+  demo: 'Demo kit',
+  demoHint: 'Offline samples and test sheets. Uploading a photo always uses live reading.',
+  loadStack: 'Load the sample stack (B, C, D, E)',
+  swap: 'Swap B for decoy C',
+  restore: 'Restore B',
+  noNotice: 'Load a notice first',
+  noNoticeBody: 'Open the sample stack in the demo kit, or vet a notice photo first.',
+  withdrawn: 'Draft withdrawn',
+  compare: 'Line by line',
+  sampleAdd: 'Add the four sample receipts',
+  sampleHint: 'Offline sample: no OCR, no AI call',
+  sampleLiveHint: 'Real phone photos, read live',
+  sampleLoading: 'Opening the sample photos…',
+  sampleFailed: 'The sample receipts could not be loaded. Add your own photos instead.',
+} as const;
 
 function factOf(doc: CaseDocument | null, field: CaseFactField): CaseFact | null {
   return doc?.facts.find((f) => f.field === field) ?? null;
@@ -278,11 +175,11 @@ function StatusIcon({ status }: { status: CaseCandidateStatusKey }) {
   }
 }
 
-function SamplePicture({ image, caption, openLabel, newTab, language }: { image: SampleImage; caption: string; openLabel: string; newTab: string; language: CaseCopyLanguage }) {
+function SamplePicture({ image, caption, openLabel, newTab }: { image: SampleImage; caption: string; openLabel: string; newTab: string }) {
   return (
     <figure className="rc-picture" data-kind={image.kind}>
       <a href={image.src} target="_blank" rel="noreferrer" title={openLabel}>
-        <img src={image.src} alt={image.alt[language]} loading="lazy" />
+        <img src={image.src} alt={image.alt} loading="lazy" />
         <span className="sr-only"> {newTab}</span>
       </a>
       <figcaption>{caption}</figcaption>
@@ -293,7 +190,6 @@ function SamplePicture({ image, caption, openLabel, newTab, language }: { image:
 function ReceiptCard({
   candidate,
   active,
-  language,
   livePhotoEnabled,
   onSelect,
   onRemove,
@@ -301,19 +197,18 @@ function ReceiptCard({
 }: {
   candidate: CaseReceiptCandidate;
   active: boolean;
-  language: CaseCopyLanguage;
   livePhotoEnabled: boolean;
   onSelect: () => void;
   onRemove: () => void;
   onReplace: (file: File) => void;
 }) {
-  const ui = UI[language];
+  const ui = UI;
   const status = statusKeyOf(candidate);
   const tone = STATUS_TONE[status];
   const doc = candidate.slot.document;
   const titleId = useId();
   const replaceRef = useRef<HTMLInputElement>(null);
-  const localized = candidate.comparison ? formatCaseVerdictCopy(candidate.comparison, language) : null;
+  const localized = candidate.comparison ? formatCaseVerdictCopy(candidate.comparison) : null;
   const lead = localized?.findings.find((f) => f.outcome !== 'match') ?? null;
   const refFact = factOf(doc, 'payment_reference');
   const amountFact = factOf(doc, 'amount');
@@ -326,12 +221,12 @@ function ReceiptCard({
       <article aria-labelledby={titleId}>
         <h3 id={titleId} className="rc-title">{shortLabel(candidate.label)}</h3>
 
-        {picture ? <SamplePicture image={picture} caption={picture.kind === 'pdf' ? ui.pdf : ui.photo} openLabel={ui.openImage} newTab={ui.newTab} language={language} /> : null}
+        {picture ? <SamplePicture image={picture} caption={picture.kind === 'pdf' ? ui.pdf : ui.photo} openLabel={ui.openImage} newTab={ui.newTab} /> : null}
 
         <div className="rc-head">
           <p className="rc-pill" data-tone={tone}>
             <StatusIcon status={status} />
-            <span>{formatCandidateStatusPill(status, language)}</span>
+            <span>{formatCandidateStatusPill(status)}</span>
           </p>
           {status === 'reading' && candidate.slot.pending ? (
             <LiveTimer startedAt={candidate.slot.pending.startedAt} />
@@ -413,13 +308,11 @@ function ReceiptCard({
 function Ledger({
   telemetry,
   candidates,
-  language,
 }: {
   telemetry: CaseTriageBatchTelemetry | null;
   candidates: CaseReceiptCandidate[];
-  language: CaseCopyLanguage;
 }) {
-  const ui = UI[language];
+  const ui = UI;
   const docs = candidates.map((c) => c.slot.document).filter((d): d is CaseDocument => d !== null);
   const anyLive = docs.some((d) => d.origin.mode === 'live');
   if (docs.length === 0 && !telemetry) return null;
@@ -526,7 +419,6 @@ export function TriageWorkspace({
     );
   });
   const stateRef = useRef(state);
-  const [language, setLanguage] = useState<CaseCopyLanguage>('en');
   const [announcement, setAnnouncement] = useState('');
   const [selectedField, setSelectedField] = useState<CaseComparisonField>('payment_reference');
   const [selectedFactId, setSelectedFactId] = useState<string | null>(null);
@@ -540,7 +432,7 @@ export function TriageWorkspace({
   const [stackNote, setStackNote] = useState<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const compareRef = useRef<HTMLDivElement>(null);
-  const ui = UI[language];
+  const ui = UI;
 
   const concurrency = useMemo(() => {
     const raw = Number(new URLSearchParams(window.location.search).get('concurrency'));
@@ -826,9 +718,8 @@ export function TriageWorkspace({
     if (state.candidates.length === 0) return null;
     return formatCaseVerdictCopy(
       { verdict: active.verdict, headline: active.headline, nextAction: active.nextAction, findings: active.findings, canDraft: active.draft !== null },
-      language,
     );
-  }, [state.candidates.length, active, language]);
+  }, [state.candidates.length, active]);
   const issuer = factOf(billDoc, 'issuer');
   const billAmount = factOf(billDoc, 'amount');
   const billRef = factOf(billDoc, 'payment_reference');
@@ -850,11 +741,10 @@ export function TriageWorkspace({
           ) : <span />}
           <div className="triage-toolbar-right">
             {anyFixture ? <span className="badge">Sample playback · offline</span> : billDoc ? <span className="badge badge--info">Live reading</span> : null}
-            <LanguageSwitch language={language} pending={null} label={ui.lang} onSelect={(l) => setLanguage(l as CaseCopyLanguage)} />
           </div>
         </div>
 
-        <header className="triage-head" lang={language}>
+        <header className="triage-head">
           <h1 ref={headingRef} className="triage-title" data-view-heading tabIndex={-1}>
             {verdictCopy?.headline ?? ui.empty}
           </h1>
@@ -867,7 +757,7 @@ export function TriageWorkspace({
           <span className="notice-bar-label">{ui.notice}</span>
           {noticePicture ? (
             <a className="notice-bar-thumb" href={noticePicture.src} target="_blank" rel="noreferrer" title={ui.openImage}>
-              <img src={noticePicture.src} alt={noticePicture.alt[language]} width={44} height={44} loading="lazy" />
+              <img src={noticePicture.src} alt={noticePicture.alt} width={44} height={44} loading="lazy" />
               <span className="sr-only"> {ui.newTab}</span>
             </a>
           ) : null}
@@ -900,7 +790,6 @@ export function TriageWorkspace({
                 key={`${c.candidateId}:${c.slot.generation}`}
                 candidate={c}
                 active={c.candidateId === state.activeCandidateId}
-                language={language}
                 livePhotoEnabled={livePhotoEnabled}
                 onSelect={() => dispatch({ type: 'SELECT_CANDIDATE', candidateId: c.candidateId })}
                 onRemove={() => removeCandidate(c.candidateId)}
@@ -963,7 +852,7 @@ export function TriageWorkspace({
             ) : null}
           </ul>
           {state.lastError ? <p className="inline-note" data-tone="warning"><AlertTriangleIcon size={14} /> {state.lastError.message}</p> : null}
-          <Ledger telemetry={state.batchTelemetry} candidates={state.candidates} language={language} />
+          <Ledger telemetry={state.batchTelemetry} candidates={state.candidates} />
         </section>
 
         {receiptDoc || billDoc ? (

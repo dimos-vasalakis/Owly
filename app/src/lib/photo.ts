@@ -138,7 +138,7 @@ function rateLimitedResult(): ExtractionResult {
   return failureResult(
     'needs_human_review',
     'Owly is reading a lot of letters from this connection right now, so nothing was read. Nothing was guessed.',
-    ['Wait a minute, then try again.', 'Or use one of the sample letters.'],
+    ['Wait a minute, then try again.', 'If it keeps happening, today’s reading limit is used up. It starts again at midnight UTC.'],
   );
 }
 

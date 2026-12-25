@@ -60,7 +60,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const pendingPhoto = useRef<File | null>(null);
   const photoMode = !!onPhoto;
-  const stackCopy = STACK_COPY.en;
+  const stackCopy = STACK_COPY;
 
   // Demo bundle: 24 pages of fictional household paperwork, read exactly like a dropped PDF.
   async function trySampleStack() {
@@ -357,7 +357,7 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
                 <button type="button" className="btn btn--secondary" onClick={chooseAnother}>Choose another</button>
               </div>
               <p className="confirm-disclosure" id="photo-disclosure">
-                Read on this computer; the text then goes to Fireworks AI. Use the fictional demo letters only.
+                Read on this computer; the text then goes to Claude, Anthropic’s AI. Use fictional documents only.
               </p>
             </div>
           </section>
@@ -396,8 +396,8 @@ export function Intake({ onText, onFixture, onPhoto, onStack }: IntakeProps) {
 
         <p className="live-line" id="live-line" data-live={checking ? 'checking' : live.available ? 'on' : 'off'} hidden={!!photoFile}>
           <span className="live-dot" aria-hidden="true" />
-          {checking ? 'Checking live reading… Text goes to Fireworks AI for live reads. Use fictional documents only.'
-            : live.available ? 'Live reading on: text goes to Fireworks AI. Use fictional documents only.' : 'Live reading off. Sample letters still work.'}
+          {checking ? 'Checking live reading… Text goes to Claude, Anthropic’s AI, for live reads. Use fictional documents only.'
+            : live.available ? 'Live reading on: text goes to Claude, Anthropic’s AI. Use fictional documents only.' : 'Live reading off. Sample letters still work.'}
         </p>
       </section>
 

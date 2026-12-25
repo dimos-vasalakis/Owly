@@ -1,7 +1,5 @@
 import { useEffect, useId, useState } from 'react';
 import type { CheckStatus, RunOrigin, VerificationReport, VerificationTelemetry } from '../lib/types';
-import type { TranslationView } from '../lib/translate';
-import { LANGUAGE_NAMES } from '../lib/card-translation';
 import { CheckCircleIcon, ChevronDownIcon, AlertTriangleIcon, XCircleIcon } from './icons';
 
 export function originLabel(origin: RunOrigin | undefined): string {
@@ -29,7 +27,7 @@ const STATUS_UI: Record<CheckStatus, { word: string; Icon: typeof CheckCircleIco
   fail: { word: 'Fail', Icon: XCircleIcon },
 };
 
-/** Short model id: "accounts/fireworks/models/foo" → "foo". */
+/** Last part of a namespaced model id. */
 const shortModel = (m: string | null | undefined) => (m ? m.split('/').pop() ?? m : '—');
 
 /**
@@ -41,7 +39,6 @@ export function VerificationStrip({
   origin,
   telemetry,
   report,
-  translation,
   elapsed,
   hasFact,
   factsFound,
@@ -51,7 +48,6 @@ export function VerificationStrip({
   origin: RunOrigin | undefined;
   telemetry?: VerificationTelemetry;
   report?: VerificationReport;
-  translation?: TranslationView;
   /** Photo path: ms from photo acceptance to the rendered result. */
   elapsed?: number;
   hasFact?: boolean;
@@ -78,7 +74,6 @@ export function VerificationStrip({
     if (telemetry.skeptic_ms !== null) stages.push(['Second opinion (skeptic)', telemetry.skeptic_ms]);
     if (telemetry.verify_ms !== null) stages.push(['Matched every fact to the page (Ink-Lock)', telemetry.verify_ms]);
   }
-  const translated = translation && translation.language !== 'en' ? translation : undefined;
   const facts = report?.facts ?? [];
   const found = facts.filter((f) => f.status === 'verified').length;
   const checks = telemetry?.checks ?? [];
@@ -109,16 +104,6 @@ export function VerificationStrip({
               <div key={label}><dt>{label}</dt><dd>{ms(value)}</dd></div>
             ))}
             {report ? <div><dt>Facts found in letter</dt><dd>{found}/{facts.length}</dd></div> : null}
-            {translated ? (
-              <div>
-                <dt>Translation</dt>
-                <dd>
-                  {LANGUAGE_NAMES[translated.language].english} · {translated.cached ? 'cached' : ms(translated.latency_ms)}
-                  {translated.routed_model ? ` · ${shortModel(translated.routed_model)}` : ''}
-                  {translated.kept_original.length > 0 ? ` · ${translated.kept_original.length} kept in English` : ''}
-                </dd>
-              </div>
-            ) : null}
           </dl>
           {checks.length > 0 ? (
             <ul className="receipt-checks">
@@ -170,7 +155,6 @@ export function VerificationStrip({
             : factsFound !== undefined && factsFound > 0 ? <span className="stage">{factsFound} {factsFound === 1 ? 'fact' : 'facts'} found on the page</span> : null}
           {warnings ? <span className="stage">{warnings} {warnings === 1 ? 'warning' : 'warnings'}</span> : null}
           {telemetry && telemetry.cost_usd !== null ? <span className="stage">{formatCost(telemetry.cost_usd)}</span> : null}
-          {translated ? <span className="stage">{LANGUAGE_NAMES[translated.language].short} {translated.cached ? 'cached' : ms(translated.latency_ms)}</span> : null}
         </span>
         <span className="strip-toggle">
           Details <ChevronDownIcon size={14} className="strip-chev" />

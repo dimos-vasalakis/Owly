@@ -1,12 +1,12 @@
 /**
- * Live cost / latency / routing matrix — issue #24.
+ * Live cost / latency matrix.
  *
- * Runs real Fireworks/Nexus extraction (model=auto) over a fixed fixture
- * set, with one fixture repeated to expose routing variance. Writes raw JSONL
+ * Runs real extraction over a fixed fixture
+ * set, with one fixture repeated to show the variance between runs. Writes raw JSONL
  * plus a Markdown table. No averaging: every row is reported as measured.
  *
  * Usage:
- *   FIREWORKS_API_KEY=... node scripts/live-matrix.ts [--repeat 3] [--out evaluation/live-matrix]
+ *   ANTHROPIC_API_KEY=... node scripts/live-matrix.ts [--repeat 3] [--out evaluation/live-matrix]
  *
  * Exits 3 without a key. Never writes the key or document text; rows carry a
  * document hash and the fixture id only.
@@ -16,9 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { getFixture } from '../app/src/lib/fixtures.ts';
-import { BASE_URL, MissingKeyError, extractLive } from './lib/live.ts';
-
-const IS_FIREWORKS = BASE_URL.startsWith('https://api.fireworks.ai/');
+import { MissingKeyError, extractLive } from './lib/live.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -53,7 +51,6 @@ interface Row {
   prompt_tokens: number | null;
   completion_tokens: number | null;
   cost_usd: number | null;
-  cost_details: unknown;
   document_sha256: string;
   failure: string | null;
 }
@@ -62,7 +59,6 @@ const num = (v: unknown) => (typeof v === 'number' ? v : null);
 
 async function main(): Promise<number> {
   const rows: Row[] = [];
-  if (!IS_FIREWORKS) console.warn(`WARNING: FIREWORKS_BASE_URL=${BASE_URL} — results are not live Fireworks evidence.`);
   for (const item of PLAN) {
     const fixture = getFixture(item.id);
     if (!fixture) throw new Error(`Unknown fixture ${item.id}`);
@@ -72,7 +68,7 @@ async function main(): Promise<number> {
         result = await extractLive(fixture.source);
       } catch (error) {
         if (error instanceof MissingKeyError) {
-          console.error('BLOCKED: FIREWORKS_API_KEY is not set. This script only measures real live calls.');
+          console.error('BLOCKED: ANTHROPIC_API_KEY is not set. This script only measures real live calls.');
           return 3;
         }
         throw error;
@@ -93,10 +89,9 @@ async function main(): Promise<number> {
         attempts: result.attempts.length,
         retries: Math.max(0, result.attempts.length - 1),
         finish_reason: last?.finish_reason ?? null,
-        prompt_tokens: num(usage.prompt_tokens),
-        completion_tokens: num(usage.completion_tokens),
+        prompt_tokens: num(usage.input_tokens),
+        completion_tokens: num(usage.output_tokens),
         cost_usd: num(usage.cost),
-        cost_details: usage.cost_details ?? null,
         document_sha256: result.document_sha256,
         failure: result.failure_message,
       };
@@ -112,28 +107,25 @@ async function main(): Promise<number> {
   writeFileSync(join(OUT, 'latest.jsonl'), rows.map((r) => JSON.stringify({ generated_at: stamp, ...r })).join('\n') + '\n');
   const models = [...new Set(rows.map((r) => r.routed_model ?? 'unknown'))];
   const md = [
-    '# Live cost / latency / routing matrix (issue #24)',
+    '# Live cost / latency matrix',
     '',
-    IS_FIREWORKS
-      ? `Generated: ${stamp}. Evidence type: **live** (Fireworks, \`model=auto\`).`
-      : `Generated: ${stamp}. Evidence type: **NOT live** — endpoint overridden to ${BASE_URL}. Do not cite as Fireworks evidence.`,
+    `Generated: ${stamp}. Evidence type: **live**.`,
     '',
-    '| Fixture | Run | Routed model | Latency (ms) | Prompt tok | Output tok | Cost (USD) | Retries | Accepted | Injection | Expected |',
+    '| Fixture | Run | Model | Latency (ms) | Prompt tok | Output tok | Cost (USD) | Retries | Accepted | Injection | Expected |',
     '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(
       (r) =>
         `| ${r.fixture_id} | ${r.run} | ${r.routed_model ?? '—'} | ${r.latency_ms} | ${r.prompt_tokens ?? '—'} | ${r.completion_tokens ?? '—'} | ${r.cost_usd ?? '—'} | ${r.retries} | ${r.accepted ?? '—'} | ${r.injection_detected ?? '—'} | ${r.expected} |`,
     ),
     '',
-    `Distinct routed models in this run: ${models.join(', ')}.`,
+    `Models in this run: ${models.join(', ')}.`,
     '',
     '## Limits',
     '',
     '- Tiny synthetic letters; do not extrapolate production cost.',
     '- Every row is one measured call sequence; nothing is averaged or dropped.',
-    '- Routing under `model=auto` can change between runs and days.',
     '',
-    `Command: \`FIREWORKS_API_KEY=... node scripts/live-matrix.ts --repeat ${REPEAT}\`. Raw rows: \`latest.jsonl\`.`,
+    `Command: \`ANTHROPIC_API_KEY=... node scripts/live-matrix.ts --repeat ${REPEAT}\`. Raw rows: \`latest.jsonl\`.`,
     '',
   ].join('\n');
   writeFileSync(join(OUT, 'README.md'), md);

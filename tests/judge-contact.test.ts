@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { extractLive, BASE_URL } from '../scripts/lib/live.ts';
+import { extractLive } from '../scripts/lib/live.ts';
 import { compareDemoContact, checkPrintedContact } from '../app/src/lib/contact-check.ts';
 import { toEnvelope } from '../app/src/lib/contract.ts';
 import { getFixture } from '../app/src/lib/fixtures.ts';
 import { JUDGE_DEMO_ISSUER_KEY } from '../app/src/lib/reference/judge-directory.ts';
 import type { ActionCard, SourceDocument } from '../app/src/lib/types.ts';
 import { findEvidence, resolveUniqueSpan, validateCard, verifyDemoAmount, verifyDemoDeadline } from '../app/src/lib/verify.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
+import type { MessagesRequest } from '../scripts/lib/model-stub.ts';
 
 const doc = (text: string): SourceDocument => ({ text, label: 'Synthetic judge-demo letter', language: 'en' });
 const fixture = (name: string) => doc(readFileSync(new URL(`../evaluation/fixtures/judge-demo/${name}.txt`, import.meta.url), 'utf8'));
@@ -169,24 +171,24 @@ test('photo amount rejects paid amounts, credits, foreign currency, and ranges',
 });
 
 test('mocked live path opts into checkedContact without changing legacy cards or v1 exports', async (t) => {
-  const previousKey = process.env.FIREWORKS_API_KEY;
-  process.env.FIREWORKS_API_KEY = 'synthetic-test-key';
+  const previousKey = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'synthetic-test-key';
   t.after(() => {
-    if (previousKey === undefined) delete process.env.FIREWORKS_API_KEY;
-    else process.env.FIREWORKS_API_KEY = previousKey;
+    if (previousKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = previousKey;
   });
-  const payloads: { messages: { content: string }[] }[] = [];
+  const payloads: MessagesRequest[] = [];
   let response = { ...card, printed_contact: { evidence: denialQuote, phone: '202.555.0142' } };
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
-    assert.equal(url, `${BASE_URL}/chat/completions`);
+    assert.equal(url, 'https://api.anthropic.com/v1/messages');
     payloads.push(JSON.parse(String(init.body)));
-    return Response.json({ choices: [{ message: { content: JSON.stringify(response) } }] });
+    return Response.json(messagesReply({ choices: [{ message: { content: JSON.stringify(response) } }] }));
   });
   const legacy = await extractLive(denial);
   assert.equal(legacy.checkedContact, undefined);
-  assert.doesNotMatch(payloads[0].messages[0].content, /printed_contact/);
+  assert.doesNotMatch(payloads[0].system, /printed_contact/);
   const checked = await extractLive(denial, { checkContact: true });
-  assert.match(payloads[1].messages[0].content, /printed_contact/);
+  assert.match(payloads[1].system, /printed_contact/);
   assert.ok(checked.card);
   assert.deepEqual(checked.card, legacy.card);
   assert.deepEqual(checked.report, legacy.report);

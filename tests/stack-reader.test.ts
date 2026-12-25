@@ -33,6 +33,8 @@ import { splitTextIntoPages } from '../app/src/lib/stack/text-pages.ts';
 import type { SummarizeDocumentFn } from '../app/src/lib/stack/pipeline.ts';
 import { validateStackClassifyModelOutput } from '../scripts/lib/stack-classify.ts';
 import { containsToken, groundFacts, isDemoStampReason, normalizeForMatch, validateStackSummaryOutput } from '../scripts/lib/stack-summarize.ts';
+import { messagesReply, requestMessages } from '../scripts/lib/model-stub.ts';
+import type { MessagesRequest } from '../scripts/lib/model-stub.ts';
 
 const noticeFixture = getFixture('en-final-notice-north-quay')!;
 assert.equal(noticeFixture.result.kind, 'card');
@@ -626,11 +628,11 @@ const upstream = createServer((req, res) => {
   req.on('data', (c) => (body += c));
   req.on('end', () => {
     upstreamCalls++;
-    const parsed = JSON.parse(body) as { messages: Array<{ content: string }> };
-    const userMsg = parsed.messages.find((m) => m.content.includes('<page index='))?.content ?? '';
+    const messages = requestMessages(JSON.parse(body) as MessagesRequest);
+    const userMsg = messages.find((m) => m.content.includes('<page index='))?.content ?? '';
     const indices = [...userMsg.matchAll(/<page index="(\d+)">/g)].map((m) => Number(m[1]));
 
-    if (parsed.messages[0]?.content.includes('You summarise one document')) {
+    if (messages[0].content.includes('You summarise one document')) {
       const summary = {
         title: 'Tenancy agreement for Flat 2',
         summary: 'A 12-month tenancy for Flat 2 at 4 Harbour Row.',
@@ -643,19 +645,19 @@ const upstream = createServer((req, res) => {
         risk: { level: 'none', reasons: [] },
       };
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ id: 'cmpl-sum', model: 'stub-auto', choices: [{ message: { content: JSON.stringify(summary) }, finish_reason: 'stop' }], usage: { cost: 0.0003 } }));
+      res.end(JSON.stringify(messagesReply({ id: 'cmpl-sum', model: 'stub-auto', choices: [{ message: { content: JSON.stringify(summary) }, finish_reason: 'stop' }], usage: { cost: 0.0003 } })));
       return;
     }
 
     if (upstreamMode === 'bad_then_ok' && upstreamCalls === 1) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(
-        JSON.stringify({
+        JSON.stringify(messagesReply({
           id: 'cmpl-bad',
           model: 'stub-auto',
           choices: [{ message: { content: 'not valid json' }, finish_reason: 'stop' }],
           usage: { cost: 0.0001 },
-        }),
+        })),
       );
       return;
     }
@@ -669,12 +671,12 @@ const upstream = createServer((req, res) => {
     }));
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(
-      JSON.stringify({
+      JSON.stringify(messagesReply({
         id: 'cmpl-ok',
         model: 'stub-auto',
         choices: [{ message: { content: JSON.stringify({ pages }) }, finish_reason: 'stop' }],
         usage: { cost: 0.0002 },
-      }),
+      })),
     );
   });
 });
@@ -684,8 +686,8 @@ let vercelApiMod: typeof import('../scripts/vercel-api.ts');
 
 before(async () => {
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', () => resolve()));
-  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-  process.env.FIREWORKS_API_KEY = 'test-key-not-real';
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
   liveServerMod = await import('../scripts/live-server.ts');
   vercelApiMod = await import('../scripts/vercel-api.ts');
 });

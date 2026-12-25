@@ -676,9 +676,6 @@ export const CASE_MAX_RECEIPT_CANDIDATES = 5 as const;
 export const CASE_DEFAULT_BATCH_CONCURRENCY = 3 as const;
 export const CASE_MAX_BATCH_CONCURRENCY = 4 as const;
 
-export const CASE_COPY_LANGUAGES = ['en', 'es', 'el'] as const;
-export type CaseCopyLanguage = (typeof CASE_COPY_LANGUAGES)[number];
-
 export interface CaseReceiptCandidate {
   candidateId: string;
   label: string;
@@ -907,7 +904,7 @@ export type CaseNoticeHandoffResult =
   | { ok: true; payload: CaseNoticeHandoffPayload }
   | { ok: false; reason: CaseNoticeHandoffBlockReason; message: string };
 
-/* Deterministic EN / ES / EL comparison copy (M17-3) */
+/* Deterministic comparison copy (M17-3) */
 
 export type CaseCandidateStatusKey =
   | 'match_ready'
@@ -919,7 +916,7 @@ export type CaseCandidateStatusKey =
   | 'failed'
   | 'needs_documents';
 
-export interface CaseLocalizedFindingCopy {
+export interface CaseFindingCopy {
   ruleId: CaseFindingRuleId;
   outcome: CaseFindingOutcome;
   field: CaseComparisonField;
@@ -929,29 +926,22 @@ export interface CaseLocalizedFindingCopy {
   isWrongFieldCollision: boolean;
 }
 
-export interface CaseLocalizedChecklistItem {
+export interface CaseChecklistItem {
   id: string;
   label: string;
   note: string;
 }
 
-export interface CaseLocalizedVerdictCopy {
-  language: CaseCopyLanguage;
-  locale: string;
+export interface CaseVerdictCopy {
   verdict: CaseVerdict;
   statusPill: string;
   headline: string;
   nextAction: string;
-  findings: CaseLocalizedFindingCopy[];
+  findings: CaseFindingCopy[];
   checklistTitle: string;
-  checklist: CaseLocalizedChecklistItem[];
+  checklist: CaseChecklistItem[];
   revocationAnnouncement: string;
   bottomLine: string;
-  /** Explicit reminder that the drafted reply for the issuer stays in English. */
-  draftLanguageNote: string;
 }
 
-export type FormatCaseVerdictCopyFn = (
-  comparison: CaseComparisonResult,
-  language: CaseCopyLanguage,
-) => CaseLocalizedVerdictCopy;
+export type FormatCaseVerdictCopyFn = (comparison: CaseComparisonResult) => CaseVerdictCopy;

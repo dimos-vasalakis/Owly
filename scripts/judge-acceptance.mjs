@@ -3,6 +3,7 @@
 // Only Fireworks is mocked. Start Vite on loopback with
 // VITE_PLAINPAPER_JUDGE_PHOTO=1; leave port 8787 unoccupied.
 import assert from 'node:assert/strict';
+import { messagesReply } from './lib/model-stub.ts';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -38,18 +39,18 @@ const upstreamErrors = [];
 let unblock;
 const mock = createServer(async (req, res) => {
   try {
-    assert.equal(req.url, '/chat/completions');
-    assert.equal(req.headers.authorization, 'Bearer local-test-key-not-a-credential');
+    assert.equal(req.url, '/v1/messages');
+    assert.equal(req.headers['x-api-key'], 'local-test-key-not-a-credential');
     let bytes = '';
     for await (const chunk of req) bytes += chunk;
-    const { messages } = JSON.parse(bytes);
+    const { system, messages } = JSON.parse(bytes);
     const prompt = messages.find((message) => message.role === 'user').content;
     // V2 runs a parallel skeptic on every read. Answer it with no findings and
     // keep it out of upstreamCalls, which counts extractions only.
-    if (/RED-TEAM SKEPTIC/.test(messages.find((message) => message.role === 'system')?.content ?? '')) {
+    if (/RED-TEAM SKEPTIC/.test(system)) {
       skepticCalls++;
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ findings: [] }) } }] }));
+      res.end(JSON.stringify(messagesReply({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ findings: [] }) } }] })));
       return;
     }
     const source = prompt.split('<document>\n')[1]?.split('\n</document>')[0];
@@ -86,7 +87,7 @@ const mock = createServer(async (req, res) => {
       printed_contact: { phone, evidence },
     };
     res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(card) } }] }));
+    res.end(JSON.stringify(messagesReply({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(card) } }] })));
   } catch (error) {
     upstreamErrors.push(error);
     res.writeHead(500).end();
@@ -181,8 +182,8 @@ try {
   mock.listen(0, '127.0.0.1');
   await once(mock, 'listening');
   proxy = spawn(process.execPath, ['scripts/live-server.ts'], {
-    env: { ...process.env, PORT: '8787', VITE_PLAINPAPER_JUDGE_PHOTO: '1', FIREWORKS_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
-      FIREWORKS_API_KEY: 'local-test-key-not-a-credential', FIREWORKS_MODEL: model, FIREWORKS_TIMEOUT_MS: '15000' },
+    env: { ...process.env, PORT: '8787', VITE_PLAINPAPER_JUDGE_PHOTO: '1', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
+      ANTHROPIC_API_KEY: 'local-test-key-not-a-credential', OWLY_MODEL: model, OWLY_TIMEOUT_MS: '15000' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   let ready = false;

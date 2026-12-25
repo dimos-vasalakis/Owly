@@ -22,6 +22,7 @@ import {
   validateCaseManifest,
 } from '../scripts/case-benchmark.ts';
 import type { CaseBenchmarkOutcome } from '../scripts/case-benchmark.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
 
 test('timing stops between the two runs if the first exhausted the remaining budget', async () => {
   await assert.rejects(runTimingComparison(CASE_BENCHMARK_PAIRS.slice(0, 1), { mode: 'offline' }, 0.000001), /budget unavailable before parallel/);
@@ -135,7 +136,7 @@ function makeOutcome(overrides: Partial<CaseBenchmarkOutcome>): CaseBenchmarkOut
     uiMs: 2,
     retries: 0,
     costUsd: 0.001,
-    routedModels: ['accounts/fireworks/models/llama-v3p3-70b-instruct'],
+    routedModels: ['claude-haiku-5-5'],
     layoutFamily: 'layout-a',
     sourceKind: 'rendered_synthetic',
     isRepeatedTemplate: false,
@@ -207,12 +208,12 @@ test('scoreCaseOutcomes flags "auto" as unresolved routing and returns null cost
   const outcomes: CaseBenchmarkOutcome[] = [
     makeOutcome({
       pairId: 'a1',
-      routedModels: ['auto', 'accounts/fireworks/models/qwen2p5-72b-instruct'],
+      routedModels: ['auto', 'stub/qwen2p5-72b-instruct'],
       costUsd: 0.002,
     }),
     makeOutcome({
       pairId: 'a2',
-      routedModels: ['AUTO', 'accounts/fireworks/models/llama-v3p3-70b-instruct'],
+      routedModels: ['AUTO', 'claude-haiku-5-5'],
       costUsd: null,
     }),
   ];
@@ -220,8 +221,8 @@ test('scoreCaseOutcomes flags "auto" as unresolved routing and returns null cost
   const sb = scoreCaseOutcomes(outcomes);
   assert.equal(sb.unresolvedAutoRoutingCount, 2);
   assert.deepEqual(sb.routedModels, [
-    'accounts/fireworks/models/llama-v3p3-70b-instruct',
-    'accounts/fireworks/models/qwen2p5-72b-instruct',
+    'claude-haiku-5-5',
+    'stub/qwen2p5-72b-instruct',
   ]);
   assert.equal(sb.routedModels.includes('auto'), false);
   assert.equal(sb.costMissingCount, 1);
@@ -273,7 +274,6 @@ test('single-prompt baseline builds equal-input requests and rejects malformed a
   const pair = CASE_BENCHMARK_PAIRS[0];
   const req = buildSinglePromptBaselineRequest(pair.bill.ocrText, pair.receipt.ocrText, 'test-model');
   assert.equal(req.model, 'test-model');
-  assert.equal(req.temperature, 0);
   assert.ok(req.messages[1].content.includes(pair.bill.ocrText));
   assert.ok(req.messages[1].content.includes(pair.receipt.ocrText));
 
@@ -293,17 +293,17 @@ test('single-prompt baseline builds equal-input requests and rejects malformed a
   // Unparseable answer from single-prompt call becomes status: 'error', never safe refusal
   const badFetch: typeof fetch = async () =>
     new Response(
-      JSON.stringify({
-        model: 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+      JSON.stringify(messagesReply({
+        model: 'claude-haiku-5-5',
         choices: [{ message: { content: 'Sorry, I cannot help' } }],
         usage: { cost: 0.0002 },
-      }),
+      })),
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
 
   const errOutcome = await runSinglePromptBaselineCase(pair, {
     apiKey: 'stub-key',
-    model: 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+    model: 'claude-haiku-5-5',
     fetchImpl: badFetch,
   });
   assert.equal(errOutcome.status, 'error');
@@ -320,7 +320,7 @@ test('offline end-to-end full pipeline across all 24 pairs achieves 0 false matc
     command: 'node scripts/case-benchmark.ts --offline --no-write',
     timingSubsetSize: 6,
     offlineStub: {
-      routedModel: 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+      routedModel: 'claude-haiku-5-5',
       costPerCallUsd: 0.0004,
       ocrDelayMs: 1,
       extractDelayMs: 4,
@@ -339,7 +339,7 @@ test('offline end-to-end full pipeline across all 24 pairs achieves 0 false matc
   assert.equal(full.unsupportedExportedClauses, 0);
   assert.equal(full.staleExports, 0);
   assert.equal(full.unresolvedAutoRoutingCount, 0);
-  assert.deepEqual(full.routedModels, ['accounts/fireworks/models/llama-v3p3-70b-instruct']);
+  assert.deepEqual(full.routedModels, ['claude-haiku-5-5']);
   assert.ok(full.totalCostUsd !== null && full.totalCostUsd > 0);
   assert.ok(full.costPerCaseUsd !== null && full.costPerCaseUsd > 0);
 

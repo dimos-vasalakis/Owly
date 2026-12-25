@@ -23,12 +23,12 @@ import type {
 } from '../../app/src/lib/stack/types.ts';
 import { MIN_FINDING_EVIDENCE_CHARS, findPrintedQuote } from '../../app/src/lib/verify.ts';
 import { stripFences } from './live.ts';
-import { callStackModel, escapePageBody, hasStackInjection } from './stack-classify.ts';
+import { callStackModel, escapePageBody, hasStackInjection, modelErrorStatus } from './stack-classify.ts';
 import type { Message, StackClassifyFetcher } from './stack-classify.ts';
 
 // Two attempts must fit inside the 60 s function limit: 30 s each, and the
 // repair retry only runs when the first attempt came back within 20 s.
-const SUMMARIZE_TIMEOUT_MS = Number(process.env.FIREWORKS_SUMMARIZE_TIMEOUT_MS ?? 30_000);
+const SUMMARIZE_TIMEOUT_MS = Number(process.env.OWLY_SUMMARIZE_TIMEOUT_MS ?? 30_000);
 const SUMMARIZE_RETRY_WITHIN_MS = 20_000;
 const RISK_SET = new Set<string>(STACK_RISK_LEVELS);
 const MAX_FACTS = 8;
@@ -301,7 +301,7 @@ export async function handleStackSummarize(
   if (!checked.ok) return { status: checked.status, body: { error: checked.code } };
   const { pages } = checked.request;
 
-  if (!opts.callModel && !process.env.FIREWORKS_API_KEY) {
+  if (!opts.callModel && !process.env.ANTHROPIC_API_KEY) {
     return { status: 503, body: { error: 'live_disabled' } };
   }
   const callModel: StackClassifyFetcher =
@@ -324,7 +324,7 @@ export async function handleStackSummarize(
     if (res.cost_usd === null) totalCost = null;
     else if (totalCost !== null) totalCost = Number((totalCost + res.cost_usd).toFixed(8));
     if (!res.ok) {
-      return { status: res.error === 'timeout' ? 504 : 502, body: { error: 'summary_failed', detail: res.error } };
+      return { status: modelErrorStatus(res.error), body: { error: 'summary_failed', detail: res.error } };
     }
     const validated = validateStackSummaryOutput(res.content, pages);
     if (validated.ok) {

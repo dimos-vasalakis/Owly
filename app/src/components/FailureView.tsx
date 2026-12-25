@@ -42,7 +42,7 @@ export function FailureView({
   traps?: Trap[];
 }) {
   const ui = FAILURE_UI[failure.failure];
-  const copy = UI_COPY.en;
+  const copy = UI_COPY;
   const evidence = useMemo(() => trapEvidence(traps), [traps]);
   const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);
   const retake = photoPath && failure.failure === 'needs_better_scan';

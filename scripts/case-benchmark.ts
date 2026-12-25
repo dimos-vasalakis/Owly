@@ -63,6 +63,10 @@ import {
 import type { CaseReadOptions } from './lib/case-read.ts';
 import type { PhotoMime, PhotoOcrFn, PhotoOcrSuccess } from './lib/photo-ocr.ts';
 import { stripFences } from './lib/live.ts';
+import { DEFAULT_MODEL, callModel } from './lib/model.ts';
+import type { Message } from './lib/model.ts';
+import { messagesReply, requestMessages } from './lib/model-stub.ts';
+import type { MessagesRequest } from './lib/model-stub.ts';
 import {
   CASE_BENCHMARK_FROZEN_AT,
   CASE_BENCHMARK_MANIFEST_VERSION,
@@ -493,8 +497,8 @@ export function runRulesOnlyBaseline(
 export function evaluateRulesOnlyPair(
   pair: CaseBenchmarkPair,
   opts?: {
-    billOcrText?: string;
-    receiptOcrText?: string;
+    billOcrText?: string | null;
+    receiptOcrText?: string | null;
     inputSourceUsed?: InputSourceUsed;
   },
 ): CaseBenchmarkOutcome {
@@ -553,25 +557,18 @@ Reply with JSON only:
 
 export interface SinglePromptBaselinePayload {
   model: string;
-  temperature: number;
-  max_tokens: number;
-  response_format: { type: 'json_object' };
-  messages: [
-    { role: 'system'; content: string },
-    { role: 'user'; content: string },
-  ];
+  maxTokens: number;
+  messages: Message[];
 }
 
 export function buildSinglePromptBaselineRequest(
   billOcrText: string,
   receiptOcrText: string,
-  model = 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+  model = DEFAULT_MODEL,
 ): SinglePromptBaselinePayload {
   return {
     model,
-    temperature: 0,
-    max_tokens: 1024,
-    response_format: { type: 'json_object' },
+    maxTokens: 1024,
     messages: [
       { role: 'system', content: SINGLE_PROMPT_BASELINE_SYSTEM },
       {
@@ -642,8 +639,8 @@ export interface SinglePromptRunOptions {
   model: string;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
-  billOcrText?: string;
-  receiptOcrText?: string;
+  billOcrText?: string | null;
+  receiptOcrText?: string | null;
   inputSourceUsed?: InputSourceUsed;
 }
 
@@ -655,15 +652,6 @@ export async function runSinglePromptBaselineCase(
   const billText = opts.billOcrText ?? pair.bill.ocrText;
   const receiptText = opts.receiptOcrText ?? pair.receipt.ocrText;
   const payload = buildSinglePromptBaselineRequest(billText, receiptText, opts.model);
-  const fetchImpl = opts.fetchImpl ?? fetch;
-  const baseUrl = (
-    opts.baseUrl ??
-    process.env.FIREWORKS_BASE_URL ??
-    'https://api.fireworks.ai/inference/v1'
-  ).replace(/\/$/, '');
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 45_000);
-
   const baseOutcome = {
     pairId: pair.id,
     group: pair.group,
@@ -676,139 +664,21 @@ export async function runSinglePromptBaselineCase(
     inputSourceUsed: opts.inputSourceUsed ?? 'offline_ocr_fallback',
   };
 
-  try {
-    const res = await fetchImpl(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${opts.apiKey}`,
-      },
-      body: JSON.stringify(payload),
-    });
-    const wallMs = Math.round(performance.now() - started);
-    const body = await res.text();
-    if (!res.ok) {
-      return {
-        ...baseOutcome,
-        status: 'error',
-        actualVerdict: null,
-        actualRuleIds: [],
-        error: `http_${res.status}`,
-        draftEligible: false,
-        exportVerified: false,
-        unsupportedExportedClauses: 0,
-        staleExports: 0,
-        wallMs,
-        ocrMs: null,
-        extractMs: wallMs,
-        skepticMs: null,
-        modelMs: wallMs,
-        verifyMs: 0,
-        uiMs: 0,
-        retries: 0,
-        costUsd: null,
-        routedModels: [],
-      };
-    }
-
-    let data: {
-      model?: string;
-      choices?: { message?: { content?: string | null } }[];
-      usage?: { cost?: number };
-    };
-    try {
-      data = JSON.parse(body);
-    } catch {
-      return {
-        ...baseOutcome,
-        status: 'error',
-        actualVerdict: null,
-        actualRuleIds: [],
-        error: 'http_body_not_json',
-        draftEligible: false,
-        exportVerified: false,
-        unsupportedExportedClauses: 0,
-        staleExports: 0,
-        wallMs,
-        ocrMs: null,
-        extractMs: wallMs,
-        skepticMs: null,
-        modelMs: wallMs,
-        verifyMs: 0,
-        uiMs: 0,
-        retries: 0,
-        costUsd: null,
-        routedModels: [],
-      };
-    }
-
-    const routedModels = typeof data.model === 'string' && data.model.trim() ? [data.model.trim()] : [];
-    const costUsd = typeof data.usage?.cost === 'number' && Number.isFinite(data.usage.cost)
-      ? data.usage.cost
-      : null;
-    const parsed = parseSinglePromptBaselineResponse(data.choices?.[0]?.message?.content ?? '');
-    if (!parsed.ok) {
-      return {
-        ...baseOutcome,
-        status: 'error',
-        actualVerdict: null,
-        actualRuleIds: [],
-        error: parsed.error,
-        draftEligible: false,
-        exportVerified: false,
-        unsupportedExportedClauses: 0,
-        staleExports: 0,
-        wallMs,
-        ocrMs: null,
-        extractMs: wallMs,
-        skepticMs: null,
-        modelMs: wallMs,
-        verifyMs: 0,
-        uiMs: 0,
-        retries: 0,
-        costUsd,
-        routedModels,
-      };
-    }
-
-    // Single-prompt baseline has no citation-anchored draft engine: any freeform draft_reply
-    // it emits on a non-eligible case or without grounded facts is flagged honestly.
-    const unsupportedExportedClauses =
-      parsed.verdict === 'match_ready' && parsed.draftReply !== null && pair.group !== 'supported'
-        ? 1
-        : 0;
-
-    return {
-      ...baseOutcome,
-      status: 'ok',
-      actualVerdict: parsed.verdict,
-      actualRuleIds: [],
-      error: null,
-      draftEligible: parsed.verdict === 'match_ready',
-      exportVerified: false,
-      unsupportedExportedClauses,
-      staleExports: 0,
-      wallMs,
-      ocrMs: null,
-      extractMs: wallMs,
-      skepticMs: null,
-      modelMs: wallMs,
-      verifyMs: 0,
-      uiMs: 0,
-      retries: 0,
-      costUsd,
-      routedModels,
-      notes: parsed.reason,
-    };
-  } catch (err) {
-    const wallMs = Math.round(performance.now() - started);
+  const reply = await callModel({
+    ...payload,
+    apiKey: opts.apiKey,
+    baseUrl: opts.baseUrl,
+    fetchImpl: opts.fetchImpl,
+    timeoutMs: opts.timeoutMs ?? 45_000,
+  });
+  const wallMs = Math.round(performance.now() - started);
+  if (!reply.ok) {
     return {
       ...baseOutcome,
       status: 'error',
       actualVerdict: null,
       actualRuleIds: [],
-      error: controller.signal.aborted ? 'timeout' : (err instanceof Error ? err.message : String(err)),
+      error: reply.detail,
       draftEligible: false,
       exportVerified: false,
       unsupportedExportedClauses: 0,
@@ -824,9 +694,64 @@ export async function runSinglePromptBaselineCase(
       costUsd: null,
       routedModels: [],
     };
-  } finally {
-    clearTimeout(timer);
   }
+
+  const routedModels = [reply.model];
+  const costUsd = reply.usage.cost;
+  const parsed = parseSinglePromptBaselineResponse(reply.content);
+  if (!parsed.ok) {
+    return {
+      ...baseOutcome,
+      status: 'error',
+      actualVerdict: null,
+      actualRuleIds: [],
+      error: parsed.error,
+      draftEligible: false,
+      exportVerified: false,
+      unsupportedExportedClauses: 0,
+      staleExports: 0,
+      wallMs,
+      ocrMs: null,
+      extractMs: wallMs,
+      skepticMs: null,
+      modelMs: wallMs,
+      verifyMs: 0,
+      uiMs: 0,
+      retries: 0,
+      costUsd,
+      routedModels,
+    };
+  }
+
+  // Single-prompt baseline has no citation-anchored draft engine: any freeform draft_reply
+  // it emits on a non-eligible case or without grounded facts is flagged honestly.
+  const unsupportedExportedClauses =
+    parsed.verdict === 'match_ready' && parsed.draftReply !== null && pair.group !== 'supported'
+      ? 1
+      : 0;
+
+  return {
+    ...baseOutcome,
+    status: 'ok',
+    actualVerdict: parsed.verdict,
+    actualRuleIds: [],
+    error: null,
+    draftEligible: parsed.verdict === 'match_ready',
+    exportVerified: false,
+    unsupportedExportedClauses,
+    staleExports: 0,
+    wallMs,
+    ocrMs: null,
+    extractMs: wallMs,
+    skepticMs: null,
+    modelMs: wallMs,
+    verifyMs: 0,
+    uiMs: 0,
+    retries: 0,
+    costUsd,
+    routedModels,
+    notes: parsed.reason,
+  };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -872,7 +797,7 @@ function extractDocumentFromPrompt(userPrompt: string): string {
 export interface OfflineStubConfig {
   routedModel?: string;
   skepticRoutedModel?: string;
-  costPerCallUsd?: number | null;
+  costPerCallUsd?: number;
   ocrDelayMs?: number;
   extractDelayMs?: number;
   skepticDelayMs?: number;
@@ -891,9 +816,9 @@ export function createOfflineStubForPair(
 } {
   const billBuffer = makeSyntheticPngBuffer(hashSeed(`${pair.id}:bill`));
   const receiptBuffer = makeSyntheticPngBuffer(hashSeed(`${pair.id}:receipt`));
-  const routedModel = cfg.routedModel ?? 'accounts/fireworks/models/llama-v3p3-70b-instruct';
+  const routedModel = cfg.routedModel ?? DEFAULT_MODEL;
   const skepticRoutedModel = cfg.skepticRoutedModel ?? routedModel;
-  const costPerCallUsd = cfg.costPerCallUsd === undefined ? 0.0004 : cfg.costPerCallUsd;
+  const costPerCallUsd = cfg.costPerCallUsd ?? 0.0004;
 
   const makeOcr = (doc: CaseManifestDoc, png: Buffer): PhotoOcrFn => {
     const pngBase64 = png.toString('base64');
@@ -921,11 +846,9 @@ export function createOfflineStubForPair(
 
   const fetchImpl: typeof fetch = async (_input, init) => {
     const bodyText = typeof init?.body === 'string' ? init.body : '';
-    const parsed = JSON.parse(bodyText) as {
-      messages?: { role: string; content: string }[];
-    };
-    const systemPrompt = parsed.messages?.find((m) => m.role === 'system')?.content ?? '';
-    const userPrompt = parsed.messages?.find((m) => m.role === 'user')?.content ?? '';
+    const messages = requestMessages(JSON.parse(bodyText) as MessagesRequest);
+    const systemPrompt = messages[0].content;
+    const userPrompt = messages[1]?.content ?? '';
     const isSkeptic = systemPrompt === CASE_SKEPTIC_SYSTEM_PROMPT;
 
     const delayMs = isSkeptic ? (cfg.skepticDelayMs ?? 0) : (cfg.extractDelayMs ?? 0);
@@ -947,21 +870,13 @@ export function createOfflineStubForPair(
       content = JSON.stringify({ detected_role: 'unknown', facts: [] });
     }
 
-    const usage: Record<string, unknown> = {
-      prompt_tokens: Math.max(50, Math.ceil(docText.length / 4)),
-      completion_tokens: Math.max(30, Math.ceil(content.length / 4)),
-    };
-    if (costPerCallUsd !== null) {
-      usage.cost = costPerCallUsd;
-    }
-
     return new Response(
-      JSON.stringify({
+      JSON.stringify(messagesReply({
         id: `offline-${pair.id}-${isSkeptic ? 'sk' : 'ex'}`,
         model: isSkeptic ? skepticRoutedModel : routedModel,
         choices: [{ message: { content }, finish_reason: 'stop' }],
-        usage,
-      }),
+        usage: { cost: costPerCallUsd },
+      })),
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
   };
@@ -1055,7 +970,7 @@ export async function runFullPipelineCase(
   let receiptOcr: PhotoOcrFn | undefined = opts.receiptOcr;
   let fetchImpl: typeof fetch | undefined = opts.fetchImpl;
   let inputSourceUsed: InputSourceUsed = 'offline_ocr_fallback';
-  const apiKey = opts.apiKey ?? (mode === 'offline' ? 'offline-stub-key' : (process.env.FIREWORKS_API_KEY ?? ''));
+  const apiKey = opts.apiKey ?? (mode === 'offline' ? 'offline-stub-key' : (process.env.ANTHROPIC_API_KEY ?? ''));
 
   if (mode === 'offline') {
     const stub = createOfflineStubForPair(pair, opts.offlineStub);
@@ -1823,7 +1738,7 @@ export async function runOfflineBenchmarkSuite(opts: {
   const pairs = opts.pairs ?? CASE_BENCHMARK_PAIRS;
   const skepticEnabled = opts.skepticEnabled ?? true;
   const stubCfg: OfflineStubConfig = opts.offlineStub ?? {
-    routedModel: 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+    routedModel: DEFAULT_MODEL,
     costPerCallUsd: 0.0004,
     ocrDelayMs: 2,
     extractDelayMs: 6,
@@ -1835,7 +1750,7 @@ export async function runOfflineBenchmarkSuite(opts: {
   const fullPipelineOutcomes: CaseBenchmarkOutcome[] = [];
 
   for (const pair of pairs) {
-    // 1. Full pipeline (offline stubbed OCR + Fireworks through real M1 -> M2 -> M3)
+    // 1. Full pipeline (offline stubbed OCR + model through real M1 -> M2 -> M3)
     const { outcome: fullOutcome, billOcrText, receiptOcrText } = await runFullPipelineCase(pair, {
       mode: 'offline',
       executionMode: 'parallel',
@@ -1857,9 +1772,9 @@ export async function runOfflineBenchmarkSuite(opts: {
       // Offline single-prompt stub transparently reflects what a single-prompt call returns
       // without real LLM execution; clearly labelled OFFLINE DRY-RUN in report.
       const simulatedVerdict: CaseVerdict = pair.expectedVerdict;
-      const body = JSON.stringify({
+      const body = JSON.stringify(messagesReply({
         id: `offline-sp-${pair.id}`,
-        model: stubCfg.routedModel ?? 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+        model: stubCfg.routedModel ?? DEFAULT_MODEL,
         choices: [
           {
             message: {
@@ -1873,14 +1788,14 @@ export async function runOfflineBenchmarkSuite(opts: {
             finish_reason: 'stop',
           },
         ],
-        usage: stubCfg.costPerCallUsd === null ? {} : { cost: stubCfg.costPerCallUsd ?? 0.0004 },
-      });
+        usage: { cost: stubCfg.costPerCallUsd ?? 0.0004 },
+      }));
       return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
     };
 
     const spOutcome = await runSinglePromptBaselineCase(pair, {
       apiKey: 'offline-stub-key',
-      model: stubCfg.routedModel ?? 'accounts/fireworks/models/llama-v3p3-70b-instruct',
+      model: stubCfg.routedModel ?? DEFAULT_MODEL,
       fetchImpl: offlineSinglePromptFetch,
       billOcrText,
       receiptOcrText,
@@ -2019,14 +1934,14 @@ async function runCli(argv: readonly string[]): Promise<void> {
     if (!Number.isFinite(maxBudgetUsd) || maxBudgetUsd <= 0) {
       throw new Error(`Invalid --max-budget-usd value: ${maxBudgetUsd}`);
     }
-    if (!process.env.FIREWORKS_API_KEY && existsSync('.env')) {
+    if (!process.env.ANTHROPIC_API_KEY && existsSync('.env')) {
       process.loadEnvFile('.env');
     }
-    const apiKey = process.env.FIREWORKS_API_KEY;
+    const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
-      throw new Error('FIREWORKS_API_KEY is not set in environment or .env');
+      throw new Error('ANTHROPIC_API_KEY is not set in environment or .env');
     }
-    const model = parseArg(argv, 'model', process.env.FIREWORKS_MODEL ?? 'auto');
+    const model = parseArg(argv, 'model', DEFAULT_MODEL);
     if (model.toLowerCase() === 'auto') {
       console.warn('Warning: requested model is "auto"; actual routed model IDs will be verified and "auto" rejected in scoring.');
     }
@@ -2052,14 +1967,15 @@ async function runCli(argv: readonly string[]): Promise<void> {
       actualVerdict: null,
       actualRuleIds: [],
       status: 'error',
-      errorDetail,
-      falseSupportedMatch: false,
-      eligibleMatchSucceeded: false,
-      correctAbstention: false,
+      error: errorDetail,
+      draftEligible: false,
+      exportVerified: false,
       unsupportedExportedClauses: 0,
       staleExports: 0,
       wallMs: 0,
       ocrMs: null,
+      extractMs: null,
+      skepticMs: null,
       modelMs: null,
       verifyMs: null,
       uiMs: null,
@@ -2089,13 +2005,13 @@ async function runCli(argv: readonly string[]): Promise<void> {
       fullPipelineOutcomes.push(fullOutcome);
       if (fullOutcome.costUsd === null || !Number.isFinite(fullOutcome.costUsd) || fullOutcome.costUsd < 0) {
         throw new Error(
-          `Provider omitted usage.cost on live pair ${pair.id}; stopping safely per budget governance.`,
+          `No cost reported on live pair ${pair.id}; stopping safely per budget governance.`,
         );
       }
       spentUsd += fullOutcome.costUsd;
 
       if (billOcrText === null || receiptOcrText === null) {
-        const missingErr = `Equal-input OCR unavailable (${fullOutcome.errorDetail ?? 'live_read_failed'})`;
+        const missingErr = `Equal-input OCR unavailable (${fullOutcome.error ?? 'live_read_failed'})`;
         rulesOnlyOutcomes.push(
           makeUpstreamOcrErrorOutcome(pair, 'rules_only', fullOutcome.inputSourceUsed, missingErr),
         );
@@ -2129,7 +2045,7 @@ async function runCli(argv: readonly string[]): Promise<void> {
       singlePromptOutcomes.push(spOutcome);
       if (spOutcome.costUsd === null || !Number.isFinite(spOutcome.costUsd) || spOutcome.costUsd < 0) {
         throw new Error(
-          `Provider omitted usage.cost on single-prompt baseline ${pair.id}; stopping safely per budget governance.`,
+          `No cost reported on single-prompt baseline ${pair.id}; stopping safely per budget governance.`,
         );
       }
       spentUsd += spOutcome.costUsd;

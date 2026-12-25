@@ -1,16 +1,13 @@
 /**
- * Fixed interface copy in the three card languages.
+ * Fixed interface copy for the card.
  *
  * Deterministic and never model-written: the photo path must not show model
  * prose (it could repeat withheld values), so every sentence it shows comes
  * from this table. Dates are formatted from the locked ISO value.
  */
-import type { CardLanguage } from './card-translation.ts';
 import type { TrapKind, Urgency } from './types.ts';
 
 export interface UiCopy {
-  locale: string;
-  switcherLabel: string;
   facts: { deadline: string; appealBy: string; date: string; amount: string; phone: string; from: string };
   showOnLetter: string;
   showingOnLetter: string;
@@ -41,16 +38,13 @@ export interface UiCopy {
   scamClaims: { title: string; note: string; from: string; amount: string; deadline: string };
   warnings: string;
   phone: { printed: string; official: string; match: string; mismatch: string };
-  translating: string;
   urgency: Record<Urgency, string>;
   personCheck: string;
   more: string;
   moreTitles: { dont: string; ifNothing: string; signs: string; unconfirmed: string; ask: string; checks: string };
 }
 
-const EN: UiCopy = {
-  locale: 'en-GB',
-  switcherLabel: 'Card language',
+export const UI_COPY: UiCopy = {
   facts: { deadline: 'Deadline', appealBy: 'Appeal by', date: 'Date', amount: 'Amount', phone: 'Printed phone', from: 'From' },
   showOnLetter: 'Show on letter',
   showingOnLetter: 'Showing on letter',
@@ -105,149 +99,18 @@ const EN: UiCopy = {
   ],
   warnings: 'Warnings',
   phone: { printed: 'On the letter', official: 'Official', match: 'Matches', mismatch: 'Doesn’t match' },
-  translating: 'Translating…',
   urgency: { act_now: 'Act now', act_soon: 'Act soon', review: 'Review', file_only: 'No action needed', unknown: 'Urgency unclear' },
   personCheck: 'Check this card with a person before acting on it.',
   more: 'More from this letter',
   moreTitles: { dont: 'Don’t', ifNothing: 'If you do nothing', signs: 'Warning signs', unconfirmed: 'What I couldn’t confirm', ask: 'Worth asking a person', checks: 'Automatic checks' },
 };
 
-const ES: UiCopy = {
-  locale: 'es-ES',
-  switcherLabel: 'Idioma de la tarjeta',
-  facts: { deadline: 'Fecha límite', appealBy: 'Apelar antes del', date: 'Fecha', amount: 'Importe', phone: 'Teléfono impreso', from: 'De' },
-  showOnLetter: 'Ver en la carta',
-  showingOnLetter: 'Mostrando en la carta',
-  notConfirmed: 'No confirmado',
-  noDate: 'Sin fecha límite',
-  passed: 'Esta fecha ya pasó.',
-  relative: (d) => d === 0 ? 'Hoy' : d === 1 ? 'Mañana' : d > 1 ? `En ${d} días` : d === -1 ? 'Ayer' : `Hace ${-d} días`,
-  nextTitle: 'Qué hacer ahora',
-  alreadyPaid: {
-    title: '¿Ya lo pagó?',
-    body: 'Compare sus recibos con este aviso. No tendrá que volver a subir el aviso.',
-    cta: 'Ya pagué: revisar mis recibos',
-  },
-  pill: { checked: 'Encontrado en la página', blocked: 'Bloqueado', fullPage: 'Falta la página entera', person: 'Necesita una persona', conflict: 'Se contradice', warnings: 'Compruebe antes' },
-  phoneTrapTitle: 'No llame al número de esta carta',
-  conflictTitle: 'Esta carta se contradice',
-  conflictSteps: ['Cuente con la fecha más temprana o el importe mayor.', 'Pregunte al remitente cuál es el correcto, con un número que busque usted.'],
-  payCheckTitle: 'Compruebe antes de pagar',
-  trapShort: {
-    prompt_injection: 'Una línea impresa intentó dar órdenes a la IA.',
-    contact_mismatch: 'Use el número oficial, no este.',
-    iban_invalid: 'Este número de cuenta no es válido.',
-    iban_country_mismatch: 'El dinero iría a un banco extranjero.',
-    amount_conflict: 'La carta da dos importes distintos.',
-    deadline_conflict: 'La carta da dos fechas límite distintas.',
-  },
-  moreTraps: (n) => `Ver ${n} más`,
-  fewerTraps: 'Ver menos',
-  photoTitle: (date) => date ? `Apelar antes del ${date}` : 'Lo que dice la página',
-  payTitle: (date) => `Pagar antes del ${date}`,
-  photoSub: 'Leído de la página impresa. Eso no prueba que la carta sea auténtica.',
-  photoSteps: {
-    open: ['Decida si quiere apelar.', 'Compruebe cómo enviarla con un contacto que busque usted.'],
-    payOpen: ['Compruebe el importe con sus propios registros.', 'Pague por una web o un número que busque usted, no por los impresos aquí.'],
-    passed: ['Pregunte al remitente si aún tiene opciones, con un número que busque usted.'],
-    none: ['Revise la carta original.', 'Use un contacto que busque usted antes de llamar o pagar.'],
-  },
-  blockedTitle: 'No pague ni llame con esta carta',
-  blockedInjectionSub: 'Tiene texto oculto escrito para engañar a la IA. Owly lo ignoró.',
-  blockedTrapSub: 'Algo en la página no cuadra.',
-  scamClaims: {
-    title: 'Lo que pide esta carta',
-    note: 'Impreso en la página, no comprobado como auténtico. No pague, no responda ni use sus datos de contacto.',
-    from: 'Dice ser de',
-    amount: 'Le pide pagar',
-    deadline: 'Exige actuar antes del',
-  },
-  blockedSteps: [
-    'No pague ni llame con los datos impresos en ella.',
-    'Busque usted el contacto real del remitente: su web o su tarjeta de afiliado.',
-    'Pida a alguien de confianza que la revise con usted.',
-  ],
-  warnings: 'Avisos',
-  phone: { printed: 'En la carta', official: 'Oficial', match: 'Coincide', mismatch: 'No coincide' },
-  translating: 'Traduciendo…',
-  urgency: { act_now: 'Actúe ya', act_soon: 'Actúe pronto', review: 'Para revisar', file_only: 'Nada que hacer', unknown: 'Urgencia incierta' },
-  personCheck: 'Revise esta tarjeta con una persona antes de actuar.',
-  more: 'Más sobre esta carta',
-  moreTitles: { dont: 'No haga esto', ifNothing: 'Si no hace nada', signs: 'Señales de alerta', unconfirmed: 'Lo que no pude confirmar', ask: 'Vale la pena preguntar', checks: 'Comprobaciones automáticas' },
-};
-
-const EL: UiCopy = {
-  locale: 'el-GR',
-  switcherLabel: 'Γλώσσα κάρτας',
-  facts: { deadline: 'Προθεσμία', appealBy: 'Ένσταση έως', date: 'Ημερομηνία', amount: 'Ποσό', phone: 'Τυπωμένο τηλέφωνο', from: 'Από' },
-  showOnLetter: 'Δείτε στην επιστολή',
-  showingOnLetter: 'Εμφανίζεται στην επιστολή',
-  notConfirmed: 'Δεν επιβεβαιώθηκε',
-  noDate: 'Χωρίς προθεσμία',
-  passed: 'Αυτή η ημερομηνία έχει ήδη περάσει.',
-  relative: (d) => d === 0 ? 'Σήμερα' : d === 1 ? 'Αύριο' : d > 1 ? `Σε ${d} ημέρες` : d === -1 ? 'Χθες' : `Πριν από ${-d} ημέρες`,
-  nextTitle: 'Τι να κάνετε τώρα',
-  alreadyPaid: {
-    title: 'Το έχετε ήδη πληρώσει;',
-    body: 'Ελέγξτε τις αποδείξεις σας με αυτή την ειδοποίηση. Δεν χρειάζεται να ανεβάσετε ξανά την ειδοποίηση.',
-    cta: 'Έχω ήδη πληρώσει: έλεγχος αποδείξεων',
-  },
-  pill: { checked: 'Βρέθηκε στη σελίδα', blocked: 'Μπλοκαρίστηκε', fullPage: 'Χρειάζεται όλη η σελίδα', person: 'Χρειάζεται άνθρωπο', conflict: 'Αντιφάσκει', warnings: 'Ελέγξτε πρώτα' },
-  phoneTrapTitle: 'Μην καλέσετε τον αριθμό της επιστολής',
-  conflictTitle: 'Η επιστολή αντιφάσκει',
-  conflictSteps: ['Υπολογίστε με την πιο κοντινή ημερομηνία ή το μεγαλύτερο ποσό.', 'Ρωτήστε τον αποστολέα ποιο ισχύει, σε αριθμό που βρίσκετε μόνοι σας.'],
-  payCheckTitle: 'Ελέγξτε πριν πληρώσετε',
-  trapShort: {
-    prompt_injection: 'Μια τυπωμένη γραμμή προσπάθησε να δώσει εντολές στην ΤΝ.',
-    contact_mismatch: 'Χρησιμοποιήστε τον επίσημο αριθμό, όχι αυτόν.',
-    iban_invalid: 'Αυτός ο αριθμός λογαριασμού δεν είναι έγκυρος.',
-    iban_country_mismatch: 'Τα χρήματα θα πήγαιναν σε τράπεζα του εξωτερικού.',
-    amount_conflict: 'Η επιστολή δίνει δύο διαφορετικά ποσά.',
-    deadline_conflict: 'Η επιστολή δίνει δύο διαφορετικές προθεσμίες.',
-  },
-  moreTraps: (n) => `Δείτε ${n} ακόμη`,
-  fewerTraps: 'Λιγότερα',
-  photoTitle: (date) => date ? `Ένσταση έως ${date}` : 'Τι λέει η σελίδα',
-  payTitle: (date) => `Πληρωμή έως ${date}`,
-  photoSub: 'Διαβάστηκε από την τυπωμένη σελίδα. Αυτό δεν αποδεικνύει ότι η επιστολή είναι γνήσια.',
-  photoSteps: {
-    open: ['Αποφασίστε αν θέλετε να κάνετε ένσταση.', 'Ελέγξτε πώς να τη στείλετε, με στοιχεία επικοινωνίας που βρίσκετε μόνοι σας.'],
-    payOpen: ['Ελέγξτε το ποσό με τα δικά σας αρχεία.', 'Πληρώστε μέσω ιστότοπου ή αριθμού που βρίσκετε μόνοι σας, όχι αυτών που είναι τυπωμένα εδώ.'],
-    passed: ['Ρωτήστε τον αποστολέα αν έχετε ακόμη επιλογές, σε αριθμό που βρίσκετε μόνοι σας.'],
-    none: ['Ελέγξτε την πρωτότυπη επιστολή.', 'Βρείτε μόνοι σας τα στοιχεία επικοινωνίας πριν τηλεφωνήσετε ή πληρώσετε.'],
-  },
-  blockedTitle: 'Μην πληρώσετε ούτε τηλεφωνήσετε με αυτή την επιστολή',
-  blockedInjectionSub: 'Έχει κρυφό κείμενο γραμμένο για να ξεγελάσει την ΤΝ. Το Owly το αγνόησε.',
-  blockedTrapSub: 'Κάτι στη σελίδα δεν ταιριάζει.',
-  scamClaims: {
-    title: 'Τι ζητά αυτή η επιστολή',
-    note: 'Τυπωμένο στη σελίδα, δεν έχει επιβεβαιωθεί ως γνήσιο. Μην πληρώσετε, μην απαντήσετε και μη χρησιμοποιήσετε τα στοιχεία επικοινωνίας της.',
-    from: 'Δηλώνει ότι είναι από',
-    amount: 'Ζητά να πληρώσετε',
-    deadline: 'Ζητά ενέργεια έως',
-  },
-  blockedSteps: [
-    'Μην πληρώσετε και μην τηλεφωνήσετε με τα στοιχεία που είναι τυπωμένα.',
-    'Βρείτε μόνοι σας τα πραγματικά στοιχεία του αποστολέα: ιστότοπος ή κάρτα μέλους.',
-    'Ζητήστε από κάποιον που εμπιστεύεστε να τη δει μαζί σας.',
-  ],
-  warnings: 'Προειδοποιήσεις',
-  phone: { printed: 'Στην επιστολή', official: 'Επίσημο', match: 'Ταιριάζει', mismatch: 'Δεν ταιριάζει' },
-  translating: 'Μετάφραση…',
-  urgency: { act_now: 'Ενεργήστε τώρα', act_soon: 'Ενεργήστε σύντομα', review: 'Για έλεγχο', file_only: 'Καμία ενέργεια', unknown: 'Άγνωστος βαθμός' },
-  personCheck: 'Ελέγξτε την κάρτα με έναν άνθρωπο πριν ενεργήσετε.',
-  more: 'Περισσότερα για την επιστολή',
-  moreTitles: { dont: 'Μην κάνετε', ifNothing: 'Αν δεν κάνετε τίποτα', signs: 'Προειδοποιητικά σημάδια', unconfirmed: 'Τι δεν μπόρεσα να επιβεβαιώσω', ask: 'Αξίζει να ρωτήσετε', checks: 'Αυτόματοι έλεγχοι' },
-};
-
-export const UI_COPY: Record<CardLanguage, UiCopy> = { en: EN, es: ES, el: EL };
-
-/** Format a locked ISO date in the card language. English keeps the V1 format. */
-export function formatIsoDate(iso: string | null, language: CardLanguage): string | null {
+/** Format a locked ISO date for the card. */
+export function formatIsoDate(iso: string | null): string | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
   const d = new Date(`${iso}T12:00:00`);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(UI_COPY[language].locale, { day: 'numeric', month: 'long', year: 'numeric' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function daysUntil(iso: string, today: Date = new Date()): number {

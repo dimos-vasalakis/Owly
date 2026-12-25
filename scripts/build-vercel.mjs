@@ -6,19 +6,20 @@
  * 1. Builds the web app (app/dist) with browser photo reading on.
  * 2. Bundles scripts/vercel-api.ts into one self-contained ESM file with
  *    esbuild (installed with Vite), so no TypeScript runs on Vercel.
- * 3. Writes .vercel/output: static files, one function per API route, and the
+ * 3. Writes .vercel/output: static files, one function behind every API route, and the
  *    routing and headers the site used before (SPA fallback, asset caching,
  *    security headers).
  */
 import { execSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, relative } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(new URL('../app/package.json', import.meta.url));
 const esbuild = require('esbuild');
 
 const OUT = '.vercel/output';
-const ROUTES = ['health', 'extract', 'translate-card', 'photo', 'case/read', 'stack/classify', 'stack/summarize', 'stack/ask'];
+const ROUTES = ['health', 'extract', 'photo', 'case/read', 'stack/classify', 'stack/summarize', 'stack/ask'];
 
 execSync('npm --prefix app run build', { stdio: 'inherit', env: { ...process.env, VITE_OWLY_BROWSER_OCR: '1' } });
 
@@ -39,14 +40,21 @@ const bundle = await esbuild.build({
 });
 const code = bundle.outputFiles[0].contents;
 
-for (const route of ROUTES) {
-  const dir = `${OUT}/functions/api/${route}.func`;
+// The routes share one function (symlinks are deployed once), so they also share
+// its in-memory limits.
+const [first, ...others] = ROUTES.map((route) => `${OUT}/functions/api/${route}.func`);
+{
+  const dir = first;
   mkdirSync(dir, { recursive: true });
   writeFileSync(`${dir}/index.mjs`, code);
   writeFileSync(
     `${dir}/.vc-config.json`,
     JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.mjs', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 60 }, null, 2),
   );
+}
+for (const dir of others) {
+  mkdirSync(dirname(dir), { recursive: true });
+  symlinkSync(relative(dirname(dir), first), dir);
 }
 
 const security = {
@@ -73,4 +81,4 @@ writeFileSync(
     2,
   ),
 );
-console.log(`Vercel output ready: static site + ${ROUTES.length} live functions (${(code.length / 1024).toFixed(0)} KB each)`);
+console.log(`Vercel output ready: static site + one function (${(code.length / 1024).toFixed(0)} KB) behind ${ROUTES.length} live routes`);
