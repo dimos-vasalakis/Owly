@@ -16,7 +16,7 @@
 
 **What `#17` builds:**
 1. **Multi-receipt candidate triage (1–5 receipts against 1 active bill)** with strict synchronous revocation whenever the active matching candidate is removed, replaced, or deselected.
-2. **Bounded parallel Fireworks fan-out** (3–4 concurrent `/api/case/read` calls) with real measured batch wall-time and per-receipt telemetry.
+2. **Bounded parallel model fan-out** (3–4 concurrent `/api/case/read` calls) with real measured batch wall-time and per-receipt telemetry.
 3. **V2 → V3 notice handoff helper** so an already-vetted notice enters the triage flow without re-uploading.
 4. **Deterministic `EN · ES · ΕΛ` comparison copy** (verdict headlines, mismatch explanations, checklist, status badges) — `0ms`, zero model call, zero number/reference mutation; drafted reply stays in English.
 

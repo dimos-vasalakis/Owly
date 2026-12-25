@@ -145,7 +145,7 @@ function main(argv: string[]): number {
     malformed_output_check: malformed.pass ? 'PASS' : 'FAIL',
     overall: allPass ? 'PASS' : 'FAIL',
     limitations: [
-      'No live Fireworks model call in this run; model, routed model, token, and cost fields are null by design.',
+      'No live model call in this run; model, routed model, token, and cost fields are null by design.',
       'The mock returns pre-written fixture cards, so extraction quality is not measured here — only validation and failure behavior.',
       'Dates are evaluated against the run date; past deadlines surface as warnings, not failures.',
     ],

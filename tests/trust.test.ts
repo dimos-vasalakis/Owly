@@ -18,6 +18,8 @@ import { detectTraps } from '../app/src/lib/traps.ts';
 import { sanitizeTrustFields, withSanitizedTrust } from '../app/src/lib/trust.ts';
 import type { ActionCard, ExtractionResult, SourceDocument, Trap } from '../app/src/lib/types.ts';
 import { verifyDemoDeadline } from '../app/src/lib/verify.ts';
+import type { LiveAttempt } from '../scripts/lib/live.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
 
 const doc = (text: string, language: SourceDocument['language'] = 'en'): SourceDocument => ({ text, label: 'Synthetic', language });
 const fixtureText = (name: string) => readFileSync(new URL(`../evaluation/fixtures/judge-demo/${name}.txt`, import.meta.url), 'utf8');
@@ -232,7 +234,7 @@ const upstream = createServer((req, res) => {
     handler(role, body, (status, payload) => {
       if (res.writableEnded || res.destroyed) return;
       res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(payload));
+      res.end(JSON.stringify(messagesReply(payload)));
     });
   });
 });
@@ -268,9 +270,9 @@ let server: typeof import('../scripts/live-server.ts');
 
 before(async () => {
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', () => r()));
-  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-  process.env.FIREWORKS_API_KEY = 'test-key-not-real';
-  process.env.FIREWORKS_SKEPTIC_TIMEOUT_MS = '400';
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
+  process.env.OWLY_SKEPTIC_TIMEOUT_MS = '400';
   live = await import('../scripts/lib/live.ts');
   server = await import('../scripts/live-server.ts');
 });
@@ -350,7 +352,7 @@ test('engine: skeptic timeout is surfaced honestly — never a pass', async () =
 });
 
 test('engine: skeptic HTTP error and garbage are surfaced honestly', async () => {
-  handler = (role, _b, reply) => reply(role === 'extract' ? 200 : 500, role === 'extract' ? chat(lookalikeCard, 'x') : { error: 'boom' });
+  handler = (role, _b, reply) => reply(role === 'extract' ? 200 : 400, role === 'extract' ? chat(lookalikeCard, 'x') : { error: 'boom' });
   let r = await live.runTrustEngine(doc(lookalike));
   assert.equal(r.skeptic.result.status, 'error');
   assert.equal(r.telemetry.checks.find((c) => c.id === 'skeptic')?.status, 'warn');
@@ -377,10 +379,15 @@ test('engine: skeptic findings survive only with exact printed evidence', async 
   assert.equal(r.telemetry.checks.find((c) => c.id === 'skeptic')?.status, 'warn');
 });
 
-test('engine: cost is null when any answered call did not report one', async () => {
-  handler = (role, _b, reply) => reply(200, role === 'extract' ? chat(lookalikeCard, 'x', 0.001) : chat({ findings: [] }, 'y'));
-  const r = await live.runTrustEngine(doc(lookalike));
-  assert.equal(r.telemetry.cost_usd, null);
+test('engine: cost is null when any answered call has no known price', () => {
+  const attempt = (cost: number | null): LiveAttempt => ({
+    attempt: 1, routed_model: 'x', trace_id: null, latency_ms: 1, finish_reason: 'end_turn',
+    usage: { input_tokens: 1, output_tokens: 1, cost }, outcome: 'ok',
+  });
+  const priced = attempt(0.001);
+  const unpriced = attempt(null);
+  assert.equal(live.sumReportedCost([priced, priced]), 0.002);
+  assert.equal(live.sumReportedCost([priced, unpriced]), null);
   assert.equal(live.sumReportedCost([]), null);
 });
 
@@ -496,7 +503,7 @@ test('regression: a pay-by date and an appeal-by date are not a conflict', () =>
 });
 
 test('regression: a sent call without a reported cost makes the total unknown, not smaller', () => {
-  const answered = { attempt: 1, routed_model: 'x', trace_id: null, latency_ms: 1, finish_reason: 'stop', usage: { cost: 0.001 }, outcome: 'ok' as const };
+  const answered = { attempt: 1, routed_model: 'x', trace_id: null, latency_ms: 1, finish_reason: 'stop', usage: { input_tokens: 1, output_tokens: 1, cost: 0.001 }, outcome: 'ok' as const };
   const timedOut = { attempt: 1, routed_model: null, trace_id: null, latency_ms: 400, finish_reason: null, usage: null, outcome: 'timeout' as const };
   assert.equal(live.sumReportedCost([answered, null]), 0.001);
   assert.equal(live.sumReportedCost([answered, timedOut]), null);

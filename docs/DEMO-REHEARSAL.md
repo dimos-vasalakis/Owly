@@ -186,7 +186,7 @@ limits when finalizing it:
 - Browser intake is text only. The cropped-letter refusal is sample playback;
   it does not demonstrate browser photo, PDF, or OCR support.
 - The demo stays card-only unless the owner records a KEEP in #28.
-- Use the [live Nexus matrix](../evaluation/nexus/matrix-live.md) for accepted
+- Use the [live Nexus matrix](https://github.com/dimos-vasalakis/Owly/blob/bb59ad9/evaluation/nexus/matrix-live.md) for accepted
   CLI runs and measured cost/routing. The first receipt records a rejected
   sender citation; its offline replay is not a fresh call. Neither CLI
   receipt proves the final browser run.

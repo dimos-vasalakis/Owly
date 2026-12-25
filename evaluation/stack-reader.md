@@ -22,7 +22,7 @@ checked card and receipt hand-off.
    side by side.
 2. **Pipelined page triage:** As pages finish reading, batches of 5 pages are
    dispatched concurrently (bounded to 6 parallel model calls) to
-   `POST /api/stack/classify` (Fireworks `model=auto`, strict JSON validation,
+   `POST /api/stack/classify` (Claude Haiku 5.5, strict JSON validation,
    deterministic `detectInjection` escalation).
    Kinds: `payment_demand`, `deadline_or_action` (scams included),
    `informational` (contracts, statements, terms, receipts, reports) and
@@ -50,10 +50,10 @@ checked card and receipt hand-off.
 ## Measured timings (real Chromium + real pdf.js + real Tesseract WASM OCR)
 
 The run below exercises the full browser PDF/OCR pipeline and bundled Vercel
-API handler with a local stubbed Fireworks upstream (eliminating external
+API handler with a local stubbed model upstream (eliminating external
 network variance to isolate browser reading, OCR, batching, and Ink-Lock
-overhead). Pass `--live` with `FIREWORKS_API_KEY` exported to include live
-Fireworks network latency.
+overhead). Pass `--live` with `ANTHROPIC_API_KEY` exported to include live
+model network latency.
 
 | Fixture | Input | Browser reading path | End-to-end wall time | Result |
 |---|---|---|---|---|
@@ -64,9 +64,9 @@ Fireworks network latency.
 
 **(e) One way in** (stubbed model, as above): the pasted invoice email (Cascade Cloud Services, $340.00 due January 15, 2027) opens straight onto its own page as a payment request with **Already paid this?**; a single photo of the North Quay notice opens onto its page with the photo; a single photo of a bank transfer receipt opens onto its page as a record, with no receipt check, and **Summary and pages** returns to the overview.
 
-## Live on meetowly.com (real Fireworks, 2026-12-18)
+## Live on meetowly.com (live calls, 2026-12-18)
 
-Single runs, from before the [live benchmark](stack-benchmark.md) (5 runs per
+Single runs on an earlier model, from before the [live benchmark](stack-benchmark.md) (5 runs per
 input, medians) and its amount-check fix.
 
 Headless Chromium on an M-series Mac (a "roomy" device: one photo gets 3 OCR
@@ -96,7 +96,7 @@ the photos (about 10 MB, cached after). Single runs, not medians.
 node scripts/generate-stack-fixtures.mjs
 node scripts/build-vercel.mjs
 node scripts/stack-acceptance.mjs --out /tmp/plainpaper-stack-acceptance
-# With live Fireworks API (requires FIREWORKS_API_KEY exported in your shell):
+# With live model API (requires ANTHROPIC_API_KEY exported in your shell):
 node scripts/stack-acceptance.mjs --live --out /tmp/plainpaper-stack-acceptance
 ```
 

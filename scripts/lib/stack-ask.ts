@@ -17,11 +17,11 @@ import { groundAskSentences } from '../../app/src/lib/stack/ask.ts';
 import { validateStackAskRequest } from '../../app/src/lib/stack/types.ts';
 import type { StackAskResponse, StackClassifyPageInput } from '../../app/src/lib/stack/types.ts';
 import { stripFences } from './live.ts';
-import { callStackModel, escapePageBody, hasStackInjection } from './stack-classify.ts';
+import { callStackModel, escapePageBody, hasStackInjection, modelErrorStatus } from './stack-classify.ts';
 import type { Message, StackClassifyFetcher } from './stack-classify.ts';
 
 // Two attempts must fit inside the 60 s function limit.
-const ASK_TIMEOUT_MS = Number(process.env.FIREWORKS_ASK_TIMEOUT_MS ?? 20_000);
+const ASK_TIMEOUT_MS = Number(process.env.OWLY_ASK_TIMEOUT_MS ?? 20_000);
 const ASK_RETRY_WITHIN_MS = 10_000;
 // The routed model may reason before it answers, and those reasoning tokens
 // count against this cap (measured: ~1,160 reasoning + ~300 answer tokens for a
@@ -89,7 +89,7 @@ export async function handleStackAsk(
 ): Promise<{ status: number; body: StackAskResponse | { error: string; detail?: string } }> {
   const checked = validateStackAskRequest(body);
   if (!checked.ok) return { status: checked.status, body: { error: checked.code } };
-  if (!opts.callModel && !process.env.FIREWORKS_API_KEY) return { status: 503, body: { error: 'live_disabled' } };
+  if (!opts.callModel && !process.env.ANTHROPIC_API_KEY) return { status: 503, body: { error: 'live_disabled' } };
 
   const { question } = checked.value;
   const pages = checked.value.pages.filter((p) => !hasStackInjection(p.text));
@@ -119,7 +119,7 @@ export async function handleStackAsk(
     else if (cost !== null) cost = Number((cost + res.cost_usd).toFixed(8));
     if (!res.ok) {
       log({ ok: false, pages: pages.length, outcome: res.error ?? 'http_error', latency_ms: latency });
-      return { status: res.error === 'timeout' ? 504 : 502, body: { error: 'ask_failed', detail: res.error } };
+      return { status: modelErrorStatus(res.error), body: { error: 'ask_failed', detail: res.error } };
     }
     const parsed = parseAnswer(res.content);
     if (parsed.ok) {

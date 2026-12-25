@@ -1,7 +1,7 @@
 # PlainPaper judge demo: build handoff
 
 **Local judge cut, not a public capability.** The owner approved synthetic
-JPEG/PNG desktop uploads on loopback with mocked Fireworks. The default
+JPEG/PNG desktop uploads on loopback with a mocked model. The default
 local build remains text-only under
 [Decision 0003](decisions/0003-v1-text-only-browser-intake.md); the hosted site
 reads photos and PDFs in the browser under
@@ -44,7 +44,7 @@ hand off a patch, verification command and result, and any remaining limits.
 - Enforce server-side upload-byte and decoded-image-size limits and an OCR
   timeout. Process in memory or clean up temporary inputs on success, failure,
   and timeout. Tell users that the image goes to the demo host for OCR and that
-  OCR text can go to Fireworks for live extraction. No raw photos, text, or
+  OCR text can go to the model for live extraction. No raw photos, text, or
   identifiers in logs.
 - **Accept when:** the same synthetic page works in the loopback desktop browser,
   rotated photos stay aligned, and a blank or unsupported image gives

@@ -44,13 +44,12 @@ export {
 } from './handoff.ts';
 export type { CreateNoticeHandoffOptions } from './handoff.ts';
 
-// Deterministic EN / ES / EL comparison copy (M17-3)
+// Deterministic comparison copy (M17-3)
 export {
-  CASE_COPY_LOCALES,
   CASE_STATUS_PILL_COPY,
   formatCandidateStatusPill,
   formatCaseVerdictCopy,
-  formatRevocationAnnouncement,
+  CASE_REVOCATION_ANNOUNCEMENT,
 } from './copy.ts';
 
 // Allowlisted response drafting, export gate & print rendering (M3)

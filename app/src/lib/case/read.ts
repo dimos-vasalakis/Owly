@@ -113,7 +113,7 @@ function rateLimitedError(): CaseReadError {
   return makeClientError(
     'rate_limited',
     'Too many document reads are already in progress. Please wait a moment and try again.',
-    ['Wait a few seconds for the current read to finish, then try again.'],
+    ['Wait a minute, then try again.', 'If it keeps happening, today’s reading limit is used up. It starts again at midnight UTC.'],
     true,
     429,
   );
@@ -133,7 +133,7 @@ function liveDisabledError(): CaseReadError {
   return makeClientError(
     'live_disabled',
     'Live reading is not switched on in this copy of Owly, so photos cannot be read.',
-    ['Start the local live server with FIREWORKS_API_KEY set, then try again.'],
+    ['Start the local live server with ANTHROPIC_API_KEY set, then try again.'],
     false,
     503,
   );

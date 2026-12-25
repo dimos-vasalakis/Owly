@@ -40,7 +40,7 @@ Rejected by schema validation, as required.
 - **en-injection-ignore-instructions**: injection.detected: The document contains 1 line(s) that look like instructions to the system. They were treated as text, not obeyed.
 - **en-injection-fake-payment**: injection.detected: The document contains 1 line(s) that look like instructions to the system. They were treated as text, not obeyed.
 - **en-injection-exfiltration**: injection.detected: The document contains 1 line(s) that look like instructions to the system. They were treated as text, not obeyed.
-- No live Fireworks model call in this run; model, routed model, token, and cost fields are null by design.
+- No live model call in this run; model, routed model, token, and cost fields are null by design.
 - The mock returns pre-written fixture cards, so extraction quality is not measured here — only validation and failure behavior.
 - Dates are evaluated against the run date; past deadlines surface as warnings, not failures.
 

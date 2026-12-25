@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Primary for this design phase: hackathon judges and viewers of a ~2-minute recorded demo video. They must grasp, at a glance on screen, the notice-to-verdict moment, the receipt whose digits sit in the wrong field, and the evidence link (confirmed 2026-12-15, journey updated 2026-12-17).
+Primary: people opening meetowly.com for the first time. They must grasp, at a glance on screen, the notice-to-verdict moment, the receipt whose digits sit in the wrong field, and the evidence link (confirmed 2026-12-15, journey updated 2026-12-17).
 
 Underlying product audience (from docs/PRODUCT-SPEC.md): seniors and caregivers handling official mail, second-language readers, low-literacy readers, blind and low-vision users, and people with cognitive fatigue facing insurance, tax, hospital, utility, rental, school, or government letters. The UI must stay genuinely usable for them.
 
@@ -24,7 +24,7 @@ Not a summarizer. Every fact on the card is checked by deterministic code agains
 
 ## Operating Context
 
-Pasted text or .txt files in this build; PDF and photo intake are proven separately in `evaluation/intake/`. Synthetic sample letters (English and Greek) drive the demo, grouped as complete cards, safe refusals, and hostile documents. Runtime model: Fireworks-hosted open-weight models.
+Pasted text or .txt files in this build; PDF and photo intake are proven separately in `evaluation/intake/`. Synthetic sample letters (English and Greek) drive the demo, grouped as complete cards, safe refusals, and hostile documents. Runtime model: Claude Haiku 5.5.
 
 ## Capabilities and Constraints
 

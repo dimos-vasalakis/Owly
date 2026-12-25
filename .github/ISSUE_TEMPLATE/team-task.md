@@ -1,6 +1,6 @@
 ---
 name: Team task
-about: A scoped buildathon task
+about: A scoped task
 title: "[Task]: "
 labels: []
 assignees: []

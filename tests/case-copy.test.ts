@@ -2,23 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  CASE_COPY_LOCALES,
+  CASE_REVOCATION_ANNOUNCEMENT,
   CASE_STATUS_PILL_COPY,
   formatCandidateStatusPill,
   formatCaseVerdictCopy,
-  formatRevocationAnnouncement,
 } from '../app/src/lib/case/copy.ts';
 import { compareCase, computeValueDiff } from '../app/src/lib/case/compare.ts';
 import {
   CASE_BOTTOM_LINE,
-  CASE_COPY_LANGUAGES,
   CASE_FINDING_RULE_IDS,
   CASE_VERDICTS,
 } from '../app/src/lib/case/types.ts';
 import type {
   CaseCandidateStatusKey,
   CaseComparisonResult,
-  CaseCopyLanguage,
   CaseDocument,
   CaseFinding,
   CaseFindingRuleId,
@@ -372,45 +369,38 @@ function makeReadySlots(bill: CaseDocument, receipt: CaseDocument): CaseState['s
   };
 }
 
-test('every CaseCandidateStatusKey (all 8) has non-empty en, es, el pill copy', () => {
+test('every CaseCandidateStatusKey (all 8) has non-empty pill copy', () => {
   assert.equal(ALL_CANDIDATE_STATUS_KEYS.length, 8);
-  for (const language of CASE_COPY_LANGUAGES) {
-    for (const status of ALL_CANDIDATE_STATUS_KEYS) {
-      const fromHelper = formatCandidateStatusPill(status, language);
-      const fromTable = CASE_STATUS_PILL_COPY[language][status];
-      assert.equal(fromHelper, fromTable);
-      assert.ok(fromHelper.trim().length > 0, `Expected non-empty pill for ${status} in ${language}`);
-    }
+  for (const status of ALL_CANDIDATE_STATUS_KEYS) {
+    const fromHelper = formatCandidateStatusPill(status);
+    const fromTable = CASE_STATUS_PILL_COPY[status];
+    assert.equal(fromHelper, fromTable);
+    assert.ok(fromHelper.trim().length > 0, `Expected non-empty pill for ${status}`);
   }
 });
 
-test('every CaseVerdict (all 6) has complete non-empty en, es, el copy', () => {
+test('every CaseVerdict (all 6) has complete non-empty copy', () => {
   assert.equal(CASE_VERDICTS.length, 6);
   for (const verdict of CASE_VERDICTS) {
     const comparison = makeComparisonForVerdict(verdict);
-    for (const language of CASE_COPY_LANGUAGES) {
-      const localized = formatCaseVerdictCopy(comparison, language);
-      assert.equal(localized.language, language);
-      assert.equal(localized.locale, CASE_COPY_LOCALES[language]);
-      assert.equal(localized.verdict, verdict);
-      assert.equal(localized.statusPill, formatCandidateStatusPill(verdict, language));
-      assert.ok(localized.headline.trim().length > 0, `Missing headline for ${verdict}/${language}`);
-      assert.ok(localized.nextAction.trim().length > 0, `Missing nextAction for ${verdict}/${language}`);
-      assert.ok(localized.checklistTitle.trim().length > 0, `Missing checklistTitle for ${verdict}/${language}`);
-      assert.ok(localized.checklist.length >= 2, `Expected checklist items for ${verdict}/${language}`);
-      for (const item of localized.checklist) {
-        assert.ok(item.id.trim().length > 0);
-        assert.ok(item.label.trim().length > 0);
-        assert.ok(item.note.trim().length > 0);
-      }
-      assert.ok(localized.revocationAnnouncement.trim().length > 0);
-      assert.ok(localized.bottomLine.trim().length > 0);
-      assert.ok(localized.draftLanguageNote.trim().length > 0);
+    const copy = formatCaseVerdictCopy(comparison);
+    assert.equal(copy.verdict, verdict);
+    assert.equal(copy.statusPill, formatCandidateStatusPill(verdict));
+    assert.ok(copy.headline.trim().length > 0, `Missing headline for ${verdict}`);
+    assert.ok(copy.nextAction.trim().length > 0, `Missing nextAction for ${verdict}`);
+    assert.ok(copy.checklistTitle.trim().length > 0, `Missing checklistTitle for ${verdict}`);
+    assert.ok(copy.checklist.length >= 2, `Expected checklist items for ${verdict}`);
+    for (const item of copy.checklist) {
+      assert.ok(item.id.trim().length > 0);
+      assert.ok(item.label.trim().length > 0);
+      assert.ok(item.note.trim().length > 0);
     }
+    assert.ok(copy.revocationAnnouncement.trim().length > 0);
+    assert.ok(copy.bottomLine.trim().length > 0);
   }
 });
 
-test('every CaseFindingRuleId (all 23) has non-empty en, es, el headline and explanation', () => {
+test('every CaseFindingRuleId (all 23) has non-empty headline and explanation', () => {
   assert.equal(CASE_FINDING_RULE_IDS.length, 23);
   const allFindings = CASE_FINDING_RULE_IDS.map((ruleId) => makeFinding(ruleId));
   const comparison: CaseComparisonResult = {
@@ -421,26 +411,24 @@ test('every CaseFindingRuleId (all 23) has non-empty en, es, el headline and exp
     canDraft: false,
   };
 
-  for (const language of CASE_COPY_LANGUAGES) {
-    const localized = formatCaseVerdictCopy(comparison, language);
-    assert.equal(localized.findings.length, 23);
-    for (let i = 0; i < CASE_FINDING_RULE_IDS.length; i++) {
-      const expectedRuleId = CASE_FINDING_RULE_IDS[i];
-      const item = localized.findings[i];
-      assert.equal(item.ruleId, expectedRuleId);
-      assert.equal(item.outcome, allFindings[i].outcome);
-      assert.equal(item.field, allFindings[i].field);
-      assert.ok(item.headline.trim().length > 0, `Empty headline for ${expectedRuleId} in ${language}`);
-      assert.ok(
-        item.explanation.trim().length > 0,
-        `Empty explanation for ${expectedRuleId} in ${language}`,
-      );
-      assert.equal(item.isWrongFieldCollision, false);
-    }
+  const copy = formatCaseVerdictCopy(comparison);
+  assert.equal(copy.findings.length, 23);
+  for (let i = 0; i < CASE_FINDING_RULE_IDS.length; i++) {
+    const expectedRuleId = CASE_FINDING_RULE_IDS[i];
+    const item = copy.findings[i];
+    assert.equal(item.ruleId, expectedRuleId);
+    assert.equal(item.outcome, allFindings[i].outcome);
+    assert.equal(item.field, allFindings[i].field);
+    assert.ok(item.headline.trim().length > 0, `Empty headline for ${expectedRuleId}`);
+    assert.ok(
+      item.explanation.trim().length > 0,
+      `Empty explanation for ${expectedRuleId}`,
+    );
+    assert.equal(item.isWrongFieldCollision, false);
   }
 });
 
-test('printed references (including leading zeros), amounts, dates, and parties remain byte-for-byte identical across en, es, el', () => {
+test('printed references (including leading zeros), amounts, dates, and parties remain byte-for-byte identical', () => {
   const matchComparison = makeComparisonForVerdict('match_ready');
   const mismatchComparison: CaseComparisonResult = {
     verdict: 'conflict',
@@ -456,54 +444,52 @@ test('printed references (including leading zeros), amounts, dates, and parties 
     canDraft: false,
   };
 
-  for (const language of CASE_COPY_LANGUAGES) {
-    const localizedMatch = formatCaseVerdictCopy(matchComparison, language);
-    const refMatch = localizedMatch.findings.find((f) => f.ruleId === 'field.reference_match');
-    const amtMatch = localizedMatch.findings.find((f) => f.ruleId === 'field.amount_match');
-    const chronoMatch = localizedMatch.findings.find((f) => f.ruleId === 'field.chronology_ok');
-    const partyMatch = localizedMatch.findings.find((f) => f.ruleId === 'field.party_match');
-    const statusMatch = localizedMatch.findings.find((f) => f.ruleId === 'field.status_completed');
+  const matchCopy = formatCaseVerdictCopy(matchComparison);
+  const refMatch = matchCopy.findings.find((f) => f.ruleId === 'field.reference_match');
+  const amtMatch = matchCopy.findings.find((f) => f.ruleId === 'field.amount_match');
+  const chronoMatch = matchCopy.findings.find((f) => f.ruleId === 'field.chronology_ok');
+  const partyMatch = matchCopy.findings.find((f) => f.ruleId === 'field.party_match');
+  const statusMatch = matchCopy.findings.find((f) => f.ruleId === 'field.status_completed');
 
-    assert.ok(refMatch?.explanation.includes('007582'), `Leading-zero ref lost in ${language}`);
-    assert.ok(amtMatch?.explanation.includes('€1,240.00'), `Amount token mutated in ${language}`);
-    assert.ok(amtMatch?.explanation.includes('EUR'), `Currency code mutated in ${language}`);
-    assert.ok(chronoMatch?.explanation.includes('2026-12-08'), `Receipt ISO date mutated in ${language}`);
-    assert.ok(chronoMatch?.explanation.includes('2026-12-14'), `Bill ISO date mutated in ${language}`);
-    assert.ok(
-      partyMatch?.explanation.includes('Northstar Municipal Water'),
-      `Party name mutated in ${language}`,
-    );
-    assert.ok(statusMatch?.explanation.includes('COMPLETED'), `Raw status mutated in ${language}`);
+  assert.ok(refMatch?.explanation.includes('007582'), `Leading-zero ref lost`);
+  assert.ok(amtMatch?.explanation.includes('€1,240.00'), `Amount token mutated`);
+  assert.ok(amtMatch?.explanation.includes('EUR'), `Currency code mutated`);
+  assert.ok(chronoMatch?.explanation.includes('2026-12-08'), `Receipt ISO date mutated`);
+  assert.ok(chronoMatch?.explanation.includes('2026-12-14'), `Bill ISO date mutated`);
+  assert.ok(
+    partyMatch?.explanation.includes('Northstar Municipal Water'),
+    `Party name mutated`,
+  );
+  assert.ok(statusMatch?.explanation.includes('COMPLETED'), `Raw status mutated`);
 
-    // Checklist also preserves exact tokens verbatim
-    const combinedChecklist = localizedMatch.checklist.map((item) => item.note).join(' ');
-    assert.ok(combinedChecklist.includes('007582'));
-    assert.ok(combinedChecklist.includes('€1,240.00'));
-    assert.ok(combinedChecklist.includes('2026-12-08'));
-    assert.ok(combinedChecklist.includes('2026-12-14'));
+  // Checklist also preserves exact tokens verbatim
+  const combinedChecklist = matchCopy.checklist.map((item) => item.note).join(' ');
+  assert.ok(combinedChecklist.includes('007582'));
+  assert.ok(combinedChecklist.includes('€1,240.00'));
+  assert.ok(combinedChecklist.includes('2026-12-08'));
+  assert.ok(combinedChecklist.includes('2026-12-14'));
 
-    const localizedMismatch = formatCaseVerdictCopy(mismatchComparison, language);
-    const refMismatch = localizedMismatch.findings.find((f) => f.ruleId === 'field.reference_mismatch');
-    const amtMismatch = localizedMismatch.findings.find((f) => f.ruleId === 'field.amount_mismatch');
-    const curMismatch = localizedMismatch.findings.find((f) => f.ruleId === 'field.currency_mismatch');
-    const partyMismatch = localizedMismatch.findings.find((f) => f.ruleId === 'field.party_mismatch');
-    const chronoLate = localizedMismatch.findings.find((f) => f.ruleId === 'field.chronology_same_or_later');
+  const mismatchCopy = formatCaseVerdictCopy(mismatchComparison);
+  const refMismatch = mismatchCopy.findings.find((f) => f.ruleId === 'field.reference_mismatch');
+  const amtMismatch = mismatchCopy.findings.find((f) => f.ruleId === 'field.amount_mismatch');
+  const curMismatch = mismatchCopy.findings.find((f) => f.ruleId === 'field.currency_mismatch');
+  const partyMismatch = mismatchCopy.findings.find((f) => f.ruleId === 'field.party_mismatch');
+  const chronoLate = mismatchCopy.findings.find((f) => f.ruleId === 'field.chronology_same_or_later');
 
-    assert.ok(refMismatch?.explanation.includes('007582'), `Bill ref lost in ${language}`);
-    assert.ok(refMismatch?.explanation.includes('007589'), `Receipt ref lost in ${language}`);
-    assert.ok(amtMismatch?.explanation.includes('€1,240.00'), `Bill amount lost in ${language}`);
-    assert.ok(amtMismatch?.explanation.includes('€1,140.00'), `Receipt amount lost in ${language}`);
-    assert.ok(curMismatch?.explanation.includes('EUR'), `Bill currency lost in ${language}`);
-    assert.ok(curMismatch?.explanation.includes('USD'), `Receipt currency lost in ${language}`);
-    assert.ok(curMismatch?.explanation.includes('$1,240.00'), `USD amount lost in ${language}`);
-    assert.ok(partyMismatch?.explanation.includes('Northstar Municipal Water'));
-    assert.ok(partyMismatch?.explanation.includes('Harbor Electric Utility'));
-    assert.ok(chronoLate?.explanation.includes('2026-12-16'), `Later receipt ISO date lost in ${language}`);
-    assert.ok(chronoLate?.explanation.includes('2026-12-14'), `Bill ISO date lost in ${language}`);
-  }
+  assert.ok(refMismatch?.explanation.includes('007582'), `Bill ref lost`);
+  assert.ok(refMismatch?.explanation.includes('007589'), `Receipt ref lost`);
+  assert.ok(amtMismatch?.explanation.includes('€1,240.00'), `Bill amount lost`);
+  assert.ok(amtMismatch?.explanation.includes('€1,140.00'), `Receipt amount lost`);
+  assert.ok(curMismatch?.explanation.includes('EUR'), `Bill currency lost`);
+  assert.ok(curMismatch?.explanation.includes('USD'), `Receipt currency lost`);
+  assert.ok(curMismatch?.explanation.includes('$1,240.00'), `USD amount lost`);
+  assert.ok(partyMismatch?.explanation.includes('Northstar Municipal Water'));
+  assert.ok(partyMismatch?.explanation.includes('Harbor Electric Utility'));
+  assert.ok(chronoLate?.explanation.includes('2026-12-16'), `Later receipt ISO date lost`);
+  assert.ok(chronoLate?.explanation.includes('2026-12-14'), `Bill ISO date lost`);
 });
 
-test('wrong-field collision sets isWrongFieldCollision=true and surfaces transaction-ID distinction in en, es, el', () => {
+test('wrong-field collision sets isWrongFieldCollision=true and surfaces transaction-ID distinction', () => {
   const wrongFieldFinding = makeFinding('field.reference_mismatch', {
     supportingFactIds: ['tx-1'],
     reason:
@@ -519,36 +505,27 @@ test('wrong-field collision sets isWrongFieldCollision=true and surfaces transac
     canDraft: false,
   };
 
-  const expectedKeywords: Record<CaseCopyLanguage, RegExp> = {
-    en: /transaction id/i,
-    es: /id de operación bancaria/i,
-    el: /κωδικό[ς]? τραπεζικής συναλλαγής/i,
-  };
+  const expected = /transaction id/i;
 
-  for (const language of CASE_COPY_LANGUAGES) {
-    const localized = formatCaseVerdictCopy(comparison, language);
-    const findingCopy = localized.findings.find((f) => f.ruleId === 'field.reference_mismatch');
-    assert.ok(findingCopy, `Missing reference_mismatch finding in ${language}`);
-    assert.equal(findingCopy.isWrongFieldCollision, true);
-    assert.match(findingCopy.headline, expectedKeywords[language]);
-    assert.match(findingCopy.explanation, expectedKeywords[language]);
-    assert.match(localized.headline, expectedKeywords[language]);
-    assert.ok(findingCopy.explanation.includes('007582'));
-    assert.ok(findingCopy.explanation.includes('009914'));
-  }
+  const copy = formatCaseVerdictCopy(comparison);
+  const findingCopy = copy.findings.find((f) => f.ruleId === 'field.reference_mismatch');
+  assert.ok(findingCopy, `Missing reference_mismatch finding`);
+  assert.equal(findingCopy.isWrongFieldCollision, true);
+  assert.match(findingCopy.headline, expected);
+  assert.match(findingCopy.explanation, expected);
+  assert.match(copy.headline, expected);
+  assert.ok(findingCopy.explanation.includes('007582'));
+  assert.ok(findingCopy.explanation.includes('009914'));
 
   // Also detects wrong-field collision via reason text even if supportingFactIds is empty
   const reasonOnlyComparison: CaseComparisonResult = {
     ...comparison,
     findings: [{ ...wrongFieldFinding, supportingFactIds: [] }],
   };
-  for (const language of CASE_COPY_LANGUAGES) {
-    const localized = formatCaseVerdictCopy(reasonOnlyComparison, language);
-    assert.equal(localized.findings[0].isWrongFieldCollision, true);
-  }
+  assert.equal(formatCaseVerdictCopy(reasonOnlyComparison).findings[0].isWrongFieldCollision, true);
 });
 
-test('key required comparison scenarios produce clear dedicated copy in en, es, el', () => {
+test('key required comparison scenarios produce clear dedicated copy', () => {
   // 1. Same amount, different payment reference (non-wrong-field)
   const sameAmountDiffRef: CaseComparisonResult = {
     verdict: 'conflict',
@@ -558,11 +535,9 @@ test('key required comparison scenarios produce clear dedicated copy in en, es, 
     canDraft: false,
   };
   assert.equal(
-    formatCaseVerdictCopy(sameAmountDiffRef, 'en').headline,
+    formatCaseVerdictCopy(sameAmountDiffRef).headline,
     'Same amount, different payment reference.',
   );
-  assert.match(formatCaseVerdictCopy(sameAmountDiffRef, 'es').headline, /mismo importe/i);
-  assert.match(formatCaseVerdictCopy(sameAmountDiffRef, 'el').headline, /ίδιο ποσό/i);
 
   // 2. Cropped or missing reference
   const croppedRef: CaseComparisonResult = {
@@ -572,9 +547,7 @@ test('key required comparison scenarios produce clear dedicated copy in en, es, 
     findings: [makeFinding('field.reference_insufficient')],
     canDraft: false,
   };
-  assert.equal(formatCaseVerdictCopy(croppedRef, 'en').headline, 'Cropped or missing reference.');
-  assert.match(formatCaseVerdictCopy(croppedRef, 'es').headline, /recortada o ausente/i);
-  assert.match(formatCaseVerdictCopy(croppedRef, 'el').headline, /κομμένος ή απών/i);
+  assert.equal(formatCaseVerdictCopy(croppedRef).headline, 'Cropped or missing reference.');
 
   // 3. Pending or reversed transfer
   const pendingTransfer: CaseComparisonResult = {
@@ -585,11 +558,9 @@ test('key required comparison scenarios produce clear dedicated copy in en, es, 
     canDraft: false,
   };
   assert.equal(
-    formatCaseVerdictCopy(pendingTransfer, 'en').headline,
+    formatCaseVerdictCopy(pendingTransfer).headline,
     'Pending or reversed transfer.',
   );
-  assert.match(formatCaseVerdictCopy(pendingTransfer, 'es').headline, /pendiente o devuelta/i);
-  assert.match(formatCaseVerdictCopy(pendingTransfer, 'el').headline, /εκκρεμότητα ή αντιλογισμένη/i);
 
   // 4. Receipt is not earlier than notice
   const lateReceipt: CaseComparisonResult = {
@@ -600,44 +571,19 @@ test('key required comparison scenarios produce clear dedicated copy in en, es, 
     canDraft: false,
   };
   assert.equal(
-    formatCaseVerdictCopy(lateReceipt, 'en').headline,
+    formatCaseVerdictCopy(lateReceipt).headline,
     'Receipt is not earlier than notice.',
   );
-  assert.match(formatCaseVerdictCopy(lateReceipt, 'es').headline, /no es anterior al aviso/i);
-  assert.match(formatCaseVerdictCopy(lateReceipt, 'el').headline, /δεν είναι προγενέστερη/i);
 });
 
-test('revocation announcement, bottom line, and English-draft note are present and localized in all 3 languages', () => {
-  const revocations = new Set<string>();
-  const bottomLines = new Set<string>();
-  const draftNotes = new Set<string>();
-
-  for (const language of CASE_COPY_LANGUAGES) {
-    const rev = formatRevocationAnnouncement(language);
-    const localized = formatCaseVerdictCopy(makeComparisonForVerdict('match_ready'), language);
-
-    assert.equal(localized.revocationAnnouncement, rev);
-    assert.ok(rev.trim().length > 0);
-    assert.ok(localized.bottomLine.trim().length > 0);
-    assert.ok(localized.draftLanguageNote.trim().length > 0);
-
-    revocations.add(rev);
-    bottomLines.add(localized.bottomLine);
-    draftNotes.add(localized.draftLanguageNote);
-  }
-
-  assert.equal(formatCaseVerdictCopy(makeComparisonForVerdict('match_ready'), 'en').bottomLine, CASE_BOTTOM_LINE);
-  assert.match(formatCaseVerdictCopy(makeComparisonForVerdict('match_ready'), 'en').draftLanguageNote, /English/);
-  assert.match(formatCaseVerdictCopy(makeComparisonForVerdict('match_ready'), 'es').draftLanguageNote, /inglés/i);
-  assert.match(formatCaseVerdictCopy(makeComparisonForVerdict('match_ready'), 'el').draftLanguageNote, /αγγλικά/i);
-
-  // Distinct localized strings across en, es, el
-  assert.equal(revocations.size, 3);
-  assert.equal(bottomLines.size, 3);
-  assert.equal(draftNotes.size, 3);
+test('revocation announcement and bottom line are present', () => {
+  const copy = formatCaseVerdictCopy(makeComparisonForVerdict('match_ready'));
+  assert.equal(copy.revocationAnnouncement, CASE_REVOCATION_ANNOUNCEMENT);
+  assert.ok(CASE_REVOCATION_ANNOUNCEMENT.trim().length > 0);
+  assert.equal(copy.bottomLine, CASE_BOTTOM_LINE);
 });
 
-test('formats real compareCase outputs from fixtures cleanly across en, es, el', () => {
+test('formats real compareCase outputs from fixtures cleanly', () => {
   const matchResult = compareCase(makeReadySlots(CASE_FIXTURE_SHEET_A, CASE_FIXTURE_SHEET_B));
   assert.equal(matchResult.verdict, 'match_ready');
 
@@ -651,19 +597,17 @@ test('formats real compareCase outputs from fixtures cleanly across en, es, el',
   );
   assert.equal(croppedResult.verdict, 'insufficient');
 
-  for (const language of CASE_COPY_LANGUAGES) {
-    const matchCopy = formatCaseVerdictCopy(matchResult, language);
-    assert.equal(matchCopy.verdict, 'match_ready');
-    assert.equal(matchCopy.findings.length, matchResult.findings.length);
+  const matchCopy = formatCaseVerdictCopy(matchResult);
+  assert.equal(matchCopy.verdict, 'match_ready');
+  assert.equal(matchCopy.findings.length, matchResult.findings.length);
 
-    const decoyCopy = formatCaseVerdictCopy(decoyResult, language);
-    assert.equal(decoyCopy.verdict, 'conflict');
-    const decoyRef = decoyCopy.findings.find((f) => f.ruleId === 'field.reference_mismatch');
-    assert.ok(decoyRef);
-    assert.equal(decoyRef.isWrongFieldCollision, true);
+  const decoyCopy = formatCaseVerdictCopy(decoyResult);
+  assert.equal(decoyCopy.verdict, 'conflict');
+  const decoyRef = decoyCopy.findings.find((f) => f.ruleId === 'field.reference_mismatch');
+  assert.ok(decoyRef);
+  assert.equal(decoyRef.isWrongFieldCollision, true);
 
-    const croppedCopy = formatCaseVerdictCopy(croppedResult, language);
-    assert.equal(croppedCopy.verdict, 'insufficient');
-    assert.ok(croppedCopy.findings.some((f) => f.ruleId === 'field.reference_insufficient'));
-  }
+  const croppedCopy = formatCaseVerdictCopy(croppedResult);
+  assert.equal(croppedCopy.verdict, 'insufficient');
+  assert.ok(croppedCopy.findings.some((f) => f.ruleId === 'field.reference_insufficient'));
 });

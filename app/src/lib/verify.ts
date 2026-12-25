@@ -634,46 +634,9 @@ const ABBREV_MONTHS: Record<string, number> = {
 };
 const DATE_MONTHS: Record<string, number> = { ...MONTHS, ...ABBREV_MONTHS };
 // Longest first so "mayo" is tried before "may" and "sept" before "sep".
-const MONTH_ALT = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
 const DATE_MONTH_ALT = Object.keys(DATE_MONTHS).sort((a, b) => b.length - a.length).join('|');
 const NOT_LETTER_BEFORE = '(?<![\\p{L}\\p{N}])';
 const NOT_LETTER_AFTER = '(?![\\p{L}\\p{N}])';
-
-/** Full-date matches whose month token is an abbreviation (not already matched by `MONTHS`). */
-function findAbbrevDateMatches(text: string): { at: number; month: number; day: number }[] {
-  const folded = foldAccents(text);
-  const out: { at: number; month: number; day: number }[] = [];
-  for (const p of DATE_PATTERNS) {
-    for (const m of folded.matchAll(p.re)) {
-      const token = m[p.month].toLowerCase();
-      const month = ABBREV_MONTHS[token];
-      if (month) out.push({ at: m.index, month, day: Number(m[p.day]) });
-    }
-  }
-  return out;
-}
-
-/** Month numbers of every month name printed in the text (EN/ES/EL, accents optional), in order. */
-export function findMonthNames(text: string): number[] {
-  const re = new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})${NOT_LETTER_AFTER}`, 'giu');
-  const entries = [
-    ...[...foldAccents(text).matchAll(re)].map((m) => ({ at: m.index, month: MONTHS[m[1].toLowerCase()] })),
-    ...findAbbrevDateMatches(text).map(({ at, month }) => ({ at, month })),
-  ];
-  return entries.filter((e) => Boolean(e.month)).sort((a, b) => a.at - b.at).map((e) => e.month);
-}
-
-/** Day–month pairs ("March 5", "5 de marzo", "5 Μαρτίου"), with or without a year, as "M-D". */
-export function findDayMonths(text: string): string[] {
-  const folded = foldAccents(text);
-  const out: string[] = [];
-  const re1 = new RegExp(`${NOT_LETTER_BEFORE}(${MONTH_ALT})\\s+(\\d{1,2})${NOT_LETTER_AFTER}`, 'giu');
-  const re2 = new RegExp(`${NOT_LETTER_BEFORE}(\\d{1,2})\\s+(?:de\\s+)?(${MONTH_ALT})${NOT_LETTER_AFTER}`, 'giu');
-  for (const m of folded.matchAll(re1)) out.push(`${MONTHS[m[1].toLowerCase()]}-${Number(m[2])}`);
-  for (const m of folded.matchAll(re2)) out.push(`${MONTHS[m[2].toLowerCase()]}-${Number(m[1])}`);
-  for (const m of findAbbrevDateMatches(text)) out.push(`${m.month}-${m.day}`);
-  return out;
-}
 
 /** Month number for a month name or abbreviation (en, es, el; accents folded), if it is one. */
 export function monthNumber(name: string): number | undefined {

@@ -1016,7 +1016,7 @@ test('RECORD_BATCH_TELEMETRY and candidate_not_found handling work cleanly', () 
         wallTimeMs: 1420,
         sumDocMs: 3980,
         totalCostUsd: 0.0042,
-        models: ['accounts/fireworks/models/qwen2p5-vl-32b-instruct'],
+        models: ['stub/qwen2p5-vl-32b-instruct'],
       },
     },
     TRANSITION_OPTIONS,

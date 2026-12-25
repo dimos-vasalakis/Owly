@@ -27,6 +27,7 @@ import {
   transitionCase,
 } from '../app/src/lib/case/state.ts';
 import type { CaseDocument, CaseDocumentWire } from '../app/src/lib/case/types.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
 
 function makePng(seedByte: number): Buffer {
   const buf = Buffer.alloc(32);
@@ -86,20 +87,17 @@ function makeOcr(rawLines: readonly string[], averageConfidence = 0.96): PhotoOc
 
 function makeStubFetch(extractorPayload: unknown, findings: readonly unknown[] = []): typeof fetch {
   return (async (_url, init) => {
-    const parsed = JSON.parse(String(init?.body ?? '{}')) as {
-      messages?: { role: string; content: string }[];
-    };
-    const isSkeptic = parsed.messages?.[0]?.content?.includes('RED-TEAM SKEPTIC') ?? false;
+    const isSkeptic = String(init?.body).includes('RED-TEAM SKEPTIC');
     const content = isSkeptic
       ? JSON.stringify({ findings })
       : JSON.stringify(extractorPayload);
     return new Response(
-      JSON.stringify({
+      JSON.stringify(messagesReply({
         id: 'stub-1',
         model: isSkeptic ? 'stub-skeptic' : 'stub-extract',
         choices: [{ message: { content }, finish_reason: 'stop' }],
         usage: { cost: 0.0001 },
-      }),
+      })),
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
   }) as typeof fetch;

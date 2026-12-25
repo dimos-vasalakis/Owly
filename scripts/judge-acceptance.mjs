@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // macOS acceptance: actual browser upload, local /api/photo and Vision OCR.
-// Only Fireworks is mocked. Start Vite on loopback with
+// Only the model is mocked. Start Vite on loopback with
 // VITE_PLAINPAPER_JUDGE_PHOTO=1; leave port 8787 unoccupied.
 import assert from 'node:assert/strict';
+import { messagesReply } from './lib/model-stub.ts';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -38,18 +39,18 @@ const upstreamErrors = [];
 let unblock;
 const mock = createServer(async (req, res) => {
   try {
-    assert.equal(req.url, '/chat/completions');
+    assert.equal(req.url, '/v1/messages');
     assert.equal(req.headers.authorization, 'Bearer local-test-key-not-a-credential');
     let bytes = '';
     for await (const chunk of req) bytes += chunk;
-    const { messages } = JSON.parse(bytes);
+    const { system, messages } = JSON.parse(bytes);
     const prompt = messages.find((message) => message.role === 'user').content;
     // V2 runs a parallel skeptic on every read. Answer it with no findings and
     // keep it out of upstreamCalls, which counts extractions only.
-    if (/RED-TEAM SKEPTIC/.test(messages.find((message) => message.role === 'system')?.content ?? '')) {
+    if (/RED-TEAM SKEPTIC/.test(system)) {
       skepticCalls++;
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ findings: [] }) } }] }));
+      res.end(JSON.stringify(messagesReply({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ findings: [] }) } }] })));
       return;
     }
     const source = prompt.split('<document>\n')[1]?.split('\n</document>')[0];
@@ -86,7 +87,7 @@ const mock = createServer(async (req, res) => {
       printed_contact: { phone, evidence },
     };
     res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(card) } }] }));
+    res.end(JSON.stringify(messagesReply({ model, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(card) } }] })));
   } catch (error) {
     upstreamErrors.push(error);
     res.writeHead(500).end();
@@ -181,8 +182,8 @@ try {
   mock.listen(0, '127.0.0.1');
   await once(mock, 'listening');
   proxy = spawn(process.execPath, ['scripts/live-server.ts'], {
-    env: { ...process.env, PORT: '8787', VITE_PLAINPAPER_JUDGE_PHOTO: '1', FIREWORKS_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
-      FIREWORKS_API_KEY: 'local-test-key-not-a-credential', FIREWORKS_MODEL: model, FIREWORKS_TIMEOUT_MS: '15000' },
+    env: { ...process.env, PORT: '8787', VITE_PLAINPAPER_JUDGE_PHOTO: '1', ANTHROPIC_BASE_URL: `http://127.0.0.1:${mock.address().port}`,
+      ANTHROPIC_API_KEY: 'local-test-key-not-a-credential', OWLY_MODEL: model, OWLY_TIMEOUT_MS: '15000' },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   let ready = false;
@@ -301,7 +302,7 @@ try {
             : page.getByRole('button', { name: /supports the printed phone number/ });
         await keyboardActivate(page, button);
         await boxInViewport(page);
-        assert.ok((await page.getByRole('status').textContent()).includes(target));
+        assert.ok((await page.locator('p.sr-only[role="status"]').textContent()).includes(target));
         const lines = wire.photo.lines.filter(({ start, end }) => start <= wire.result.source.text.indexOf(target) && end >= wire.result.source.text.indexOf(target) + target.length);
         assert.equal(lines.length, 1, 'Expected a single real Vision OCR line for the checked excerpt');
         const box = page.locator('.photo-box[data-box="active"]');
@@ -325,7 +326,7 @@ try {
         outcome: crop ? 'refused; full-page retake' : fixture === 'full-denial' ? 'deadline box aligned; contact match' : 'printed phone boxed; mismatch', model });
       console.log(`PASS ${outcomes.at(-1).device} · ${fixture} · ${outcomes.at(-1).outcome}`);
       await page.getByRole('button', { name: 'New letter' }).click();
-      await page.getByRole('heading', { name: /Photograph or drop a letter/ }).waitFor();
+      await page.getByRole('heading', { name: /Hand Owly the paperwork/ }).waitFor();
     }
     if (viewport.width === 1280) {
       // Return home while the real proxy is waiting on upstream. The request
@@ -336,11 +337,11 @@ try {
       const held = await upload(page, raster.denialFile);
       const noResponse = held.response.catch(() => null);
       await waitFor(() => unblock, 'upstream holding OCR result');
-      await page.locator('.brand').click();
+      await page.getByRole('button', { name: 'New check' }).click();
       await stopped;
       unblock();
       await waitFor(() => photoCompletions > completedBeforeAbort, 'late proxy completion after restart');
-      await page.getByRole('heading', { name: /Photograph or drop a letter/ }).waitFor();
+      await page.getByRole('heading', { name: /Hand Owly the paperwork/ }).waitFor();
       assert.equal(await page.locator('[data-final-card], [data-elapsed], .photo-still').count(), 0);
       // Upload again after abort to exercise the explicit live-failure path.
       upstreamMode = 'fail';
@@ -352,7 +353,7 @@ try {
       assert.equal(await page.locator('[data-final-card], [data-elapsed]').count(), 0);
       assert.doesNotMatch(await page.locator('.toolbar-origin').innerText(), /Sample playback/);
       await page.getByRole('button', { name: /Play a sample letter/ }).click();
-      await page.getByRole('heading', { name: /Insurance claim decision/ }).waitFor();
+      await page.getByRole('heading', { name: /Final payment notice from North Quay Housing/ }).waitFor();
       assert.match(await page.locator('.toolbar-origin').innerText(), /Sample playback/);
       assert.equal(await page.locator('[data-elapsed]').count(), 0);
       await page.close();

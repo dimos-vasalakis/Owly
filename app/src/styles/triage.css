@@ -317,3 +317,13 @@
 .notice-bar-thumb:focus-visible { outline: none; box-shadow: var(--focus); }
 [data-contrast='high'] .rc-picture a, [data-contrast='high'] .notice-bar-thumb { box-shadow: 0 0 0 2px currentColor; }
 @media (prefers-reduced-motion: reduce) { .rc-picture img { transition: none; } .rc-picture a:hover img { transform: none; } }
+
+/* A long label must wrap on a phone, not stretch the whole page sideways. */
+.paid-bridge .btn {
+  height: auto;
+  min-height: var(--btn-h);
+  max-width: 100%;
+  padding-block: var(--s-2);
+  line-height: 1.25;
+  white-space: normal;
+}

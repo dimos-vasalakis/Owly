@@ -83,7 +83,7 @@ session, with its matching task or commit. Pick the example from the builder’s
 amounts, and source quotes. I used [coding agent] through Nexus to [specific
 verified task]. The app also uses Nexus Auto for live reading.”
 
-The [live matrix](../evaluation/nexus/matrix-live.md) is optional supporting
+The [live matrix](https://github.com/dimos-vasalakis/Owly/blob/bb59ad9/evaluation/nexus/matrix-live.md) is optional supporting
 runtime evidence; it is not evidence of the coding session or the next browser
 call. If showing the original single-call receipt, say that the validator at
 capture rejected a reflowed sender quote; current offline replay accepts it.

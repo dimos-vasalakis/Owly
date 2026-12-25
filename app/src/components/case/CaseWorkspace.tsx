@@ -508,7 +508,7 @@ export function CaseWorkspace({
             {livePhotoEnabled ? (
               <>
                 <strong>Before you upload:</strong> OCR runs locally on this Mac. Extracted OCR text
-                is sent to Fireworks AI for structured reading. Use fictional or permission-cleared
+                is sent to Claude, Anthropic’s AI, for structured reading. Use fictional or permission-cleared
                 documents only.
               </>
             ) : (
@@ -550,7 +550,7 @@ export function CaseWorkspace({
           <div className="case-samples-body">
             <p className="subtle">
               Offline fixtures test the comparison rules and synchronous draft withdrawal without
-              running OCR or calling Fireworks AI. Uploading a photo above always uses live reading.
+              running OCR or calling the AI. Uploading a photo above always uses live reading.
             </p>
             <div className="actions">
               <button

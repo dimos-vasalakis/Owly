@@ -455,7 +455,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
       photo,
       fromStack: stackState,
       stackLetter: letter,
-      backLabel: opts.lone ? STACK_COPY.en.backToAll : STACK_COPY.en.backToStack(pageRange, multi),
+      backLabel: opts.lone ? STACK_COPY.backToAll : STACK_COPY.backToStack(pageRange, multi),
       scam,
     });
   }
@@ -689,7 +689,7 @@ function Workspace({ prefs, onLanding }: { prefs: ReturnType<typeof useDisplayPr
                   const letter = view.stackLetter;
                   return (
                     <>
-                      <AskPapers state={ask} snapshot={snap} copy={STACK_COPY.en.ask} suggestions={[]} />
+                      <AskPapers state={ask} snapshot={snap} copy={STACK_COPY.ask} suggestions={[]} />
                       <StackDocumentSection letter={letter} summary={snap.summaries[letter.group.id]} snapshot={snap} />
                     </>
                   );

@@ -19,14 +19,12 @@ Open-weight-only is preferred because:
 - prize amounts are identical to open+closed;
 - the constrained field is likely smaller;
 - Ultra-fast eligible models are open-weight;
-- the approach fits Fireworks’ open-model and cost-efficiency thesis;
 - personal Claude/Codex subscription or API-key dependency is avoided;
 - narrow structured extraction plus deterministic validation reduces the quality risk of excluding closed models.
 
 ## Consequences
 
-- Runtime should use Fireworks-hosted open-weight models.
-- Nexus usage evidence must distinguish build-time coding-agent usage and runtime product inference.
+- Runtime should use hosted open-weight models (superseded by [Decision 0006](0006-claude-haiku-and-english-only.md)).
 - Writing quality risk is mitigated by structured output, templates, validation, and human approval.
 
 ## Reversal trigger

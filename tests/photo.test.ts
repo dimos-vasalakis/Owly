@@ -26,6 +26,7 @@ import {
   ocrPhotoBuffer,
 } from '../scripts/lib/photo-ocr.ts';
 import type { PhotoOcrSuccess } from '../scripts/lib/photo-ocr.ts';
+import { messagesReply } from '../scripts/lib/model-stub.ts';
 
 const clean = getFixture('en-insurance-denial-clean')!;
 assert.equal(clean.result.kind, 'card');
@@ -355,19 +356,19 @@ const upstream = createServer((req, res) => {
   req.on('end', () => {
     if (body.includes('RED-TEAM SKEPTIC')) {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ id: 'chatcmpl-skeptic', model: 'stub-skeptic', choices: [{ message: { content: '{"findings":[]}' }, finish_reason: 'stop' }] }));
+      res.end(JSON.stringify(messagesReply({ id: 'chatcmpl-skeptic', model: 'stub-skeptic', choices: [{ message: { content: '{"findings":[]}' }, finish_reason: 'stop' }] })));
       return;
     }
     upstreamCalls++;
     lastUpstreamBody = body;
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(
-      JSON.stringify({
+      JSON.stringify(messagesReply({
         id: 'chatcmpl-test-trace-identifier',
         model: 'stub-model',
         choices: [{ message: { content: JSON.stringify(cleanCard) }, finish_reason: 'stop' }],
         usage: { cost: 0.0001 },
-      }),
+      })),
     );
   });
 });
@@ -376,8 +377,8 @@ let liveServer: typeof import('../scripts/live-server.ts');
 
 before(async () => {
   await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', () => resolve()));
-  process.env.FIREWORKS_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
-  process.env.FIREWORKS_API_KEY = 'test-key-not-real';
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`;
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
   liveServer = await import('../scripts/live-server.ts');
 });
 
@@ -504,8 +505,8 @@ test('photo proxy: blank, timeout, unreadable, unsupported, and oversized inputs
 });
 
 test('photo proxy: no key returns 503 before OCR or upstream', async () => {
-  const key = process.env.FIREWORKS_API_KEY;
-  delete process.env.FIREWORKS_API_KEY;
+  const key = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
   let ocrCalls = 0;
   try {
     const response = await liveServer.handlePhoto(pngHeader(), 'image/png', {
@@ -518,7 +519,7 @@ test('photo proxy: no key returns 503 before OCR or upstream', async () => {
     assert.equal(ocrCalls, 0);
     assert.equal(upstreamCalls, 0);
   } finally {
-    process.env.FIREWORKS_API_KEY = key;
+    process.env.ANTHROPIC_API_KEY = key;
   }
 });
 

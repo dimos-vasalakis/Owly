@@ -45,9 +45,12 @@ import {
   interpretSkeptic,
   prepareJsonRetry,
   stripFences,
+  callOnce,
   sumReportedCost,
 } from './live.ts';
 import type { LiveAttempt } from './live.ts';
+import { DEFAULT_MODEL } from './model.ts';
+import type { Message } from './model.ts';
 import {
   inspectPhotoBuffer,
   ocrPhotoBuffer,
@@ -283,7 +286,7 @@ export function liveDisabledError(): CaseReadError {
   return makeError(
     'live_disabled',
     'Live reading is not switched on in this copy of Owly, so this photo cannot be read.',
-    ['Start the local live server with FIREWORKS_API_KEY set, then try again.'],
+    ['Start the local live server with ANTHROPIC_API_KEY set, then try again.'],
     false,
     503,
   );
@@ -310,122 +313,22 @@ export function caseErrorResponse(
 }
 
 /* ------------------------------------------------------------------------- */
-/* Fireworks chat completion helper (runtime-configured, testable offline)   */
+/* Model passes (runtime-configured, testable offline)                       */
 /* ------------------------------------------------------------------------- */
-
-interface ChatResponse {
-  id?: string;
-  model?: string;
-  choices?: { message?: { content?: string | null }; finish_reason?: string }[];
-  usage?: Record<string, unknown> & { cost?: number };
-}
-
-type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
 interface ModelCallConfig {
   directAnswer?: boolean;
-  baseUrl: string;
+  baseUrl?: string;
   apiKey: string;
   model: string;
   timeoutMs: number;
   maxTokens: number;
-  fetchImpl: typeof fetch;
+  fetchImpl?: typeof fetch;
   signal?: AbortSignal;
 }
 
-async function callModelOnce(
-  messages: Message[],
-  attempt: number,
-  cfg: ModelCallConfig,
-): Promise<{ a: LiveAttempt; content: string }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
-  const cancel = () => controller.abort();
-  cfg.signal?.addEventListener('abort', cancel, { once: true });
-  const started = performance.now();
-  try {
-    const response = await cfg.fetchImpl(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${cfg.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        temperature: 0,
-        max_tokens: cfg.maxTokens,
-        ...(cfg.directAnswer && cfg.model === 'auto' ? { reasoning_effort: 'none' } : {}),
-        response_format: { type: 'json_object' },
-        messages,
-      }),
-    });
-    const latency = Math.round(performance.now() - started);
-    const text = await response.text();
-    if (!response.ok) {
-      return {
-        a: {
-          attempt,
-          routed_model: null,
-          trace_id: null,
-          latency_ms: latency,
-          finish_reason: null,
-          usage: null,
-          outcome: 'http_error',
-          detail: `http_${response.status}`,
-        },
-        content: '',
-      };
-    }
-    let data: ChatResponse;
-    try {
-      data = JSON.parse(text) as ChatResponse;
-    } catch {
-      return {
-        a: {
-          attempt,
-          routed_model: null,
-          trace_id: null,
-          latency_ms: latency,
-          finish_reason: null,
-          usage: null,
-          outcome: 'not_json',
-        },
-        content: '',
-      };
-    }
-    const choice = data.choices?.[0];
-    const content = choice?.message?.content ?? '';
-    return {
-      a: {
-        attempt,
-        routed_model: data.model ?? null,
-        trace_id: data.id ?? null,
-        latency_ms: latency,
-        finish_reason: choice?.finish_reason ?? null,
-        usage: data.usage ?? null,
-        outcome: 'ok',
-      },
-      content,
-    };
-  } catch (error) {
-    const aborted = (error as { name?: string })?.name === 'AbortError';
-    return {
-      a: {
-        attempt,
-        routed_model: null,
-        trace_id: null,
-        latency_ms: Math.round(performance.now() - started),
-        finish_reason: null,
-        usage: null,
-        outcome: aborted ? 'timeout' : 'http_error',
-      },
-      content: '',
-    };
-  } finally {
-    clearTimeout(timer);
-    cfg.signal?.removeEventListener('abort', cancel);
-  }
+function callModelOnce(messages: Message[], attempt: number, { apiKey, ...cfg }: ModelCallConfig) {
+  return callOnce(apiKey, messages, attempt, cfg);
 }
 
 function interpretCaseExtraction(
@@ -480,7 +383,7 @@ async function runCaseExtractor(
       extraction = parsed.extraction;
     }
     attempts.push(a);
-    if (extraction || a.outcome === 'http_error' || a.outcome === 'timeout') break;
+    if (extraction || a.outcome === 'http_error' || a.outcome === 'rate_limited' || a.outcome === 'timeout') break;
 
     prepareJsonRetry(messages, content, a.finish_reason,
       'That output was not valid JSON matching the required schema. Return the complete JSON object only, with detected_role and facts[], no prose and no code fences.',
@@ -494,7 +397,7 @@ async function runCaseExtractor(
     status = 'completed';
   } else if (last?.outcome === 'timeout') {
     status = 'timeout';
-  } else if (last?.outcome === 'http_error') {
+  } else if (last?.outcome === 'http_error' || last?.outcome === 'rate_limited') {
     status = 'error';
   } else {
     status = 'invalid';
@@ -652,7 +555,7 @@ export async function readCasePhotoBuffer(
     return caseErrorResponse(err);
   }
 
-  const apiKey = opts.apiKey !== undefined ? opts.apiKey : (process.env.FIREWORKS_API_KEY ?? '');
+  const apiKey = opts.apiKey !== undefined ? opts.apiKey : (process.env.ANTHROPIC_API_KEY ?? '');
   if (!apiKey) {
     const err = liveDisabledError();
     emitLog(false, err.code);
@@ -774,19 +677,19 @@ export async function readCasePhotoBuffer(
     }
 
     // 4. Run Case Extractor and Red-Team Skeptic in parallel.
-    const baseUrl = opts.baseUrl ?? process.env.FIREWORKS_BASE_URL ?? 'https://api.fireworks.ai/inference/v1';
-    const extractModel = opts.model ?? process.env.FIREWORKS_MODEL ?? 'auto';
-    const skepticModel = opts.skepticModel ?? process.env.FIREWORKS_SKEPTIC_MODEL ?? extractModel;
+    const baseUrl = opts.baseUrl;
+    const extractModel = opts.model ?? DEFAULT_MODEL;
+    const skepticModel = opts.skepticModel ?? extractModel;
     const extractorTimeoutMs = positiveInt(
-      opts.extractorTimeoutMs ?? process.env.FIREWORKS_TIMEOUT_MS,
+      opts.extractorTimeoutMs ?? process.env.OWLY_TIMEOUT_MS,
       DEFAULT_EXTRACTOR_TIMEOUT_MS,
     );
     const skepticTimeoutMs = positiveInt(
-      opts.skepticTimeoutMs ?? process.env.FIREWORKS_SKEPTIC_TIMEOUT_MS,
+      opts.skepticTimeoutMs ?? process.env.OWLY_SKEPTIC_TIMEOUT_MS,
       DEFAULT_SKEPTIC_TIMEOUT_MS,
     );
     const skepticEnabled = resolveSkepticEnabled(opts);
-    const fetchImpl = opts.fetchImpl ?? fetch;
+    const fetchImpl = opts.fetchImpl;
 
     const source: SourceDocument = {
       text: ocr.text,
@@ -829,6 +732,11 @@ export async function readCasePhotoBuffer(
 
     // 5. Handle extractor failure first.
     if (extractorPass.status !== 'completed' || !extractorPass.extraction) {
+      if (extractorPass.attempts.at(-1)?.outcome === 'rate_limited') {
+        const busy = rateLimitedError();
+        emitLog(false, busy.code, routedModel, costUsd, retries);
+        return caseErrorResponse(busy);
+      }
       const code: CaseReadFailureCode =
         extractorPass.status === 'timeout'
           ? 'extractor_timeout'

@@ -9,9 +9,6 @@ import { JUDGE_DEMO_ISSUER_KEY } from '../lib/reference/judge-directory';
 import { findClaimedIssuer } from '../lib/reference/public-directory';
 import { detectTraps } from '../lib/traps';
 import { toEnvelope } from '../lib/contract';
-import { useCardTranslation } from '../lib/useCardTranslation';
-import type { CardLanguage } from '../lib/card-translation';
-import type { CardTranslationState } from '../lib/useCardTranslation';
 import { UI_COPY, daysUntil, formatIsoDate } from '../lib/ui-copy';
 import type { UiCopy } from '../lib/ui-copy';
 import { ExportGate } from './ExportGate';
@@ -19,7 +16,7 @@ import { FailureView } from './FailureView';
 import { Split, TrapList, checkedTraps, trapEvidence, useEvidenceSelection } from './result-shared';
 import { SourceDocument, type EvidenceItem } from './SourceDocument';
 import { VerificationStrip } from './VerificationStrip';
-import { FactChip, LanguageSwitch, NextSteps, VerdictHead } from './VerdictParts';
+import { FactChip, NextSteps, VerdictHead } from './VerdictParts';
 import type { Tone } from './VerdictParts';
 import { WorkflowPanel } from './WorkflowPanel';
 import type { Icon } from './icons';
@@ -50,12 +47,12 @@ export interface ScamSafeMode {
 }
 
 /** What a likely scam asks for, each linked to the printed line it was read from. */
-function claimItems(card: CardResult['card'], source: CardResult['source'], copy: UiCopy, language: CardLanguage) {
+function claimItems(card: CardResult['card'], source: CardResult['source'], copy: UiCopy) {
   const found = scamClaims(card, source);
   const claims = found.map((c) => ({
     id: c.id,
     label: c.kind === 'sender' ? copy.scamClaims.from : c.kind === 'deadline' ? copy.scamClaims.deadline : c.label ?? copy.scamClaims.amount,
-    value: c.kind === 'deadline' ? formatIsoDate(c.value, language) ?? c.value : c.value,
+    value: c.kind === 'deadline' ? formatIsoDate(c.value) ?? c.value : c.value,
     sr: c.sr,
   }));
   const evidence: EvidenceItem[] = found.map((c) => ({ id: c.id, label: c.sr, span: c.span }));
@@ -129,36 +126,6 @@ export function ResultView({ result, photo, photoStartedAt, onRestart, backLabel
   return <PhotoResult result={result} photo={photo} deadline={gate.deadline} deadlineKind={gate.deadlineKind} startedAt={photoStartedAt} onRestart={onRestart} backLabel={backLabel} onAlreadyPaid={onAlreadyPaid} />;
 }
 
-/** Photo cards never render model prose, so none of it is sent for translation. */
-const PHOTO_SHELL = {
-  document_type: null, summary_plain_language: 'Photo card.', consequence_if_ignored: null,
-  required_actions: [], things_not_to_do: [], warning_signs: [], questions_for_a_human: [], uncertainties: [],
-} satisfies Partial<CardResult['card']>;
-
-/**
- * Photo screens render fixed copy (already in ES/EL in ui-copy.ts). With no
- * traps the language flips at once and no model call is made. With traps, the
- * trap text is the only thing translated, and the card switches language only
- * when it is ready, so it is never half-translated; on failure it stays put.
- */
-function usePhotoTranslation(card: CardResult['card'], traps: Trap[]): CardTranslationState {
-  const shell = useMemo(() => ({ ...card, ...PHOTO_SHELL }), [card]);
-  const t = useCardTranslation(shell, traps);
-  const [language, setLanguage] = useState<CardLanguage>(t.language);
-  if (traps.length > 0) return t;
-  return { language, view: t.view, pending: null, error: null, select: setLanguage };
-}
-
-function Switcher({ t, copy }: { t: CardTranslationState; copy: UiCopy }) {
-  return <LanguageSwitch language={t.language} pending={t.pending} label={copy.switcherLabel} onSelect={t.select} />;
-}
-
-function TranslationNote({ t }: { t: CardTranslationState }) {
-  if (t.error) return <p className="inline-note" data-tone="warning"><AlertTriangleIcon size={14} /> {t.error}</p>;
-  if (t.pending) return <p className="inline-note" aria-hidden="true">{UI_COPY[t.pending].translating}</p>;
-  return null;
-}
-
 const URGENCY_ICON: Record<string, { tone: Tone; Icon: Icon }> = {
   act_now: { tone: 'danger', Icon: AlertOctagonIcon },
   act_soon: { tone: 'warning', Icon: ClockIcon },
@@ -193,8 +160,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
 }) {
   const { card, source } = result;
   const traps = useMemo(() => checkedTraps(source, result.traps), [source, result.traps]);
-  const t = usePhotoTranslation(card, traps);
-  const copy = UI_COPY[t.language];
+  const copy = UI_COPY;
   const { contact, amounts, evidence } = useMemo(() => {
     // Re-anchor the typed proxy result and reject any disagreement between its
     // formatted/normalized number and the exact printed span.
@@ -229,7 +195,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
     return () => { cancelAnimationFrame(frame); cancelAnimationFrame(next); };
   }, [result.origin?.mode, startedAt]);
 
-  const date = deadline ? formatIsoDate(card.deadline.date, t.language) : null;
+  const date = deadline ? formatIsoDate(card.deadline.date) : null;
   const days = deadline && card.deadline.date ? daysUntil(card.deadline.date) : null;
   // Compare with the fictional reference only when the letter claims to be from that issuer;
   // any other letter's number is shown without a match/mismatch verdict.
@@ -249,7 +215,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
       kind="card"
       onRestart={onRestart}
       backLabel={backLabel}
-      announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
+      announcement={announcement}
       left={
         <article className="verdict" aria-labelledby="photo-result-title" data-contact-status={comparison.status}>
           <VerdictHead
@@ -257,9 +223,7 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
             title={phoneTrap ? copy.phoneTrapTitle : warned ? copy.payCheckTitle : deadlineKind === 'pay' && date ? copy.payTitle(date) : copy.photoTitle(date)}
             sub={copy.photoSub}
             pill={warned ? { tone: 'warning', Icon: ShieldAlertIcon, label: copy.pill.warnings } : { tone: 'success', Icon: ShieldCheckIcon, label: copy.pill.checked }}
-            switcher={<Switcher t={t} copy={copy} />}
           />
-          <TranslationNote t={t} />
           <ul className="facts">
             {deadline || card.deadline.date || card.deadline.evidence ? (
               <FactChip label={copy.facts.deadline} value={date} srTarget="the deadline" verified={!!deadline}
@@ -279,14 +243,14 @@ function PhotoResult({ result, photo, deadline, deadlineKind, startedAt, onResta
                 active={activeId === 'contact'} onSelect={() => onEvidence('contact')} copy={copy} />
             ) : null}
           </ul>
-          <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
+          <TrapList traps={traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle}
             steps={warned ? copy.blockedSteps : deadlinePassed ? copy.photoSteps.passed : deadline ? (deadlineKind === 'pay' ? copy.photoSteps.payOpen : copy.photoSteps.open) : copy.photoSteps.none} />
           {warned ? null : <AlreadyPaid copy={copy} onAlreadyPaid={onAlreadyPaid} />}
         </article>
       }
       right={<SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset} />}
-      strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry} translation={t.view}
+      strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry}
         elapsed={elapsed} hasFact={hasFact} warnings={traps.length} photoPath
         factsFound={evidence.filter((e) => e.span !== null && e.tone !== 'trap').length} />}
     />
@@ -302,15 +266,14 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
     // Prompt injection first: it is the reason nothing else is trusted.
     return [...checked].sort((a, b) => Number(b.kind === 'prompt_injection') - Number(a.kind === 'prompt_injection'));
   }, [source, result.traps]);
-  const t = usePhotoTranslation(card, traps);
-  const copy = UI_COPY[t.language];
+  const copy = UI_COPY;
   const verdict = trapVerdict(traps, Boolean(result.report?.injection.detected));
   // A hostile page's extraction is not trusted, and a page the model could not
   // read cleanly or that contradicts itself is not either: show none of it.
   const showClaims = Boolean(scam && !scam.hostile && !verdict.injection && scamClaimsAllowed(card, result.report));
   const claims = useMemo(
-    () => (showClaims ? claimItems(card, source, copy, t.language) : { claims: [], evidence: [] }),
-    [showClaims, card, source, copy, t.language],
+    () => (showClaims ? claimItems(card, source, copy) : { claims: [], evidence: [] }),
+    [showClaims, card, source, copy],
   );
   const reasonLinks = useMemo<EvidenceItem[]>(
     () => (scam ? scamReasonSpans(scam.reasons, source).map(({ index, span }) => ({ id: `reason-${index}`, label: scam.reasons[index].text, span, tone: 'trap' as const })) : []),
@@ -337,7 +300,7 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
       finalCard={false}
       onRestart={onRestart}
       backLabel={backLabel}
-      announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
+      announcement={announcement}
       left={
         <article className="verdict" aria-labelledby="blocked-title" data-blocked data-scam={scam ? 'true' : undefined}>
           <VerdictHead
@@ -345,9 +308,7 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
             title={head.title}
             sub={head.sub}
             pill={head.pill}
-            switcher={<Switcher t={t} copy={copy} />}
           />
-          <TranslationNote t={t} />
           {scam && scam.reasons.length > 0 ? (
             <div className="stack-risk" data-tone="danger">
               <p className="stack-risk-title">Why Owly is wary</p>
@@ -379,13 +340,13 @@ function BlockedResult({ result, photo, onRestart, backLabel, scam }: { result: 
               </ul>
             </section>
           ) : null}
-          <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
+          <TrapList traps={traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />
           <NextSteps title={copy.nextTitle} steps={head.steps} />
         </article>
       }
       right={<SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset}
         flaggedLines={result.report?.injection.matches.map((m) => m.line)} />}
-      strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry} translation={t.view} warnings={traps.length} photoPath />}
+      strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry} warnings={traps.length} photoPath />}
     />
   );
 }
@@ -397,9 +358,7 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid, extra 
   const traps = useMemo(() => checkedTraps(source,
     // Samples carry no server scan; run the same deterministic trap code locally.
     result.traps ?? (result.origin?.mode === 'fixture' ? detectTraps(source).traps : undefined)), [source, result.traps, result.origin?.mode]);
-  const t = useCardTranslation(card, traps);
-  const copy = UI_COPY[t.language];
-  const shown = t.view.card;
+  const copy = UI_COPY;
 
   const evidence: EvidenceItem[] = useMemo(() => [
     { id: 'deadline', label: 'the deadline', quote: card.deadline.evidence },
@@ -414,33 +373,31 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid, extra 
   const { activeId, onEvidence, announcement, reset } = useEvidenceSelection(evidence);
 
   const urgency = URGENCY_ICON[card.urgency];
-  const date = formatIsoDate(card.deadline.date, t.language);
+  const date = formatIsoDate(card.deadline.date);
   const days = card.deadline.date ? daysUntil(card.deadline.date) : null;
   const passed = days !== null && days < 0;
   const unverified = evidence.filter((e) => e.span === null && e.tone !== 'trap').length;
   const accepted = !report || report.accepted;
   const verdict = trapVerdict(traps, Boolean(report?.injection.detected));
   const head = verdict.blocked ? blockedHead(verdict, copy) : null;
-  const trapList = <TrapList traps={traps} view={t.view.traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />;
-  const more = shown.things_not_to_do.length + shown.warning_signs.length + shown.questions_for_a_human.length +
-    shown.uncertainties.length + (shown.consequence_if_ignored ? 1 : 0) + (report?.issues.length ?? 0) + unverified;
+  const trapList = <TrapList traps={traps} activeId={activeId} onEvidence={onEvidence} copy={copy} />;
+  const more = card.things_not_to_do.length + card.warning_signs.length + card.questions_for_a_human.length +
+    card.uncertainties.length + (card.consequence_if_ignored ? 1 : 0) + (report?.issues.length ?? 0) + unverified;
 
   return (
     <Split
       kind="card"
       onRestart={onRestart}
       backLabel={backLabel}
-      announcement={t.error ? `${announcement} ${t.error}`.trim() : announcement}
+      announcement={announcement}
       left={
         <article className="verdict" aria-labelledby="card-title">
           <VerdictHead
             id="card-title"
-            title={head?.title ?? shown.document_type ?? 'An official letter'}
-            sub={head?.sub ?? shown.summary_plain_language}
+            title={head?.title ?? card.document_type ?? 'An official letter'}
+            sub={head?.sub ?? card.summary_plain_language}
             pill={head?.pill ?? { ...urgency, label: copy.urgency[card.urgency] }}
-            switcher={<Switcher t={t} copy={copy} />}
           />
-          <TranslationNote t={t} />
           {!accepted && !head ? (
             <p className="inline-note" data-tone="warning"><AlertTriangleIcon size={14} /> {copy.personCheck}</p>
           ) : null}
@@ -467,22 +424,22 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid, extra 
             ) : null}
           </ul>
           {head ? null : trapList}
-          <NextSteps title={copy.nextTitle} steps={head ? head.steps : shown.required_actions.map((a) => a.text)} />
+          <NextSteps title={copy.nextTitle} steps={head ? head.steps : card.required_actions.map((a) => a.text)} />
           {head || !accepted ? null : <AlreadyPaid copy={copy} onAlreadyPaid={onAlreadyPaid} />}
           {more > 0 ? (
             <details className="more">
               <summary>{copy.more} <ChevronDownIcon size={14} className="more-chev" /></summary>
               <div className="more-body">
-                {shown.things_not_to_do.length > 0 ? <MoreList title={copy.moreTitles.dont} items={shown.things_not_to_do} /> : null}
-                {shown.consequence_if_ignored ? <MoreList title={copy.moreTitles.ifNothing} items={[shown.consequence_if_ignored]} /> : null}
-                {shown.warning_signs.length > 0 ? <MoreList title={copy.moreTitles.signs} items={shown.warning_signs} /> : null}
-                {shown.uncertainties.length > 0 || unverified > 0 ? (
+                {card.things_not_to_do.length > 0 ? <MoreList title={copy.moreTitles.dont} items={card.things_not_to_do} /> : null}
+                {card.consequence_if_ignored ? <MoreList title={copy.moreTitles.ifNothing} items={[card.consequence_if_ignored]} /> : null}
+                {card.warning_signs.length > 0 ? <MoreList title={copy.moreTitles.signs} items={card.warning_signs} /> : null}
+                {card.uncertainties.length > 0 || unverified > 0 ? (
                   <MoreList title={copy.moreTitles.unconfirmed} items={[
-                    ...shown.uncertainties.map((u) => `${u.text} ${u.suggestion}`),
+                    ...card.uncertainties.map((u) => `${u.text} ${u.suggestion}`),
                     ...(unverified > 0 ? [`${unverified === 1 ? 'One fact' : `${unverified} facts`} couldn’t be found in the letter. Check against the paper copy.`] : []),
                   ]} />
                 ) : null}
-                {shown.questions_for_a_human.length > 0 ? <MoreList title={copy.moreTitles.ask} items={shown.questions_for_a_human} /> : null}
+                {card.questions_for_a_human.length > 0 ? <MoreList title={copy.moreTitles.ask} items={card.questions_for_a_human} /> : null}
                 {report && report.issues.length > 0 ? <MoreList title={copy.moreTitles.checks} items={report.issues.map((x) => x.message)} /> : null}
               </div>
             </details>
@@ -497,7 +454,7 @@ function TextResult({ result, photo, onRestart, backLabel, onAlreadyPaid, extra 
       }
       right={<SourceDocument source={source} evidence={evidence} activeId={activeId} photo={photo} onReset={reset}
         flaggedLines={report?.injection.matches.map((m) => m.line)} />}
-      strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry} report={report} translation={t.view} warnings={traps.length} />}
+      strip={<VerificationStrip origin={result.origin} telemetry={result.verificationTelemetry} report={report} warnings={traps.length} />}
     />
   );
 }

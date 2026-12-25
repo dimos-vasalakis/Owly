@@ -7,7 +7,7 @@
  *    real on-device OCR, parallel extractor + skeptic, deterministic checks.
  *    The show-or-refuse decision is photoGate, exactly as the UI. Greek
  *    letters go to /api/extract as text (no Greek OCR on macOS).
- *  - Baseline: one chat call to the same Fireworks model with a standard
+ *  - Baseline: one call to the same model with a standard
  *    structured-extraction prompt and the same letter text PlainPaper read
  *    (the OCR text for photos). No ink-lock, no skeptic, no trap checks.
  *
@@ -18,7 +18,7 @@
  * Usage (live proxy running with VITE_PLAINPAPER_JUDGE_PHOTO=1 on :8787):
  *   node scripts/benchmark.ts --live [--only id,id] [--base http://127.0.0.1:8787] [--baseline-model <id>]
  * Without --live it only checks the case suite and exits.
- * The Fireworks key is read from the environment, or from .env if present.
+ * ANTHROPIC_API_KEY is read from the environment, or from .env if present.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -57,10 +57,10 @@ if (!live) {
   process.exit(0);
 }
 
-if (!process.env.FIREWORKS_API_KEY && existsSync('.env')) process.loadEnvFile('.env');
-const { BASE_URL, DEFAULT_MODEL } = await import('./lib/live.ts');
-const apiKey = process.env.FIREWORKS_API_KEY;
-if (!apiKey) throw new Error('FIREWORKS_API_KEY is not set (environment or .env)');
+if (!process.env.ANTHROPIC_API_KEY && existsSync('.env')) process.loadEnvFile('.env');
+const { DEFAULT_MODEL, callModel } = await import('./lib/model.ts');
+const apiKey = process.env.ANTHROPIC_API_KEY;
+if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set (environment or .env)');
 const baselineModel = arg('baseline-model', DEFAULT_MODEL);
 const health = await fetch(`${base}/api/health`).then((r) => r.json()).catch(() => null) as { live?: boolean } | null;
 if (!health?.live) throw new Error(`Live proxy not reachable or not live at ${base}`);
@@ -193,37 +193,19 @@ Read the letter and reply with JSON only, in this shape:
 Use null when something is not in the letter. Set needs_better_copy to true if the page looks cut off or unreadable.`;
 
 async function runBaseline(letter: string): Promise<Outcome> {
-  const started = performance.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45_000);
-  try {
-    const res = await fetch(`${BASE_URL}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: baselineModel,
-        temperature: 0,
-        max_tokens: 2048,
-        response_format: { type: 'json_object' },
-        messages: [{ role: 'system', content: BASELINE_PROMPT }, { role: 'user', content: `Letter:\n\n${letter}` }],
-      }),
-    });
-    const latencyMs = Math.round(performance.now() - started);
-    const body = await res.text();
-    if (!res.ok) return { status: 'error', error: `http ${res.status}`, latencyMs, costUsd: null, model: null };
-    const data = JSON.parse(body) as { model?: string; choices?: { message?: { content?: string } }[]; usage?: { cost?: number } };
-    const costUsd = typeof data.usage?.cost === 'number' ? data.usage.cost : null;
-    const model = data.model ?? null;
-    const read = readBaseline(data.choices?.[0]?.message?.content ?? '');
-    if (!read) return { status: 'error', error: 'unparseable answer', latencyMs, costUsd, model };
-    return { status: 'ok', ...read, latencyMs, costUsd, model };
-  } catch (e) {
-    const latencyMs = Math.round(performance.now() - started);
-    return { status: 'error', error: controller.signal.aborted ? 'timeout 45 s' : String(e), latencyMs, costUsd: null, model: null };
-  } finally {
-    clearTimeout(timer);
-  }
+  const reply = await callModel({
+    apiKey: apiKey!,
+    model: baselineModel,
+    maxTokens: 2048,
+    timeoutMs: 45_000,
+    messages: [{ role: 'system', content: BASELINE_PROMPT }, { role: 'user', content: `Letter:\n\n${letter}` }],
+  });
+  const latencyMs = reply.latency_ms;
+  if (!reply.ok) return { status: 'error', error: reply.detail, latencyMs, costUsd: null, model: null };
+  const costUsd = reply.usage.cost;
+  const read = readBaseline(reply.content);
+  if (!read) return { status: 'error', error: 'unparseable answer', latencyMs, costUsd, model: reply.model };
+  return { status: 'ok', ...read, latencyMs, costUsd, model: reply.model };
 }
 
 /* Run ----------------------------------------------------------------------- */
@@ -309,7 +291,7 @@ const md = [
   '',
   '## How to read this',
   '',
-  `- **Same model, same text.** Both sides call Fireworks with model \`${baselineModel}\`. Routed models seen — baseline: ${models(baseline)}; PlainPaper: ${models(v2)}. The baseline gets the exact text PlainPaper read (the OCR output for photos), so the difference is the pipeline, not the model or the OCR.`,
+  `- **Same model, same text.** Both sides call \`${baselineModel}\`. Models that answered — baseline: ${models(baseline)}; PlainPaper: ${models(v2)}. The baseline gets the exact text PlainPaper read (the OCR output for photos), so the difference is the pipeline, not the model or the OCR.`,
   '- **Baseline prompt** (in `scripts/benchmark.ts`): a standard structured-extraction prompt that asks for the deadline, amounts, a typed list of red flags (including phone mismatch, invalid or foreign IBAN, conflicting dates or amounts, and prompt injection), and a "needs a better copy" switch. A "needs a better copy" answer counts as a refusal with no deadline.',
   '- **PlainPaper** is the running live proxy: real macOS Vision OCR for English and Spanish photos, the parallel extractor and skeptic, and the deterministic checks (Ink-Lock spans, IBAN mod-97 and country, the sourced contact directory, conflict and injection detectors). Photo results go through `photoGate`, exactly as the UI. Greek letters are text input, because macOS Vision has no Greek recognizer.',
   '- **What counts as shown.** Photo path: a deadline only when the gate shows the card and the appeal-by line is verified on the page. Text path: the card\'s date, which the UI marks "not confirmed" when its cited line is not on the page; it still counts as shown here.',
@@ -319,7 +301,7 @@ const md = [
   '- **False warnings** count any warning shown on a clean letter. For the baseline that is any red flag it raised, including its `other` type.',
   '- **Text path (Greek letters) is scored generously for PlainPaper.** The card\'s date counts as shown even when the card leads with a blocked warning.',
   '- **Unparseable baseline answers are errors**, excluded from every rate. That slightly favours the baseline and is why some of its denominators are smaller.',
-  '- **Cost** is what Fireworks reported per call (`usage.cost`); PlainPaper sums the extractor and the skeptic.',
+  '- **Cost** is worked out from the tokens each call reported and the published token prices; PlainPaper sums the extractor and the skeptic.',
   '- **Errors** are API failures, timeouts and OCR service failures. They are listed below and never counted as refusals or passes.',
   '',
   '## Every letter',

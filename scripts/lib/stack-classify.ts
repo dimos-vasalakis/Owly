@@ -1,8 +1,8 @@
 /**
  * Server-side batch page triage for Owly Stack reader (`POST /api/stack/classify`).
  *
- * Classifies a small batch of pages ({index, text}) using the fast Fireworks
- * Nexus Auto path (`model: 'auto'`), with strict JSON schema validation,
+ * Classifies a small batch of pages ({index, text}) with Claude
+ * Haiku, with strict JSON schema validation,
  * one repair retry, and deterministic prompt-injection scanning.
  *
  * Security: page text is untrusted DATA. Any closing `</page>` tags are
@@ -24,9 +24,13 @@ import type {
   StackPageClassification,
   StackPageKind,
 } from '../../app/src/lib/stack/types.ts';
-import { BASE_URL, DEFAULT_MODEL, MissingKeyError, stripFences } from './live.ts';
+import { MissingKeyError, stripFences } from './live.ts';
+import { callModel } from './model.ts';
+import type { Message } from './model.ts';
 
-const CLASSIFY_TIMEOUT_MS = Number(process.env.FIREWORKS_CLASSIFY_TIMEOUT_MS ?? 25_000);
+export type { Message };
+
+const CLASSIFY_TIMEOUT_MS = Number(process.env.OWLY_CLASSIFY_TIMEOUT_MS ?? 25_000);
 const KIND_SET = new Set<string>(STACK_PAGE_KINDS);
 const LANG_SET = new Set<string>(STACK_LANGUAGES);
 
@@ -46,7 +50,7 @@ For each page index in the input, assign one kind:
 Also set:
 - "language": "en" | "es" | "el" | "other"
 - "why": one short plain-language line (under 140 characters) explaining the classification.
-- "continues_previous": boolean — true ONLY when this page is clearly a continuation of the exact same letter started on the immediately preceding page (e.g. page 2 of 2, continued clauses or signature block of the same notice). Always false for page 1, and false when a new sender or unrelated document starts.
+- "continues_previous": boolean — true when this page belongs to the same document as the immediately preceding page: a later page of the same statement, contract, terms and conditions, policy or letter (same issuer, same title or running header, page numbering that carries on, or clause and section numbers that carry on). It applies to every kind of document, not only letters. False for page 1, and false when a different document, sender or subject starts.
 
 Return JSON ONLY matching this exact shape:
 {
@@ -61,22 +65,13 @@ Return JSON ONLY matching this exact shape:
   ]
 }`;
 
-interface ChatResponse {
-  id?: string;
-  model?: string;
-  choices?: { message?: { content?: string | null }; finish_reason?: string }[];
-  usage?: Record<string, unknown> & { cost?: number };
-}
-
-export type Message = { role: 'system' | 'user' | 'assistant'; content: string };
-
 export interface StackClassifyCallResult {
   ok: boolean;
   content: string;
   routed_model: string | null;
   latency_ms: number;
   cost_usd: number | null;
-  error?: 'timeout' | 'http_error';
+  error?: 'timeout' | 'rate_limited' | 'http_error';
 }
 
 export type StackClassifyFetcher = (
@@ -175,63 +170,24 @@ export function validateStackClassifyModelOutput(
   return { ok: true, pages: out };
 }
 
-/** One JSON-mode call to the fast Fireworks path, shared by page triage and document summaries. */
+/** One model call, shared by page triage, document summaries and Ask. */
 export async function callStackModel(
   messages: Message[],
   signal: AbortSignal | undefined,
   opts: { maxTokens: number; timeoutMs: number },
 ): Promise<StackClassifyCallResult> {
-  const apiKey = process.env.FIREWORKS_API_KEY;
-  if (!apiKey) throw new MissingKeyError('FIREWORKS_API_KEY is not set');
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
-  const onAbort = () => controller.abort();
-  signal?.addEventListener('abort', onAbort, { once: true });
-  const started = performance.now();
-  try {
-    const baseUrl = process.env.FIREWORKS_BASE_URL ?? BASE_URL;
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: DEFAULT_MODEL,
-        temperature: 0,
-        max_tokens: opts.maxTokens,
-        response_format: { type: 'json_object' },
-        messages,
-      }),
-    });
-    const latency_ms = Math.round(performance.now() - started);
-    const raw = await response.text();
-    if (!response.ok) {
-      return { ok: false, content: '', routed_model: null, latency_ms, cost_usd: null, error: 'http_error' };
-    }
-    const data = JSON.parse(raw) as ChatResponse;
-    const content = data.choices?.[0]?.message?.content ?? '';
-    const cost = typeof data.usage?.cost === 'number' && Number.isFinite(data.usage.cost) ? data.usage.cost : null;
-    return {
-      ok: true,
-      content,
-      routed_model: data.model ?? null,
-      latency_ms,
-      cost_usd: cost,
-    };
-  } catch (error) {
-    const aborted = (error as { name?: string }).name === 'AbortError';
-    return {
-      ok: false,
-      content: '',
-      routed_model: null,
-      latency_ms: Math.round(performance.now() - started),
-      cost_usd: null,
-      error: aborted ? 'timeout' : 'http_error',
-    };
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new MissingKeyError('ANTHROPIC_API_KEY is not set');
+  const reply = await callModel({ apiKey, messages, signal, ...opts });
+  if (!reply.ok) {
+    return { ok: false, content: '', routed_model: null, latency_ms: reply.latency_ms, cost_usd: null, error: reply.error };
   }
+  return { ok: true, content: reply.content, routed_model: reply.model, latency_ms: reply.latency_ms, cost_usd: reply.usage.cost };
+}
+
+/** HTTP status for a failed model call: the app shows 429 as "busy, try again". */
+export function modelErrorStatus(error: StackClassifyCallResult['error']): number {
+  return error === 'timeout' ? 504 : error === 'rate_limited' ? 429 : 502;
 }
 
 function defaultCallModel(messages: Message[], signal?: AbortSignal): Promise<StackClassifyCallResult> {
@@ -275,7 +231,7 @@ export async function handleStackClassify(
     };
   }
 
-  if (!opts.callModel && !process.env.FIREWORKS_API_KEY) {
+  if (!opts.callModel && !process.env.ANTHROPIC_API_KEY) {
     return { status: 503, body: { error: 'live_disabled' } };
   }
 
@@ -299,7 +255,7 @@ export async function handleStackClassify(
 
     if (!res.ok) {
       return {
-        status: res.error === 'timeout' ? 504 : 502,
+        status: modelErrorStatus(res.error),
         body: { error: 'classify_failed', detail: res.error },
       };
     }

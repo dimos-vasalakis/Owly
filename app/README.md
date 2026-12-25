@@ -43,7 +43,7 @@ src/lib/types.ts      action-card contract (mirrors docs/PRODUCT-SPEC.md)
 src/lib/fixtures.ts   synthetic letters + expected cards (verbatim excerpts)
 src/lib/verify.ts     deterministic checks: evidence spans, dates, amounts,
                       schema, conflicts, injection
-src/lib/extract.ts    extraction adapter (mock); swap for Fireworks client
+src/lib/extract.ts    extraction adapter (mock); sends text to the live server when it is on
 src/components/       Intake, Processing, ResultView, ActionCardView,
                       SourceDocument, ExportGate, FailureView, icons
 src/styles/           index.css (cascade layers + Tailwind), tokens.css (themes), base.css, app.css, v2.css, case.css, triage.css
@@ -60,14 +60,13 @@ Routes: `/` is the landing page; `/app` is the product. Any query string
 (`?sample=…`, `?mode=case`) opens the app directly, so old deep links work.
 
 The mock adapter in `lib/extract.ts` is the only place that fabricates
-results. A live build replaces `resolveRaw`/`extract` with a Fireworks-hosted
-open-weight call that returns the same JSON contract; the deterministic
-validator and every component stay unchanged.
+results. With the live server on, it calls the model instead and gets the same JSON
+contract; the deterministic validator and every component stay unchanged.
 
 ## Initial implementation priorities
 
 1. local document intake and text extraction;
-2. Fireworks open-model structured extraction harness;
+2. structured extraction harness;
 3. deterministic validation layer;
 4. accessible web UI;
 5. evaluation runner and receipts.

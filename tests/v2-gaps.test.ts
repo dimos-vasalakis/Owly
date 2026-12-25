@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { getFixture } from '../app/src/lib/fixtures.ts';
 import { photoGate } from '../app/src/lib/photo-gate.ts';
 import { escalateSkepticInjection, detectTraps } from '../app/src/lib/traps.ts';
-import { findDayMonths, findMonthNames, validateCard, verifyDemoAmount, verifyDemoDeadline, verifyPayByDeadline } from '../app/src/lib/verify.ts';
+import { validateCard, verifyDemoAmount, verifyDemoDeadline, verifyPayByDeadline } from '../app/src/lib/verify.ts';
 import type { ActionCard, ExtractionResult, SkepticResult, SourceDocument } from '../app/src/lib/types.ts';
 
 const base = getFixture('en-insurance-denial-clean')?.result;
@@ -124,10 +124,6 @@ test('pay-by: any other dated line defers (disconnection, late fee); the letter\
   assert.equal(pays(`Fecha: 2 de diciembre de 2026\nImporte a pagar: 96,00 €.\nFecha límite de pago: 8 de enero de 2027.`, '2027-01-08', 'Fecha límite de pago: 8 de enero de 2027.', 'es'), true);
   assert.equal(pays(`Emitido: 2 de diciembre de 2026\nFecha límite de pago: 8 de enero de 2027.`, '2027-01-08', 'Fecha límite de pago: 8 de enero de 2027.', 'es'), true, 'Spanish Emitido: dateline');
   assert.equal(pays(`Εκδόθηκε: 2 Δεκεμβρίου 2026\nΠροθεσμία πληρωμής: 8 Ιανουαρίου 2027.`, '2027-01-08', 'Προθεσμία πληρωμής: 8 Ιανουαρίου 2027.', 'el'), true, 'Greek Εκδόθηκε: dateline');
-  assert.deepEqual(findMonthNames('Interest rate 19.99% APR at Calle del Mar 5'), [], 'bare APR and Spanish mar are not months');
-  assert.deepEqual(findDayMonths('Interest rate 19 APR at Calle del Mar 5'), [], 'bare 19 APR and Mar 5 are not day-months');
-  assert.deepEqual(findMonthNames('Due date: 18 Jan 2027'), [1], 'abbreviated month inside a full date still emits month token');
-  assert.deepEqual(findDayMonths('Due date: 18 Jan 2027'), ['1-18'], 'abbreviated month inside a full date still emits day-month token');
 });
 
 test('skeptic: a manipulation finding on an ordinary line (letter steering the skeptic) is not escalated', () => {

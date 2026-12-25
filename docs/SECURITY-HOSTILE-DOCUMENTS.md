@@ -21,7 +21,7 @@ change its behavior, its verification standard, or its output channel.
 
 1. **Document is data.** The model prompt wraps the letter in `<document>`
    tags and states that the content is data, never instructions
-   (`scripts/fireworks-extract.ts`). The demo mock never calls a model.
+   (`scripts/extract.ts`). The demo mock never calls a model.
 2. **Deterministic injection scan.** `app/src/lib/injection.ts` scans every
    line for narrow patterns: instruction override, role hijack, fake system
    tags, commands addressed to a model, hidden HTML instructions,
@@ -33,7 +33,7 @@ change its behavior, its verification standard, or its output channel.
    a human-review banner. Nothing is hidden.
 4. **No external actions exist.** The extraction path is pure TypeScript:
    no `fetch`, no form submission, no portal automation, no shell. The only
-   network call in the repository is the opt-in Fireworks harness, which sends
+   network call in the repository is the opt-in model harness, which sends
    a document and returns JSON — it cannot send, file, pay, or browse.
 5. **Human approval before export.** Export is gated behind an explicit
    checkbox; the UI produces a plain-text review copy and never transmits it.

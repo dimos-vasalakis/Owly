@@ -7,7 +7,7 @@ confidence and scored 67 / 73.)
 The hosted site (meetowly.com) can't run the macOS Vision helper, so it reads photos
 in the visitor's browser with Tesseract (`tesseract.js` 6, English + Greek + Spanish
 `best_int` models, self-hosted). The photo itself is never uploaded to a third party.
-Only the text and line boxes go to the server, then to Fireworks. Local live runs
+Only the text and line boxes go to the server, then to the model. Local live runs
 keep using Apple Vision.
 
 **Score:** key facts read exactly. These are the tokens with 3+ digits in the frozen

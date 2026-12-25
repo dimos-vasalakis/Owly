@@ -54,12 +54,10 @@ Current run (mock extraction, no live model call):
 - Failure fixtures: 6, all with recovery steps
 - Malformed model output: rejected
 
-Limitations: no live Fireworks call, so model/routed-model, token, and cost
+Limitations: no live model call, so model/routed-model, token, and cost
 fields are null by design. Extraction quality is not measured — only
 validation, evidence coverage, and failure behavior.
 
 ## Other receipts
 
 - `evaluation/intake/` — issue #1 PDF/image intake self-test.
-- `evaluation/nexus/` — sanitized runtime metadata and per-builder evidence
-  notes (see `docs/NEXUS-EVIDENCE.md`).

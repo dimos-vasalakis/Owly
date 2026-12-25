@@ -77,8 +77,8 @@ export function Split({ kind, onRestart, backLabel = 'New letter', left, right, 
 
 
 /** Traps, most important first; two visible, the rest behind one control. */
-export function TrapList({ traps, view = traps, activeId, onEvidence, copy, canShow = true }: {
-  traps: Trap[]; view?: Trap[]; activeId: string | null; onEvidence: (id: string) => void; copy: UiCopy; canShow?: boolean;
+export function TrapList({ traps, activeId, onEvidence, copy, canShow = true }: {
+  traps: Trap[]; activeId: string | null; onEvidence: (id: string) => void; copy: UiCopy; canShow?: boolean;
 }) {
   const [all, setAll] = useState(false);
   if (traps.length === 0) return null;
@@ -91,7 +91,7 @@ export function TrapList({ traps, view = traps, activeId, onEvidence, copy, canS
     <div className="traps-wrap">
       <ul className="traps" id="trap-list" aria-label={copy.warnings}>
         {shown.map((trap, i) => (
-          <TrapCard key={i} trap={{ ...trap, title: view[i]?.title ?? trap.title, detail: view[i]?.detail ?? trap.detail }}
+          <TrapCard key={i} trap={trap}
             active={activeId === `trap-${i}`} onSelect={() => onEvidence(`trap-${i}`)} copy={copy} canShow={canShow} />
         ))}
       </ul>

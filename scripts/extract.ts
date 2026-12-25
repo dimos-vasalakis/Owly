@@ -1,10 +1,10 @@
 /**
- * Fireworks/Nexus live structured extraction — issue #2.
+ * One live extraction on a sample letter, with a saved receipt.
  *
  * Usage:
- *   FIREWORKS_API_KEY=... node scripts/fireworks-extract.ts --fixture en-insurance-denial-clean
- *   node scripts/fireworks-extract.ts --mock-malformed   # negative control, no network
- *   node scripts/fireworks-extract.ts --replay           # re-validate the committed live response offline
+ *   ANTHROPIC_API_KEY=... node scripts/extract.ts --fixture en-insurance-denial-clean
+ *   node scripts/extract.ts --mock-malformed   # negative control, no network
+ *   node scripts/extract.ts --replay           # re-validate the committed live response offline
  *
  * Exit codes: 0 accepted, 1 validation failure, 2 usage/config/network error,
  *             3 credentials missing (expected on a clean checkout).
@@ -18,7 +18,7 @@ import { validateCard, validateSchema } from '../app/src/lib/verify.ts';
 import { MissingKeyError, extractLive, interpret } from './lib/live.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const RECEIPT = join(ROOT, 'evaluation/nexus/fireworks-receipt.json');
+const RECEIPT = join(ROOT, 'evaluation/live-extraction/receipt.json');
 
 function write(path: string, data: unknown): void {
   mkdirSync(dirname(path), { recursive: true });
@@ -42,13 +42,12 @@ async function main(argv: string[]): Promise<number> {
     const raw = { document_type: 'Insurance decision', urgency: 'immediately', deadline: 'soon' };
     const schema = validateSchema(raw);
     const receipt = {
-      issue: 2,
       generated_at: new Date().toISOString(),
       mode: 'mock-malformed',
       evidence_label: 'mock',
       validation: { schema_ok: schema.ok, issues: schema.ok ? [] : schema.issues.map((i) => `${i.code}: ${i.message}`) },
     };
-    write(join(ROOT, 'evaluation/nexus/negative-control.json'), receipt);
+    write(join(ROOT, 'evaluation/live-extraction/negative-control.json'), receipt);
     console.log(`Malformed output rejected: ${schema.ok ? 'FAIL' : 'PASS'}`);
     return schema.ok ? 1 : 0;
   }
@@ -71,7 +70,6 @@ async function main(argv: string[]): Promise<number> {
     const result = await extractLive(fixture.source);
     const final = result.attempts[result.attempts.length - 1];
     const receipt = {
-      issue: 2,
       generated_at: new Date().toISOString(),
       mode: 'live',
       evidence_label: 'live',
@@ -90,8 +88,7 @@ async function main(argv: string[]): Promise<number> {
       response_text: result.response_text,
       limitations: [
         'Synthetic fixture only; one run proves the path, not quality across documents.',
-        'Cost comes from the API usage.cost field when present; it is not extrapolated.',
-        'Routed model under model=auto can vary between runs.',
+        'Cost is worked out from the reported tokens and the published token prices.',
       ],
     };
     write(RECEIPT, receipt);
@@ -106,7 +103,7 @@ async function main(argv: string[]): Promise<number> {
     return result.report?.accepted ? 0 : 1;
   } catch (error) {
     if (error instanceof MissingKeyError) {
-      console.error('BLOCKED: FIREWORKS_API_KEY is not set. Set a builder-owned key to run live; use --replay or --mock-malformed offline.');
+      console.error('BLOCKED: ANTHROPIC_API_KEY is not set. Set a builder-owned key to run live; use --replay or --mock-malformed offline.');
       return 3;
     }
     console.error(error instanceof Error ? error.message : String(error));

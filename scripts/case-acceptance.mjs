@@ -3,7 +3,7 @@
  * Owly V3 Case Investigation — Browser Acceptance Test (M4).
  *
  * Self-contained Playwright test with an in-process stubbed `createLiveServer`
- * (stubbed OCR + stubbed Fireworks — zero paid API calls) and a local Vite dev
+ * (stubbed OCR + stubbed model — zero paid API calls) and a local Vite dev
  * server (`VITE_PLAINPAPER_JUDGE_PHOTO=1`).
  *
  * Exercises both desktop (1280x800) and mobile (390x844):
@@ -24,6 +24,7 @@
  *   node scripts/case-acceptance.mjs [--out /tmp/plainpaper-v3-acceptance]
  */
 import assert from 'node:assert/strict';
+import { messagesReply } from './lib/model-stub.ts';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
@@ -340,18 +341,18 @@ try {
     return { ok: true, ...hit };
   };
 
-  const stubFireworksFetch = async (_url, init) => {
+  const stubModelFetch = async (_url, init) => {
     const payload = JSON.parse(String(init?.body ?? '{}'));
-    const sys = payload.messages?.find((m) => m.role === 'system')?.content ?? '';
+    const sys = payload.system ?? '';
     const user = payload.messages?.find((m) => m.role === 'user')?.content ?? '';
 
     if (sys.includes('RED-TEAM SKEPTIC')) {
       return new Response(
-        JSON.stringify({
+        JSON.stringify(messagesReply({
           model: 'stub-case-skeptic',
           usage: { cost: 0 },
           choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ findings: [] }) } }],
-        }),
+        })),
         { status: 200, headers: { 'content-type': 'application/json' } },
       );
     }
@@ -368,11 +369,11 @@ try {
 
     const extracted = extractFactsFromPrompt(docText);
     return new Response(
-      JSON.stringify({
+      JSON.stringify(messagesReply({
         model: 'stub-case-extractor',
         usage: { cost: 0 },
         choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(extracted) } }],
-      }),
+      })),
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
   };
@@ -384,7 +385,7 @@ try {
       apiKey: 'local-acceptance-stub-key',
       model: 'stub-case-extractor',
       skepticModel: 'stub-case-skeptic',
-      fetchImpl: stubFireworksFetch,
+      fetchImpl: stubModelFetch,
       log: () => {},
     },
   });

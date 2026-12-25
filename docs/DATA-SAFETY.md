@@ -21,7 +21,7 @@ A fixture should be clearly marked:
 SYNTHETIC FIXTURE — not a real document. All names, organizations, amounts, and identifiers are fictional.
 ```
 
-## Runtime privacy posture for the hackathon build
+## Runtime privacy posture
 
 - Avoid persistent storage in v1.
 - Process in memory where possible.

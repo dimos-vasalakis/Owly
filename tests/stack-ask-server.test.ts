@@ -94,12 +94,12 @@ test('ask handler: model timeout maps to 504; bad request to 400; no key to 503'
   });
   assert.equal(timeout.status, 504);
   assert.equal((await handleStackAsk({ question: 'x', pages: PAGES }, { callModel: model(['{}']) })).status, 400);
-  const saved = process.env.FIREWORKS_API_KEY;
-  delete process.env.FIREWORKS_API_KEY;
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
   try {
     assert.equal((await handleStackAsk({ question: 'When is rent due?', pages: PAGES })).status, 503);
   } finally {
-    if (saved !== undefined) process.env.FIREWORKS_API_KEY = saved;
+    if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
   }
 });
 
