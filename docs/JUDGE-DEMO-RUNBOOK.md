@@ -36,7 +36,7 @@ exact line it read, refuses to guess, and says when a letter is a trap."
 4. **Have the scoreboard ready**: `evaluation/benchmark/latest.md`, top table.
    Show only what that file says.
 5. **Have the Nexus proof ready**: a redacted Analytics or Savings screenshot
-   from `evaluation/nexus/notes/` (see [`NEXUS-EVIDENCE.md`](NEXUS-EVIDENCE.md)).
+   from `evaluation/nexus/notes/` (see [`NEXUS-EVIDENCE.md`](https://github.com/dimos-vasalakis/Owly/blob/bb59ad9/docs/NEXUS-EVIDENCE.md)).
 
 ## The cut (about two minutes)
 

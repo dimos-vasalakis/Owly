@@ -47,15 +47,25 @@ const PRICES: Record<string, { input: number; output: number }> = {
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
 };
 
+/** Counted against the daily limits for a model with no price above, so changing OWLY_MODEL cannot switch them off. */
+const UNKNOWN_PRICE = { input: 10, output: 50 };
+
 export function tokenCost(model: string, input: number, output: number): number | null {
   const price = PRICES[model];
-  if (!price) return null;
+  return price ? usd(price, input, output) : null;
+}
+
+function usd(price: { input: number; output: number }, input: number, output: number): number {
   const long = input > 100_000 ? 5 : 1;
   return Number((((input * price.input + output * price.output) * long) / 1e6).toFixed(8));
 }
 
-/** Set around a request to be told what each model call inside it cost. */
-export const spendMeter = new AsyncLocalStorage<(usd: number) => void>();
+/** Set around a request to follow the model calls inside it and what each one cost. */
+export interface SpendMeter {
+  started(): void;
+  ended(usd: number): void;
+}
+export const spendMeter = new AsyncLocalStorage<SpendMeter>();
 
 export async function callModel(req: ModelRequest): Promise<ModelReply> {
   const model = req.model ?? DEFAULT_MODEL;
@@ -66,17 +76,38 @@ export async function callModel(req: ModelRequest): Promise<ModelReply> {
   req.signal?.addEventListener('abort', cancel, { once: true });
   const started = performance.now();
   const latency = () => Math.round(performance.now() - started);
+  const maxTokens = Math.max(req.maxTokens, MIN_MAX_TOKENS);
+  const price = PRICES[model] ?? UNKNOWN_PRICE;
+  const meter = spendMeter.getStore();
+  let billed = 0;
+  /** A request the provider may be working on: billable even if we stop waiting for it. */
+  let unanswered = false;
+  let lastStatus: number | null = null;
+  const send = req.fetchImpl ?? fetch;
+  const trackedFetch: typeof fetch = async (url, init) => {
+    unanswered = true;
+    try {
+      const res = await send(url, init);
+      lastStatus = res.status;
+      if (!res.ok) unanswered = false;
+      return res;
+    } catch (error) {
+      if (!controller.signal.aborted) unanswered = false;
+      throw error;
+    }
+  };
+  meter?.started();
   try {
     const client = new Anthropic({
       apiKey: req.apiKey,
       maxRetries: MAX_RETRIES,
       ...(req.baseUrl ? { baseURL: req.baseUrl } : {}),
-      ...(req.fetchImpl ? { fetch: req.fetchImpl } : {}),
+      fetch: trackedFetch,
     });
     const reply = await client.messages.create(
       {
         model,
-        max_tokens: Math.max(req.maxTokens, MIN_MAX_TOKENS),
+        max_tokens: maxTokens,
         system: req.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n'),
         messages: req.messages.flatMap((m) => (m.role === 'system' ? [] : [{ role: m.role, content: m.content }])),
         output_config: { effort: 'low' },
@@ -86,7 +117,8 @@ export async function callModel(req: ModelRequest): Promise<ModelReply> {
     );
     const { input_tokens, output_tokens } = reply.usage;
     const cost = tokenCost(model, input_tokens, output_tokens);
-    if (cost !== null) spendMeter.getStore()?.(cost);
+    billed = cost ?? usd(price, input_tokens, output_tokens);
+    unanswered = false;
     return {
       ok: true,
       content: reply.content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
@@ -97,6 +129,10 @@ export async function callModel(req: ModelRequest): Promise<ModelReply> {
       latency_ms: latency(),
     };
   } catch (error) {
+    // Out of time while waiting to retry a 429: the provider was busy, not slow.
+    if (controller.signal.aborted && lastStatus === 429 && !unanswered) {
+      return { ok: false, error: 'rate_limited', status: 429, detail: 'http_429', latency_ms: latency() };
+    }
     if (controller.signal.aborted) return { ok: false, error: 'timeout', status: null, detail: 'timeout', latency_ms: latency() };
     const status = error instanceof Anthropic.APIError ? error.status ?? null : null;
     return {
@@ -108,6 +144,12 @@ export async function callModel(req: ModelRequest): Promise<ModelReply> {
       latency_ms: latency(),
     };
   } finally {
+    // No usage came back, so count the most the call could have cost.
+    if (unanswered) {
+      const chars = req.messages.reduce((n, m) => n + m.content.length, 0);
+      billed = usd(price, Math.ceil(chars / 3), maxTokens);
+    }
+    meter?.ended(billed);
     clearTimeout(timer);
     req.signal?.removeEventListener('abort', cancel);
   }
