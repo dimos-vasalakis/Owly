@@ -1,7 +1,7 @@
 # Judge demo rehearsal receipts
 
 `receipt-template.json` is the template for the real phone/desktop rehearsal
-runs described in [docs/JUDGE-DEMO-RUNBOOK.md](../../docs/JUDGE-DEMO-RUNBOOK.md).
+runs described in [docs/JUDGE-DEMO-RUNBOOK.md](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/JUDGE-DEMO-RUNBOOK.md).
 Fill one entry per run and keep only synthetic content.
 
 `scripts/judge-acceptance.mjs` now runs **real macOS Vision OCR / mocked

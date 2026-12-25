@@ -8,7 +8,7 @@ reads photos and PDFs in the browser under
 [Decision 0006](decisions/0006-one-way-in.md). See the
 [product spec](PRODUCT-SPEC.md) and the [local test commands](../evaluation/judge-demo/README.md).
 Phone access, live rehearsal, and public claims still require separate approval.
-The [demo runbook](JUDGE-DEMO-RUNBOOK.md) is the shared acceptance scenario.
+The [demo runbook](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/JUDGE-DEMO-RUNBOOK.md) is the shared acceptance scenario.
 
 **Product promise:** PlainPaper shows you what a letter says, where it says it,
 and what to double-check before you pay, call, or miss a deadline. The demo is
@@ -140,7 +140,7 @@ old card. Keep the feature muted in the video unless rules have been confirmed.
 - Run `npm test` (requires loopback for proxy tests) and `npm run build:web`.
   Add targeted coverage for fact-to-box mapping, contact comparison outcomes,
   and refusal behavior in the implementation lanes.
-- Run the [three-case rehearsal](JUDGE-DEMO-RUNBOOK.md) twice on the actual
+- Run the [three-case rehearsal](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/JUDGE-DEMO-RUNBOOK.md) twice on the actual
   demo setup after live approval. Use desktop unless phone access is approved
   and verified. Verify rotated geometry, keyboard activation, high contrast,
   large text, reduced motion, and screen-reader announcement of evidence and status.

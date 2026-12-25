@@ -15,7 +15,6 @@ for (const [index, code] of ['c', 'b', 'd', 'e'].entries()) {
   await copyFile(`app/public/samples/receipt-${code}.jpg`, join(index < 2 ? receipts : extras, `transfer-${index + 1}.jpg`));
 }
 await copyFile('samples/stack/cascade-invoice-email.txt', join(extras, 'invoice.txt'));
-await copyFile('docs/PITCH.md', join(output, 'RUN-OF-SHOW.md'));
 
 const { results } = JSON.parse(await readFile('evaluation/stack-benchmark.json', 'utf8'));
 const runs = Object.values(results).flat();

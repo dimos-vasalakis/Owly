@@ -6,7 +6,7 @@ This file is the working agreement. If it conflicts with a habit, follow this fi
 
 ## 1. Current priorities
 
-Follow the [final sprint](FINAL-SPRINT.md). Run photo validation and UX simplification in parallel. Safety and judge access block release; no stretch features.
+Follow the [final sprint](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/FINAL-SPRINT.md). Run photo validation and UX simplification in parallel. Safety and judge access block release; no stretch features.
 
 ## 2. Issue rules
 
@@ -178,8 +178,7 @@ presenter rules, languages, and captions are pending.
 Our choices (not event rules):
 
 - record the demo ourselves with a human narrator; no AI-generated voice/video
-  (no official rule requires or bans this — see
-  `docs/research/VIDEO-REQUIREMENTS-2026-12-15.md`);
+  (no official rule requires or bans this);
 - one-take performable by a non-technical narrator;
 - use synthetic documents only; confirm whether this meets “real input”;
 - rehearse before recording;
@@ -206,7 +205,6 @@ Short is fine. Missing updates create hidden collision risk.
 Before editing these shared files, check open PRs:
 
 - `README.md`
-- `docs/DEMO-SCRIPT.md`
 - `app/src/App.tsx`
 - `app/src/lib/contract.ts`
 - `scripts/extract.ts`
