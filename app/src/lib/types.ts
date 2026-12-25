@@ -167,7 +167,7 @@ export interface VerificationReport {
 }
 
 /* ------------------------------------------------------------------------- */
-/* V2 trust engine contract (docs/V2-PODIUM-PLAN.md, Milestone 1)             */
+/* V2 trust engine contract                                                   */
 /* ------------------------------------------------------------------------- */
 
 /** Normalized [0, 1] rectangle, top-left origin (same as PhotoRect). */

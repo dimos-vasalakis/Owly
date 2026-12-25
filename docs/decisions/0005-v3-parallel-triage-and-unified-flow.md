@@ -44,7 +44,7 @@ Extend V3 with three tightly scoped podium upgrades built directly on top of the
 
 - Creates dedicated engine/logic work (**#17**: parallel multi-receipt triage state/fan-out + deterministic `EN · ES · ΕΛ` comparison copy) cleanly separated from unified UI wiring (**#10**).
 - Live evaluation (**#11**) adds a measured **parallel vs. sequential stack timing** (3–5 receipts) alongside the held-out 24-pair benchmark to provide real fast-inference causality receipts.
-- [PITCH.md](../PITCH.md), [FINAL-SPRINT.md](../FINAL-SPRINT.md), [PRODUCT-SPEC.md](../PRODUCT-SPEC.md), [V3-CASE-INVESTIGATION-PLAN.md](../V3-CASE-INVESTIGATION-PLAN.md), and [SUBMISSION-DRAFT.md](../SUBMISSION-DRAFT.md) are updated to reflect the unified target while strictly separating shipped baseline from pending upgrades.
+- [PITCH.md](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/PITCH.md), [FINAL-SPRINT.md](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/FINAL-SPRINT.md), [PRODUCT-SPEC.md](../PRODUCT-SPEC.md), [V3-CASE-INVESTIGATION-PLAN.md](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/V3-CASE-INVESTIGATION-PLAN.md), and [SUBMISSION-DRAFT.md](https://github.com/dimos-vasalakis/Owly/blob/a318294/docs/SUBMISSION-DRAFT.md) are updated to reflect the unified target while strictly separating shipped baseline from pending upgrades.
 
 ## Verification
 
